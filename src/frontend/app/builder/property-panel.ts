@@ -12,6 +12,7 @@ import { MatInputModule } from '@angular/material/input';
 import { MatSelectModule } from '@angular/material/select';
 import { MatTooltipModule } from '@angular/material/tooltip';
 import { has, isChoice } from '@shared/helper';
+import { emptyConditionGroup } from '@shared/model/conditions.model';
 import type { ElementPatch } from '@shared/model/form-ops';
 import type {
   ChoiceElement,
@@ -29,9 +30,9 @@ import {
   scaleStepCount,
   TIME_INTERVAL_UNITS,
 } from '@shared/model/form.model';
-import { emptyConditionGroup } from '@shared/model/conditions.model';
 import { VALIDATION_RULE_TYPES } from '@shared/model/validation.model';
 import type { FieldValue } from '@shared/model/values.model';
+import { ExpressionEditor } from '../core/components/expression-editor/expression-editor';
 import { I18nService } from '../core/i18n';
 import { fieldMeta } from '../core/model/field-registry';
 import { Notifier } from '../core/notifier';
@@ -73,6 +74,7 @@ function isValidScale(s: ScaleBounds): boolean {
     QuestionInputField,
     QuestionSelector,
     ValidationEditor,
+    ExpressionEditor,
   ],
   selector: 'fm-property-panel',
   templateUrl: './property-panel.html',
