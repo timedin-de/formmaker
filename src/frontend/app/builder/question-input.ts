@@ -14,9 +14,9 @@ import { MatRadioModule } from '@angular/material/radio';
 import { MatOption, MatSelectModule } from '@angular/material/select';
 import { MatTooltipModule } from '@angular/material/tooltip';
 import { has } from '@shared/helper';
-import { readFileAsDataUrl } from '../core/export/file';
 import {
   scaleValues,
+  type ChoiceOption,
   type ElementDefinition,
   type FieldValue,
   type FileElement,
@@ -26,6 +26,7 @@ import {
   type TextElement,
   type ValidationRuleType,
 } from '@shared/model';
+import { readFileAsDataUrl } from '../core/export/file';
 import { I18nService } from '../core/i18n';
 import { MarkdownPipe } from '../core/markdown';
 import type { ElementViewRef } from '../core/state/runner.model';
@@ -93,6 +94,11 @@ export class QuestionInput {
 
   scaleValues(el: ScaleElement): number[] {
     return scaleValues(el) ?? [];
+  }
+
+  /** Option label with its templates resolved against the current answers. */
+  optionLabel(opt: ChoiceOption): string {
+    return this.vr()?.optionLabels?.[opt.id] ?? opt.label;
   }
 
   /**

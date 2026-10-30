@@ -65,7 +65,7 @@
     @case ('choice') {
       <mat-radio-group class="choice-group" [formControl]="vr.control" [name]="vr.id">
         @for (opt of vr.el.options; track opt.id) {
-          <mat-radio-button #field [value]="opt.id">{{ opt.label }}</mat-radio-button>
+          <mat-radio-button #field [value]="opt.id">{{ optionLabel(opt) }}</mat-radio-button>
         }
       </mat-radio-group>
       <ng-container *ngTemplateOutlet="clear; context: { $implicit: vr.control }" />
@@ -74,7 +74,7 @@
       <mat-form-field appearance="outline" class="field-host" subscriptSizing="dynamic">
         <mat-select #field [formControl]="vr.control" [aria-labelledby]="`${vr.id}-title`">
           @for (opt of vr.el.options; track opt.id) {
-            <mat-option [value]="opt.id">{{ opt.label }}</mat-option>
+            <mat-option [value]="opt.id">{{ optionLabel(opt) }}</mat-option>
           }
         </mat-select>
       </mat-form-field>
@@ -89,7 +89,7 @@
             [checked]="multiChecked(vr.control, opt.id)"
             (change)="toggleMulti(vr.control, opt.id, $event.checked)"
           >
-            {{ opt.label }}
+            {{ optionLabel(opt) }}
           </mat-checkbox>
         }
       </div>
