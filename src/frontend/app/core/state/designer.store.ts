@@ -14,8 +14,10 @@ import {
   patchPage,
   removeElement,
   removePage,
+  type SettingsPatch,
   updateElement,
 } from '@shared/model/form-ops';
+import { withEncryptionKey } from '@shared/model/encryption.model';
 import {
   childrenOf,
   type ElementParent,
@@ -31,7 +33,6 @@ import type {
   ElementDefinition,
   ElementType,
   FormDefinition,
-  FormSettings,
   PageDefinition,
 } from '@shared/model/form.model';
 import type { ElementId, PageId } from '@shared/model/ids';
@@ -144,7 +145,11 @@ function formRequest(form: FormDefinition, fields: string[]): FormPatch {
     false,
   ) as FormPatch;
   const settings = fields.filter((f) => f.startsWith(SETTING)).map((f) => f.slice(SETTING.length));
-  if (settings.length > 0) request.settings = pick(form.settings, settings, false);
+  if (settings.length > 0) {
+    request.settings = pick(form.settings, settings, false);
+    // Encryption that was turned off is sent as null; a missing field would keep it.
+    if (settings.includes('encryption')) request.settings.encryption ??= null;
+  }
   return request;
 }
 
@@ -391,7 +396,7 @@ export class DesignerStore {
     this.updateForm({ name });
   }
 
-  updateSettings(settings: Partial<FormSettings>): void {
+  updateSettings(settings: SettingsPatch): void {
     this.updateForm({ settings });
   }
 
@@ -410,8 +415,21 @@ export class DesignerStore {
       'builder.patchFormFailed',
       formRequest,
       patchForm,
-      (id, request, keepalive) => this.repository.updateForm(id, request, { keepalive }),
+      async (id, request, keepalive) =>
+        this.takeSavedKey(await this.repository.updateForm(id, request, { keepalive })),
     );
+  }
+
+  /**
+   * Takes over the encryption key the server stamped into the saved form (the owner's
+   * current key, or none), keeping the locally chosen mode.
+   */
+  private takeSavedKey(saved: FormDefinition): void {
+    if (this._form()?.id !== saved.id) return;
+    const { keyId, publicKey } = saved.settings.encryption ?? {};
+    const key = keyId && publicKey ? { keyId, publicKey } : null;
+    if (this.form().settings.encryption?.keyId === key?.keyId) return;
+    this.applyServerChange((f) => withEncryptionKey(f, key));
   }
 
   /** Creates a page on the server (which persists it) and appends it locally. */

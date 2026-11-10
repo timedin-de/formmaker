@@ -5,6 +5,7 @@ import type {
   ChoiceElement,
   ChoiceOption,
   ElementDefinition,
+  FormDefinition,
   GroupElement,
   PageDefinition,
   TextElement,
@@ -385,8 +386,10 @@ describe('DesignerStore server-side creation', () => {
     deletePage: vi.fn(async () => {
       calls.push('deletePage');
     }),
-    updateForm: vi.fn(async (_formId: string, _patch: FormPatch) => {
+    // Returns the form as stored, as the server does.
+    updateForm: vi.fn(async (_formId: string, _patch: FormPatch): Promise<FormDefinition> => {
       calls.push('updateForm');
+      return store.form();
     }),
   };
 
@@ -2014,6 +2017,38 @@ describe('DesignerStore server-side creation', () => {
       expect(repo.updateForm).toHaveBeenLastCalledWith(
         store.form().id,
         { settings: { showProgress: false, navigation: 'linear' } },
+        { keepalive: false },
+      );
+    });
+
+    it('takes over the key the server stamped into the form, keeping the mode', async () => {
+      loaded();
+      const publicKey = { kty: 'EC', crv: 'P-256', x: 'x', y: 'y' } as const;
+      repo.updateForm.mockImplementationOnce(async () => {
+        const form = store.form();
+        const encryption = { mode: 'form' as const, keyId: 'key-1', publicKey };
+        return { ...form, settings: { ...form.settings, encryption } };
+      });
+
+      store.updateSettings({ encryption: { mode: 'form' } });
+      await vi.advanceTimersByTimeAsync(PATCH_DELAY_MS);
+
+      expect(store.form().settings.encryption).toEqual({ mode: 'form', keyId: 'key-1', publicKey });
+      expect(store.unsaved()).toBe(false);
+    });
+
+    it('sends encryption that was turned off as null', async () => {
+      loaded();
+      store.updateSettings({ encryption: { mode: 'form' } });
+      await vi.advanceTimersByTimeAsync(PATCH_DELAY_MS);
+
+      store.updateSettings({ encryption: null });
+      await vi.advanceTimersByTimeAsync(PATCH_DELAY_MS);
+
+      expect(store.form().settings.encryption).toBeUndefined();
+      expect(repo.updateForm).toHaveBeenLastCalledWith(
+        store.form().id,
+        { settings: { encryption: null } },
         { keepalive: false },
       );
     });

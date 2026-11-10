@@ -1,6 +1,7 @@
 import { ConflictException } from '@nestjs/common';
-import { type DataSource, In } from 'typeorm';
+import { In, type DataSource } from 'typeorm';
 
+import { withEncryptionKey, type UserEncryptionKey } from '../shared/model/encryption.model.js';
 import {
   toPortableForm,
   type FormDefinition,
@@ -8,12 +9,15 @@ import {
 } from '../shared/model/form.model.js';
 import type { Submission } from '../shared/model/submission.model.js';
 import type { UserRole } from '../shared/model/user.model.js';
-import { publicUser } from './auth/auth-helper.js';
 import {
+  encryptionPublicKeySchema,
   formDefinitionSchema,
   stripFormOwnership,
   submissionSchema,
+  wrappedPrivateKeySchema,
 } from '../shared/schemas/index.js';
+import { publicUser } from './auth/auth-helper.js';
+import { EncryptionKeyEntity } from './entities/encryption-key.js';
 import { FormEntity, SubmissionEntity, type FormEntityModel } from './entities/form.js';
 import { SessionEntity, UserEntity, type UserEntityModel } from './entities/user.js';
 
@@ -83,6 +87,7 @@ export class Repository {
       if (forms.length > 0) {
         await em.getRepository(SubmissionEntity).delete({ formId: In(forms.map((f) => f.id)) });
       }
+      await em.getRepository(EncryptionKeyEntity).delete({ userId: id });
       await em.getRepository(FormEntity).delete({ ownerId: id });
       await em.getRepository(SessionEntity).delete({ userId: id });
       await em.getRepository(UserEntity).delete({ id });
@@ -168,11 +173,41 @@ export class Repository {
     return toFormWithOwner(row);
   }
 
+  /** The user's submission encryption key, or null if they have none. */
+  async encryptionKey(userId: string): Promise<UserEncryptionKey | null> {
+    const row = await this.source.getRepository(EncryptionKeyEntity).findOneBy({ userId });
+    if (!row) return null;
+    return {
+      keyId: row.keyId,
+      publicKey: encryptionPublicKeySchema.parse(JSON.parse(row.publicKey)),
+      wrappedPrivateKey: wrappedPrivateKeySchema.parse(JSON.parse(row.wrappedPrivateKey)),
+    };
+  }
+
+  /**
+   * Stores the user's key and stamps its public key into every form of theirs
+   * that encrypts submissions.
+   */
+  async saveEncryptionKey(userId: string, key: UserEncryptionKey): Promise<void> {
+    const now = new Date().toISOString();
+    const existing = await this.source.getRepository(EncryptionKeyEntity).findOneBy({ userId });
+    await this.source.getRepository(EncryptionKeyEntity).save({
+      userId,
+      keyId: key.keyId,
+      publicKey: JSON.stringify(key.publicKey),
+      wrappedPrivateKey: JSON.stringify(key.wrappedPrivateKey),
+      createdAt: existing?.keyId === key.keyId ? existing.createdAt : now,
+      updatedAt: now,
+    });
+    if (existing?.keyId === key.keyId) return;
+    for (const form of await this.forms(userId)) {
+      if (form.settings.encryption) await this.saveForm(userId, form);
+    }
+  }
+
   /**
    * Inserts or replaces a form. With `revision` (from `form()`) the write is a single
-   * conditional UPDATE that only applies while the row still has that revision, and
-   * throws 409 otherwise, so concurrent read-modify-write requests can't overwrite
-   * each other.
+   * conditional UPDATE that only applies while the row still has that revision, and throws 409 otherwise, so concurrent read-modify-write requests can't overwrite each other. A form that encrypts submissions always gets the owner's current public key, whatever key the client sent along.
    */
   async saveForm(ownerId: string, form: FormDefinition, revision?: string): Promise<FormWithOwner> {
     const existing = await this.form(form.id);
@@ -180,9 +215,10 @@ export class Repository {
     // A new revision must differ from the one it replaces, even within the same millisecond.
     if (revision !== undefined && now <= revision)
       now = new Date(Date.parse(revision) + 1).toISOString();
+    const key = form.settings.encryption ? await this.encryptionKey(ownerId) : null;
     const saved: FormDefinition = {
       ...existing?.form,
-      ...toPortableForm(form),
+      ...toPortableForm(withEncryptionKey(form, key)),
       ownerId,
       createdAt: existing?.form.createdAt || form.createdAt || now,
       updatedAt: now,
