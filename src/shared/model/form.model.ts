@@ -170,6 +170,19 @@ export interface TimeInterval {
 
 export const DEFAULT_TIME_INTERVAL: TimeInterval = { value: 1, multiplier: '60' };
 
+/** Seconds between two selectable times of `interval`. */
+export function intervalSeconds({ value, multiplier }: TimeInterval): number {
+  return Math.floor(value) * Number(multiplier);
+}
+
+/** The label key of `unit` for `count` of it: singular for 1, plural otherwise. */
+export function timeUnitKey(
+  unit: (typeof TIME_INTERVAL_UNITS)[number],
+  count: number,
+): TranslationKey {
+  return `${unit.key}${count === 1 ? '' : 's'}`;
+}
+
 export interface TimeElement extends QuestionBase, Placeholderable {
   type: 'time' | 'dateTime';
   timeInterval: TimeInterval;

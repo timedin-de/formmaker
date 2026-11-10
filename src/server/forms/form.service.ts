@@ -41,6 +41,7 @@ import {
   ValidationsByQuestionType,
 } from '@shared/model';
 import {
+  answerSchemaFor,
   type CloneRequest,
   type CreateElementRequest,
   type CreateOptionRequest,
@@ -461,6 +462,11 @@ export class FormService {
       if (visible) {
         if (value !== undefined) {
           seen.push(e.id);
+          if (!answerSchemaFor(e).safeParse(value).success) {
+            throw new BadRequestException({
+              error: `value for field ${e.id} has the wrong type or format`,
+            });
+          }
         }
 
         const validation = validateElementValue(e, value, values);

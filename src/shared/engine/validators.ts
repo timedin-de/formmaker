@@ -1,9 +1,12 @@
 import { has } from '@shared/helper';
-import type { QuestionDefinition } from '@shared/model/form.model';
+import { intervalSeconds, type QuestionDefinition } from '@shared/model/form.model';
 import type { ValidationRule, ValidationRuleType } from '@shared/model/validation.model';
 import type { FieldValue } from '@shared/model/values.model';
 import { evalExpression } from './expression/evaluator';
 import { compileRegex, type Matcher } from './regex';
+
+/** Failure id of a time or dateTime answer that is not a multiple of the element's interval. */
+export const TIME_STEP_RULE_ID = '__timeStep__';
 
 interface ValidationFailure {
   ruleId: string;
@@ -50,6 +53,13 @@ export function validateElementValue(
     }
   }
 
+  if (has(element, 'timeInterval') && typeof value === 'string' && !isEmpty(value)) {
+    const seconds = stepSeconds(value);
+    if (seconds !== null && seconds % intervalSeconds(element.timeInterval) !== 0) {
+      failures.push({ ruleId: TIME_STEP_RULE_ID, type: 'custom', message: 'Time is off the step' });
+    }
+  }
+
   for (const rule of rules) {
     const failure = checkRule(element, rule, value, allValues, locale);
     if (failure !== null) failures.push({ ruleId: rule.id, type: rule.rule, message: failure });
@@ -84,17 +94,17 @@ function checkRule(
       return len !== null && len > max ? errorMessage(rule, `${max}`) : null;
     }
     case 'min': {
-      const n = number(value);
+      const n = numericValue(value);
       const min = num(rule.value, -Infinity);
       return n !== null && n < min ? errorMessage(rule, `${min}`) : null;
     }
     case 'max': {
-      const n = number(value);
+      const n = numericValue(value);
       const max = num(rule.value, Infinity);
       return n !== null && n > max ? errorMessage(rule, `${max}`) : null;
     }
     case 'between': {
-      const n = number(value);
+      const n = numericValue(value);
       const lo = num(rule.value, -Infinity);
       const hi = num(rule.valueTo, Infinity);
       return n !== null && (n < lo || n > hi) ? errorMessage(rule, `${lo}-${hi}`) : null;
@@ -122,9 +132,11 @@ function checkRule(
         ? errorMessage(rule)
         : null;
     case 'integer':
-      return number(value) !== null && !Number.isInteger(number(value)) ? errorMessage(rule) : null;
+      return numericValue(value) !== null && !Number.isInteger(numericValue(value))
+        ? errorMessage(rule)
+        : null;
     case 'number':
-      return number(value) === null && stringValue(value) ? errorMessage(rule) : null;
+      return numericValue(value) === null && stringValue(value) ? errorMessage(rule) : null;
     // Compared by calendar day, so the bound day itself passes for date and
     // dateTime values alike and the result does not depend on the time zone.
     case 'dateMin': {
@@ -197,7 +209,8 @@ function lengthOf(value: FieldValue): number | null {
   return null;
 }
 
-function number(value: FieldValue): number | null {
+/** A finite number, or numeric text as one; null otherwise. */
+export function numericValue(value: FieldValue): number | null {
   if (typeof value === 'number') return Number.isFinite(value) ? value : null;
   if (typeof value === 'string' && value.trim() !== '') {
     const n = Number(value);
@@ -215,6 +228,27 @@ function dayOf(value: unknown): string | null {
   if (typeof value !== 'string') return null;
   const day = /^\d{4}-\d{2}-\d{2}/.exec(value.trim())?.[0];
   return day && !Number.isNaN(Date.parse(day)) ? day : null;
+}
+
+/** Seconds since midnight of a `HH:mm[:ss]` or `yyyy-MM-ddTHH:mm[:ss]` string, or null. */
+export function secondsOfDay(value: string): number | null {
+  const match = /(?:^|T)(\d{2}):(\d{2})(?::(\d{2}))?/.exec(value.trim());
+  if (!match) return null;
+  const [, h, m, s] = match;
+  return Number(h) * 3600 + Number(m) * 60 + Number(s ?? 0);
+}
+
+/**
+ * Seconds of a time or date-time from the native picker's step base: midnight for a time,
+ * `1970-01-01T00:00` for a date-time (`datetime-local` steps from the epoch, not from each
+ * day's midnight, so e.g. 7-hour steps fall on other hours every day). Only the written
+ * wall-clock counts, a zone offset is ignored. Null for other text.
+ */
+export function stepSeconds(value: string): number | null {
+  const seconds = secondsOfDay(value);
+  const v = value.trim();
+  if (seconds === null || v[10] !== 'T') return seconds;
+  return Date.parse(`${v.slice(0, 10)}T00:00Z`) / 1000 + seconds;
 }
 
 /**

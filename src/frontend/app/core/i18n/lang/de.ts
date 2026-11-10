@@ -166,6 +166,7 @@ const de: typeof en = {
   'errors.fileSizeMaxMb': 'Dateien dürfen höchstens {detail} MB groß sein',
   'errors.fileType': 'Nicht unterstützter Dateityp. Erlaubt: {detail}',
   'errors.custom': 'Dieser Wert ist ungültig',
+  'errors.timeStep': 'Wähle eine Uhrzeit in Schritten von {detail}',
 
   // builder
   'builder.title': 'Formular Editor',

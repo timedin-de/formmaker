@@ -42,8 +42,11 @@ export function valueKindOf(el: ElementDefinition | null | undefined): ValueKind
 
 const NUMERIC = /^-?(?:\d+(?:\.\d*)?|\.\d+)(?:e[+-]?\d+)?$/i;
 const DATE = /^(\d{4})-(\d{2})-(\d{2})$/;
-/** `HH:mm`, optionally with seconds and up to three fractional digits, as native inputs take. */
-const TIME = /^(\d{2}):(\d{2})(?::(\d{2})(?:\.\d{1,3})?)?$/;
+/**
+ * `HH:mm` or `HH:mm:ss`. Native inputs also take fractional seconds, but a submitted answer
+ * may not carry them (`answerSchemaFor`).
+ */
+const TIME = /^(\d{2}):(\d{2})(?::(\d{2}))?$/;
 
 /** The number a typed numeric string stands for; `undefined` when it is no finite number. */
 function numericValue(s: string): number | undefined {
@@ -68,9 +71,9 @@ function isTime(s: string): boolean {
   return !!m && Number(m[1]) < 24 && Number(m[2]) < 60 && Number(m[3] ?? 0) < 60;
 }
 
-/** A local date-time; native inputs accept a space as well as `T` between date and time. */
+/** A local ISO date-time. Native inputs also take a space before the time; answers may not. */
 function isDateTime(s: string): boolean {
-  const t = s.search(/[T ]/);
+  const t = s.indexOf('T');
   return t > 0 && isDate(s.slice(0, t)) && isTime(s.slice(t + 1));
 }
 
