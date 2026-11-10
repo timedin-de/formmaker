@@ -154,6 +154,7 @@ describe('formatValueForExport', () => {
     expect(format('date', '2026-01-05')).toBe('5.1.2026');
     expect(format('time', '14:07')).toBe('14:07');
     expect(format('dateTime', '2026-01-05T14:07')).toBe('5.1.2026, 14:07');
+    expect(format('dateTime', '2026-01-05T14:07Z')).toBe('5.1.2026, 14:07');
     expect(formatValueForExport('2026-01-05', createElement('date', 'When'), ctxFor(en)).text).toBe(
       '1/5/2026',
     );

@@ -9,6 +9,7 @@ import {
   getParent,
   type GroupElement,
   type TextElement,
+  type TimeElement,
 } from '@shared/model';
 import {
   documentFromTree,
@@ -1231,6 +1232,33 @@ describe('FormService.addSubmission', () => {
       form = formOf([page('p1', [choice('q1', { options })])]);
       await expect(submit({ q1: '1' })).resolves.toBeDefined();
       await expectRejected({ q1: 1 });
+    });
+  });
+
+  describe('answer types', () => {
+    const time = (id: string): TimeElement => ({
+      ...text(id),
+      type: 'time',
+      timeInterval: { value: 15, multiplier: '60' },
+    });
+
+    it('rejects a value of the wrong type', async () => {
+      form = formOf([page('p1', [text('q1'), time('q2')])]);
+      await expectRejected({ q1: true });
+      await expectRejected({ q2: 50400 });
+    });
+
+    it('accepts zero seconds on a minute interval but rejects off-step seconds', async () => {
+      form = formOf([page('p1', [time('q1')])]);
+      await expect(submit({ q1: '14:00:00' })).resolves.toBeDefined();
+      await expectRejected({ q1: '14:00:30' });
+      await expectRejected({ q1: '14:00:00.5' });
+    });
+
+    it('rejects a time off the interval step', async () => {
+      form = formOf([page('p1', [time('q1')])]);
+      await expectRejected({ q1: '14:07' });
+      await expect(submit({ q1: '14:15' })).resolves.toBeDefined();
     });
   });
 

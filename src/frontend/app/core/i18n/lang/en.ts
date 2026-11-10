@@ -161,6 +161,7 @@ const en = {
   'errors.fileSizeMaxMb': 'Files must be at most {detail} MB',
   'errors.fileType': 'Unsupported file type. Allowed: {detail}',
   'errors.custom': 'This value is invalid',
+  'errors.timeStep': 'Choose a time in steps of {detail}',
 
   // builder
   'builder.title': 'Form Builder',

@@ -286,6 +286,28 @@ describe('RunnerStore submission', () => {
     expect(result?.visibleAnswerKeys).toContain(member2.id);
   });
 
+  it('submits a cleared date or time as no answer, but keeps empty text', () => {
+    const form = newForm('Cleared');
+    const page = createPage('Details');
+    const day = createElement('date', 'Day');
+    const time = createElement('time', 'Time');
+    const name = createElement('text', 'Name');
+    addToGroup([day, time, name], page, form);
+    form.pages = [page];
+
+    const store = createStore();
+    store.init(form);
+    store.setAnswer(day.id, '');
+    store.setAnswer(time.id, '');
+    store.setAnswer(name.id, '');
+
+    expect(store.submit()?.submission.values).toMatchObject({
+      [day.id]: null,
+      [time.id]: null,
+      [name.id]: '',
+    });
+  });
+
   it('omits display-only elements from the submitted values', () => {
     const form = newForm('Display');
     const page = createPage('Details');

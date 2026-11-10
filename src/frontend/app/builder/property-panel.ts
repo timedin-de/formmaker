@@ -28,6 +28,7 @@ import {
   MAX_SCALE_STEPS,
   scaleStepCount,
   TIME_INTERVAL_UNITS,
+  timeUnitKey,
 } from '@shared/model/form.model';
 import { emptyConditionGroup } from '@shared/model/conditions.model';
 import { VALIDATION_RULE_TYPES } from '@shared/model/validation.model';
@@ -87,6 +88,7 @@ export class PropertyPanel {
   protected readonly INPUT_TYPES = INPUT_TYPES;
   protected readonly VALIDATION_RULE_TYPES = VALIDATION_RULE_TYPES;
   protected readonly TIME_INTERVAL_UNITS = TIME_INTERVAL_UNITS;
+  protected readonly timeUnitKey = timeUnitKey;
   protected readonly has = has;
   protected readonly isChoice = isChoice;
 

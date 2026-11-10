@@ -4,6 +4,7 @@ import {
   choiceValueFromLabels,
   evalExpression,
   templateValues,
+  TIME_STEP_RULE_ID,
   validateElementValue,
 } from '@shared/engine';
 import { dict, isChoice, isQuestion } from '@shared/helper';
@@ -188,7 +189,10 @@ export class RunnerStore {
   private validateControl(el: QuestionDefinition, value: FieldValue) {
     const result = validateElementValue(el, value, this.rawValues(), this.locale());
     if (result.valid) return null;
-    return { message: result.failures[0]?.message ?? 'Invalid value' };
+    const [failure] = result.failures;
+    // Localized by `QuestionInput`, which knows the element's interval unit.
+    if (failure?.ruleId === TIME_STEP_RULE_ID) return { timeStep: true };
+    return { message: failure?.message ?? 'Invalid value' };
   }
 
   rawValues(): ValuesMap {
@@ -398,7 +402,7 @@ export class RunnerStore {
         }
         if (!visible || !isQuestion(child)) continue;
         const control = this.answers.get(child.id);
-        values[child.id] = control ? ((control.getRawValue() as FieldValue) ?? null) : null;
+        values[child.id] = submitValue(child, control ? control.getRawValue() : null);
         visibleAnswerKeys.push(child.id);
       }
     };
@@ -413,8 +417,7 @@ export class RunnerStore {
         }
         if (!isQuestion(view.element)) continue;
         const control = view.id ? this.answers.get(view.id) : null;
-        const value = control ? control.getRawValue() : view.value;
-        values[view.id] = value ?? null;
+        values[view.id] = submitValue(view.element, control ? control.getRawValue() : view.value);
         visibleAnswerKeys.push(view.id);
       }
     }
@@ -528,6 +531,15 @@ export class RunnerStore {
     }
     return isChoice(el) ? choiceValueFromLabels(el, value) : value;
   }
+}
+
+/**
+ * A control value as submitted: a cleared date or time input reads `''`, which is no valid
+ * answer of its type, so it is sent as no answer.
+ */
+function submitValue(el: QuestionDefinition, value: unknown): FieldValue {
+  if (value === '' && isDateType(el.type)) return null;
+  return (value as FieldValue | undefined) ?? null;
 }
 
 /** Controls keep their value object until it changes, so identity settles most checks. */

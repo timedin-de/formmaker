@@ -81,12 +81,12 @@ describe('fitsKind', () => {
     expect(fitsKind('number', 'e3')).toBe(false);
   });
 
-  it('accepts what native time inputs take: fractional seconds, a space before the time', () => {
-    expect(fitsKind('time', '09:30:15.5')).toBe(true);
-    expect(fitsKind('time', '09:30:15.123')).toBe(true);
-    expect(fitsKind('time', '09:30:15.1234')).toBe(false);
-    expect(fitsKind('dateTime', '2026-11-21T09:30:15.25')).toBe(true);
-    expect(fitsKind('dateTime', '2026-11-21 09:30')).toBe(true);
+  it('accepts only times a submission may carry: no fractional seconds, `T` before the time', () => {
+    expect(fitsKind('time', '09:30:15')).toBe(true);
+    expect(fitsKind('time', '09:30:15.5')).toBe(false);
+    expect(fitsKind('dateTime', '2026-11-21T09:30:15')).toBe(true);
+    expect(fitsKind('dateTime', '2026-11-21T09:30:15.25')).toBe(false);
+    expect(fitsKind('dateTime', '2026-11-21 09:30')).toBe(false);
   });
 
   it('expects a list of ids only for multiple options', () => {

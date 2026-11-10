@@ -16,7 +16,10 @@ import { MatTooltipModule } from '@angular/material/tooltip';
 import { has } from '@shared/helper';
 import { readFileAsDataUrl } from '../core/export/file';
 import {
+  intervalSeconds,
   scaleValues,
+  TIME_INTERVAL_UNITS,
+  timeUnitKey,
   type ElementDefinition,
   type FieldValue,
   type FileElement,
@@ -81,6 +84,7 @@ export class QuestionInput {
   errMsg(control: AbstractControl): string {
     const errors = control.errors;
     if (!errors) return '';
+    if (errors['timeStep']) return this.timeStepError();
     const first = errors[Object.keys(errors)[0]];
     if (first && typeof first === 'object' && 'message' in first)
       return String((first as { message: string }).message);
@@ -89,6 +93,16 @@ export class QuestionInput {
       if (key !== 'message' && errors[key]?.message) return String(errors[key].message);
     }
     return this.i18n.t('q.invalid', { field: this.vr()?.label ?? '' });
+  }
+
+  /** "Choose a time in steps of 15 minutes", in the element's interval unit. */
+  private timeStepError(): string {
+    const el = this.vr()?.el;
+    if (!el || !has(el, 'timeInterval')) return this.i18n.t('q.invalid', { field: '' });
+    const { value, multiplier } = el.timeInterval;
+    const unit = TIME_INTERVAL_UNITS.find((u) => u.multiplier === multiplier);
+    const unitLabel = unit ? this.i18n.t(timeUnitKey(unit, value)) : '';
+    return this.i18n.t('errors.timeStep', { detail: `${value} ${unitLabel}` });
   }
 
   scaleValues(el: ScaleElement): number[] {
@@ -179,11 +193,7 @@ export class QuestionInput {
 
   /** `step` in seconds for the native time pickers. */
   timeStep(el: ElementDefinition): number {
-    if (has(el, 'timeInterval')) {
-      const { value, multiplier } = el.timeInterval;
-      return Number(multiplier) * Math.floor(value);
-    }
-    return 60;
+    return has(el, 'timeInterval') ? intervalSeconds(el.timeInterval) : 60;
   }
 
   validation(type: ValidationRuleType) {

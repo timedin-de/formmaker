@@ -58,7 +58,7 @@
               >
                 @for (unit of TIME_INTERVAL_UNITS; track unit.multiplier) {
                   <mat-option [value]="unit.multiplier">{{
-                    i18n.t(`${unit.key}${el.timeInterval.value === 1 ? '' : 's'}`)
+                    i18n.t(timeUnitKey(unit, el.timeInterval.value))
                   }}</mat-option>
                 }
               </mat-select>

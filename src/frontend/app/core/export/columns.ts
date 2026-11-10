@@ -118,7 +118,8 @@ function localizeDate(value: string, type: DateType, locale: string): string {
     const date = new Date(`1970-01-01T${value}`);
     return isNaN(date.getTime()) ? value : date.toLocaleTimeString(locale, time);
   }
-  const date = new Date(value);
+  // The answer schema also accepts a trailing `Z`: don't add a second one.
+  const date = new Date(value.endsWith('Z') ? value : value);
   return isNaN(date.getTime())
     ? value
     : date.toLocaleString(locale, { year: 'numeric', month: 'numeric', day: 'numeric', ...time });

@@ -1,7 +1,7 @@
 import { type ValidationRule } from '@shared/model';
 import type { QuestionDefinition } from '@shared/model/form.model';
 import { afterEach, describe, expect, it, vi } from 'vitest';
-import { validateElementValue } from './validators';
+import { stepSeconds, TIME_STEP_RULE_ID, validateElementValue } from './validators';
 
 const message = 'a';
 const textEl = (overrides?: Partial<QuestionDefinition>): QuestionDefinition =>
@@ -250,5 +250,45 @@ describe('validateElementValue', () => {
     const r = validateElementValue(el, 'x', {});
     expect(r.valid).toBe(false);
     expect(r.failures[0].type).toBe('custom');
+  });
+
+  describe('time interval', () => {
+    const timeEl = (type: 'time' | 'dateTime', value: number, multiplier: '1' | '60' | '3600') =>
+      ({ id: 'q1', type, label: 'At', timeInterval: { value, multiplier } }) as QuestionDefinition;
+    const ruleIds = (el: QuestionDefinition, v: string) =>
+      validateElementValue(el, v, {}).failures.map((f) => f.ruleId);
+
+    it('accepts times on the step', () => {
+      expect(ruleIds(timeEl('time', 15, '60'), '10:45')).toEqual([]);
+      expect(ruleIds(timeEl('time', 2, '3600'), '14:00')).toEqual([]);
+      expect(ruleIds(timeEl('time', 30, '1'), '10:45:30')).toEqual([]);
+    });
+
+    it('flags times off the step instead of rounding them', () => {
+      expect(ruleIds(timeEl('time', 15, '60'), '10:07')).toEqual([TIME_STEP_RULE_ID]);
+      expect(ruleIds(timeEl('time', 1, '60'), '10:07:30')).toEqual([TIME_STEP_RULE_ID]);
+      expect(ruleIds(timeEl('time', 2, '3600'), '13:00')).toEqual([TIME_STEP_RULE_ID]);
+    });
+
+    it('checks the time part of date times', () => {
+      expect(ruleIds(timeEl('dateTime', 15, '60'), '2026-11-10T10:30')).toEqual([]);
+      expect(ruleIds(timeEl('dateTime', 15, '60'), '2026-11-10T10:31')).toEqual([
+        TIME_STEP_RULE_ID,
+      ]);
+    });
+
+    it('counts date-time steps from the epoch, like the native datetime-local picker', () => {
+      // 7 hours do not divide a day: the picker's steps move to other hours every day.
+      const sevenHours = timeEl('dateTime', 7, '3600');
+      expect(ruleIds(sevenHours, '1970-01-02T04:00')).toEqual([]);
+      expect(ruleIds(sevenHours, '1969-12-31T17:00')).toEqual([]);
+      expect(ruleIds(sevenHours, '1970-01-02T00:00')).toEqual([TIME_STEP_RULE_ID]);
+      expect(stepSeconds('1970-01-02T04:00')).toBe(100800);
+      expect(stepSeconds('04:00')).toBe(14400);
+    });
+
+    it('ignores empty answers', () => {
+      expect(ruleIds(timeEl('time', 15, '60'), '')).toEqual([]);
+    });
   });
 });
