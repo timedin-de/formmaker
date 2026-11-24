@@ -63,7 +63,7 @@ describe('BuilderComponent.preview', () => {
     finishFlush(true);
     await preview;
 
-    expect(navigate).toHaveBeenCalledWith(['/runner', 'form-a']);
+    expect(navigate).toHaveBeenCalledWith(['/builder/preview', 'form-a']);
   });
 
   it('stays in the builder when edits did not reach the server', async () => {

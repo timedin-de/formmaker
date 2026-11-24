@@ -45,8 +45,9 @@
       <button mat-stroked-button (click)="fillAgain()">
         <mat-icon svgIcon="refresh"></mat-icon> {{ i18n.t('runner.fillAgain') }}
       </button>
-      <button mat-flat-button color="primary" (click)="goHome()">
-        <mat-icon svgIcon="arrow_back"></mat-icon> {{ i18n.t('runner.home') }}
+      <button mat-flat-button color="primary" (click)="back()">
+        <mat-icon svgIcon="arrow_back"></mat-icon>
+        {{ i18n.t(isPreview ? 'runner.back' : 'runner.home') }}
       </button>
     </div>
   </div>

@@ -107,7 +107,8 @@ test('creates, edits and removes validation rules on the server', async ({ page,
   await expect(banner).toBeHidden();
 
   // Reloading renders the builder only once the form is loaded: without a cached answer,
-  // and while the server holds the form back.
+  // the route's access check waits for the form, so nothing of the builder shows while
+  // the server holds it back.
   await page.addInitScript(() => {
     for (const key of Object.keys(localStorage)) {
       if (key.startsWith('formmaker.cache.form.')) localStorage.removeItem(key);
@@ -124,9 +125,10 @@ test('creates, edits and removes validation rules on the server', async ({ page,
   );
   await page.reload();
   await loading;
-  await expect(page.locator('fm-builder h1')).toBeAttached();
+  await expect(page.locator('fm-builder')).toHaveCount(0);
   await expect(page.getByRole('button', { name: 'Preview' })).toHaveCount(0);
   release();
+  await expect(page.getByRole('button', { name: 'Preview' })).toBeVisible();
 
   await selectRow(page, 'Name');
   await expect(ruleCard(page, 'Min length')).toBeVisible();

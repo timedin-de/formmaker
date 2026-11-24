@@ -53,6 +53,23 @@ describe('RunnerStore draft persistence', () => {
     expect(restoredAge?.value).toBe(36);
   });
 
+  it('neither restores nor saves drafts with drafts: false (preview)', () => {
+    const form = draftForm();
+    const [nameEl] = getElements(form.pages[0], form);
+    const key = `formmaker.draft.${form.id}`;
+    const stored = JSON.stringify({ savedAt: Date.now(), values: { [nameEl.id]: 'Ada' } });
+    localStorage.setItem(key, stored);
+
+    store.init(form, undefined, { drafts: false });
+    expect(store.restoredDraft()).toBe(false);
+    expect(store.answers.get(nameEl.id)?.value).not.toBe('Ada');
+
+    store.setAnswer(nameEl.id, 'Grace');
+    store.saveDraft();
+    store.submit();
+    expect(localStorage.getItem(key)).toBe(stored);
+  });
+
   it('restores a draft saved with the former form version', () => {
     const form = draftForm();
     const [nameEl] = getElements(form.pages[0], form);

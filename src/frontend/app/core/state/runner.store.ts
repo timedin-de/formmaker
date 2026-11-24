@@ -60,6 +60,7 @@ export class RunnerStore {
 
   private readonly evaluator = new FormEvaluator();
   private readonly draft = new RunnerDraft();
+  private draftsEnabled = true;
   private previousValues: ValuesMap = dict<FieldValue>();
   private defaultsInitDone = false;
   private changeSub: { unsubscribe: () => void } | null = null;
@@ -75,14 +76,20 @@ export class RunnerStore {
     });
   }
 
-  init(form: FormDefinition, initialValues?: ValuesMap): void {
+  /** With `drafts: false` (the builder preview) answers are neither restored nor autosaved. */
+  init(
+    form: FormDefinition,
+    initialValues?: ValuesMap,
+    { drafts = true }: { drafts?: boolean } = {},
+  ): void {
     this.form.set(form);
     this.evaluator.setForm(form);
     this.pageIndex.set(0);
     this.expandedGroups.set(new Set());
     this.startedAt.set(Date.now());
+    this.draftsEnabled = drafts;
 
-    const draft = this.draft.load(form);
+    const draft = drafts ? this.draft.load(form) : null;
     this.restoredDraft.set(!!draft && Object.keys(draft).length > 0);
     const restoreValues: ValuesMap | undefined = initialValues ?? draft ?? undefined;
 
@@ -95,9 +102,9 @@ export class RunnerStore {
     this.changeSub = this.answers.valueChanges.subscribe(() => this.onValuesChanged());
 
     this.draftSub?.unsubscribe();
-    this.draftSub = this.answers.valueChanges
-      .pipe(debounceTime(300))
-      .subscribe(() => this.saveDraft());
+    this.draftSub = drafts
+      ? this.answers.valueChanges.pipe(debounceTime(300)).subscribe(() => this.saveDraft())
+      : null;
 
     // First evaluation pass.
     this.updateInternal(form, this.rawValues());
@@ -115,7 +122,7 @@ export class RunnerStore {
   /** Persist the current answers immediately (normally triggered on changes). */
   saveDraft(): void {
     const form = this.form();
-    if (!form) return;
+    if (!form || !this.draftsEnabled) return;
     this.draft.save(form, this.editedValues());
   }
 
@@ -131,7 +138,7 @@ export class RunnerStore {
 
   clearDraft(): void {
     const form = this.form();
-    if (!form) return;
+    if (!form || !this.draftsEnabled) return;
     this.draft.clear(form);
   }
 
