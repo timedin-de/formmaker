@@ -1,5 +1,7 @@
 import { TestBed } from '@angular/core/testing';
-import type { FormWithOwner } from '@shared/model/form.model';
+import { FORM_SCHEMA_VERSION } from '@shared/model';
+import type { FormDefinition, FormWithOwner } from '@shared/model/form.model';
+import { formDefinitionSchema } from '@shared/schemas/form';
 import { beforeEach, describe, expect, it, vi } from 'vitest';
 import { FORM_CACHE_PREFIX, FORMS_CACHE_KEY, writeCache } from './api-cache';
 import { ApiClient } from './api-client';
@@ -89,6 +91,52 @@ describe('FormsRepository updateForm', () => {
 
     expect(localStorage.getItem(key)).toBeNull();
     expect(localStorage.getItem(FORMS_CACHE_KEY)).toBeNull();
+  });
+});
+
+describe('FormsRepository getForm', () => {
+  const request = vi.fn();
+  const key = FORM_CACHE_PREFIX + 'f1';
+  let repo: FormsRepository;
+
+  beforeEach(() => {
+    localStorage.clear();
+    request.mockReset();
+    TestBed.configureTestingModule({ providers: [{ provide: ApiClient, useValue: { request } }] });
+    repo = TestBed.inject(FormsRepository);
+  });
+
+  /** A form that passes `formDefinitionSchema`, so `getForm` would serve it from the cache. */
+  function cacheableForm(name: string): FormDefinition {
+    return formDefinitionSchema.parse({
+      id: 'f1',
+      name,
+      schemaVersion: FORM_SCHEMA_VERSION,
+      createdAt: '2026-01-01T00:00:00.000Z',
+      updatedAt: '2026-01-01T00:00:00.000Z',
+      pages: [{ id: 'p1', title: 'Page', children: [] }],
+      elements: {},
+    });
+  }
+
+  it('serves a cached form without a request', async () => {
+    writeCache(key, cacheableForm('Cached'));
+
+    await expect(repo.getForm('f1')).resolves.toMatchObject({ name: 'Cached' });
+
+    expect(request).not.toHaveBeenCalled();
+  });
+
+  it('loads a fresh form despite a cached one and caches the answer', async () => {
+    const cached = cacheableForm('Cached');
+    const current = form('f1', 'Current', '2026-01-02T00:00:00.000Z');
+    writeCache(key, cached);
+    request.mockResolvedValue(current);
+
+    await expect(repo.getForm('f1', { fresh: true })).resolves.toBe(current);
+
+    expect(request).toHaveBeenCalledTimes(1);
+    expect(localStorage.getItem(key)).toContain('Current');
   });
 });
 

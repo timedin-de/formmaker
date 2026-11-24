@@ -107,10 +107,13 @@ export class FormsRepository {
     );
   }
 
-  /** Public share links may load a form without an editor session. */
-  async getForm(id: string): Promise<FormDefinition | undefined> {
+  /**
+   * Public share links may load a form without an editor session.
+   * `fresh` skips the cache, e.g. for access checks, which must see access granted or revoked since; the answer still refreshes the cache.
+   */
+  async getForm(id: string, { fresh = false } = {}): Promise<FormDefinition | undefined> {
     const key = FORM_CACHE_PREFIX + id;
-    const cached = readCache(formDefinitionSchema, key, FORMS_CACHE_TTL_MS);
+    const cached = fresh ? undefined : readCache(formDefinitionSchema, key, FORMS_CACHE_TTL_MS);
     if (cached) return toPortableForm(cached);
     const form = await this.api.request(
       formDefinitionSchema,

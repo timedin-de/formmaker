@@ -1,6 +1,8 @@
 import {
   type ElementDefinition,
+  type FormDefinition,
   type GroupElement,
+  type PublicUser,
   QUESTION_TYPES,
   type QuestionDefinition,
   type QuestionType,
@@ -57,4 +59,9 @@ export function isQuestionOrGroup<T extends ElementDefinition>(
   object: T,
 ): object is Extract<T, QuestionDefinition | GroupElement> {
   return QUESTION_TYPES.includes(object.type as QuestionType) || object.type === 'group';
+}
+
+/** Whether `user` may manage a form owned by `ownerId`: its owner or an admin. */
+export function canManage(form: FormDefinition, user: PublicUser): boolean {
+  return user.role === 'admin' || user.id === form.ownerId;
 }

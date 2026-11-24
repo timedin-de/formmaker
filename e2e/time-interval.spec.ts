@@ -34,9 +34,9 @@ test('configures the time interval in the designer and applies it as picker step
   await page.getByLabel('Unit').click();
   await page.getByRole('option', { name: 'Seconds' }).click();
 
-  // Preview saves the form and opens the public runner with the matching step (15 × 1s).
+  // Preview saves the form and opens the builder's preview with the matching step (15 × 1s).
   await Promise.all([
-    page.waitForURL(/\/runner\//),
+    page.waitForURL(/\/builder\/preview\//),
     page.getByRole('button', { name: 'Preview' }).click(),
   ]);
   const formId = page.url().split('/').pop() ?? '';

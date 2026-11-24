@@ -63,6 +63,8 @@ export class Runner extends PendingActions {
 
   protected pageSignal = computed<RunnerPage | null>(() => this.store.currentPage());
 
+  protected readonly isPreview = this.route.snapshot.data['preview'] === true;
+
   constructor() {
     super();
     this.route.queryParams.pipe(first()).subscribe((q) => {
@@ -85,7 +87,7 @@ export class Runner extends PendingActions {
         }),
         tap((form) => {
           if (form) {
-            this.store.init(form);
+            this.store.init(form, undefined, { drafts: !this.isPreview });
             this.submitted.set(false);
             this.formLoaded.set(true);
             if (this.store.restoredDraft()) {
@@ -100,7 +102,13 @@ export class Runner extends PendingActions {
       .subscribe();
   }
 
+  /** Leaves the runner: to the landing page, or from the preview back to the builder. */
   back(): void {
+    if (this.isPreview)
+      return void this.router.navigate(['/builder'], {
+        queryParams: { id: this.route.snapshot.paramMap.get('id') },
+      });
+
     void this.router.navigate(['/']);
   }
 
@@ -140,14 +148,17 @@ export class Runner extends PendingActions {
         this.store.revealFirstInvalid();
         return;
       }
-      const submission = await this.repo.addSubmission(result.submission);
-      if (!submission) {
-        this.notifier.error('errors.unknown');
-        return;
+
+      if (!this.isPreview) {
+        const submission = await this.repo.addSubmission(result.submission);
+        if (!submission) {
+          this.notifier.error('errors.unknown');
+          return;
+        }
+        this.lastSubmission.set(submission);
       }
       this.store.clearDraft();
       this.submitted.set(true);
-      this.lastSubmission.set(submission);
       this.notifier.ok('runner.submitted');
     }, 'errors.unknown');
   }
@@ -169,9 +180,5 @@ export class Runner extends PendingActions {
     this.store.reset();
     this.submitted.set(false);
     void this.router.navigate([], { relativeTo: this.route, queryParams: { page: 0 } });
-  }
-
-  goHome(): void {
-    void this.router.navigate(['/']);
   }
 }
