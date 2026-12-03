@@ -62,7 +62,7 @@
       </div>
       <fm-condition-editor
         [legend]="i18n.t('canvas.pageLogic')"
-        [group]="page.enabledWhen ?? emptyGroup()"
+        [group]="page.enabledWhen ?? emptyGroup"
         [form]="store().form()"
         [self]="page.id"
         (changed)="store().updatePage(page.id, { enabledWhen: $event })"

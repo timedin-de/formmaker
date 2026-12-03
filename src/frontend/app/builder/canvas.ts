@@ -16,7 +16,7 @@ import { MatInputModule } from '@angular/material/input';
 import { MatToolbarModule } from '@angular/material/toolbar';
 import { MatTooltipModule } from '@angular/material/tooltip';
 import { ActivatedRoute, Router, RouterLink } from '@angular/router';
-import { type ConditionGroup, descendants } from '@shared/model';
+import { descendants, emptyConditionGroup } from '@shared/model';
 import type { Elements, ElementType, PageDefinition } from '@shared/model/form.model';
 import { first } from 'rxjs';
 import { I18nService } from '../core/i18n';
@@ -122,7 +122,7 @@ export class BuilderCanvas {
       this.notifier.apiError(error, 'row.moveFailed');
     }
   }
-  readonly emptyGroup: () => ConditionGroup = () => ({ logic: 'all', conditions: [], groups: [] });
+  readonly emptyGroup = emptyConditionGroup();
 
   onDialogClick(event: MouseEvent): void {
     const dialog = this.paletteDialog();

@@ -1,4 +1,4 @@
-import { Component, computed, effect, inject, input, output, signal } from '@angular/core';
+import { Component, inject, input, linkedSignal, output } from '@angular/core';
 import { FormsModule } from '@angular/forms';
 import { MatButtonModule } from '@angular/material/button';
 import { MatButtonToggleModule } from '@angular/material/button-toggle';
@@ -17,7 +17,11 @@ import type {
   LiteralOperand,
   LiteralValue,
 } from '@shared/model/conditions.model';
-import { conditionOperatorsFor, emptyCondition } from '@shared/model/conditions.model';
+import {
+  conditionOperatorsFor,
+  emptyCondition,
+  emptyConditionGroup,
+} from '@shared/model/conditions.model';
 import type { ChoiceElement, ElementDefinition, ElementType } from '@shared/model/form.model';
 import { I18nService } from '../core/i18n';
 import { OptionPicker } from './option-picker';
@@ -70,7 +74,7 @@ export interface ConditionFieldOption {
   styleUrl: './condition-editor.scss',
 })
 export class ConditionEditor {
-  readonly group = input<ConditionGroup>({ logic: 'all', conditions: [], groups: [] });
+  readonly group = input<ConditionGroup>(emptyConditionGroup());
   readonly form = input.required<FormDocument>();
   protected readonly i18n = inject(I18nService);
 
@@ -79,12 +83,8 @@ export class ConditionEditor {
   readonly indent = input(false);
   readonly changed = output<ConditionGroup>();
 
-  private readonly source = signal<ConditionGroup>({ logic: 'all', conditions: [], groups: [] });
-  protected edit = computed(() => this.source());
-
-  constructor() {
-    effect(() => this.source.set(cloneGroup(this.group())));
-  }
+  /** Local copy of `group`, edited in place and reset whenever the input changes. */
+  protected readonly edit = linkedSignal(() => structuredClone(this.group()));
 
   rightKind(op: ConditionOperator): 'operand' | 'list' | 'range' | 'none' {
     return NEEDS_RIGHT[op];
@@ -152,7 +152,7 @@ export class ConditionEditor {
    * field's type, else it falls back to `eq`.
    */
   setField(index: number, fieldId: string, fieldType: ElementType): void {
-    const old = this.source().conditions[index];
+    const old = this.edit().conditions[index];
     if (old?.fieldId === fieldId) return;
     const oldType = this.fieldOf(old)?.type ?? old?.fieldType;
     const keep = oldType === fieldType && !CHOICE_TYPES.has(fieldType);
@@ -222,7 +222,7 @@ export class ConditionEditor {
    * where the tested question holds them, so e.g. `001` stays text for a text question.
    */
   setList(index: number, raw: string): void {
-    const kind = valueKindOf(this.fieldOf(this.source().conditions[index]));
+    const kind = valueKindOf(this.fieldOf(this.edit().conditions[index]));
     this.setListLiteral(
       index,
       raw
@@ -247,7 +247,7 @@ export class ConditionEditor {
   }
 
   addGroup(): void {
-    this.mutate((g) => g.groups.push({ logic: 'all', conditions: [], groups: [] }));
+    this.mutate((g) => g.groups.push(emptyConditionGroup()));
   }
 
   removeGroup(index: number): void {
@@ -261,9 +261,9 @@ export class ConditionEditor {
   }
 
   private mutate(fn: (g: ConditionGroup) => void): void {
-    const next = cloneGroup(this.source());
+    const next = structuredClone(this.edit());
     fn(next);
-    this.source.set(next);
+    this.edit.set(next);
     this.changed.emit(next);
   }
 }
@@ -278,8 +278,4 @@ function toLiteral(value: FieldValue): LiteralOperand['value'] {
   if (!Array.isArray(value)) return null;
   const items: unknown[] = value;
   return items.every(isLiteralValue) ? items : null;
-}
-
-function cloneGroup(g: ConditionGroup): ConditionGroup {
-  return JSON.parse(JSON.stringify(g)) as ConditionGroup;
 }

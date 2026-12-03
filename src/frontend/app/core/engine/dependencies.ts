@@ -1,7 +1,6 @@
 import { conditionGroupReferences, expressionReferences, templateReferences } from '@shared/engine';
-import { has } from '@shared/helper';
+import { has, isChoice } from '@shared/helper';
 import type { ConditionGroup } from '@shared/model/conditions.model';
-import { EMPTY_CONDITION_GROUP } from '@shared/model/conditions.model';
 import type { ElementDefinition } from '@shared/model/form.model';
 
 /**
@@ -12,7 +11,7 @@ export function collectElementRefs(el: ElementDefinition): string[] {
   const refs = new Set<string>();
 
   const addGroup = (g: ConditionGroup | undefined | null) => {
-    if (!g || g === EMPTY_CONDITION_GROUP) return;
+    if (!g) return;
     conditionGroupReferences(g).forEach((r) => refs.add(r));
   };
   const addRefs = (src: string | undefined) => {
@@ -45,26 +44,9 @@ export function collectElementRefs(el: ElementDefinition): string[] {
     if (dv.kind === 'fromField') refs.add(dv.fieldId);
   }
 
-  // Calculation (formula)
-  if ('calculation' in el) {
-    const calc = (el as { calculation?: { formula: string; triggeredBy?: string[] } }).calculation;
-    if (calc) {
-      // Use explicit deps if provided; else parse formula.
-      if (calc.triggeredBy?.length) {
-        calc.triggeredBy.forEach((r) => refs.add(r));
-      } else {
-        addExpr(calc.formula);
-      }
-    }
-  }
-
-  // Choice option labels can be piped, and their enabledWhen may reference fields.
-  if ('options' in el) {
-    const opts = (el as { options: { label: string; enabledWhen?: ConditionGroup }[] }).options;
-    for (const opt of opts) {
-      addRefs(opt.label);
-      addGroup(opt.enabledWhen);
-    }
+  // Choice option labels can be piped.
+  if (isChoice(el)) {
+    for (const opt of el.options) addRefs(opt.label);
   }
 
   return [...refs];
