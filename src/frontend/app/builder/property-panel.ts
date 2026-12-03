@@ -29,6 +29,7 @@ import {
   scaleStepCount,
   TIME_INTERVAL_UNITS,
 } from '@shared/model/form.model';
+import { emptyConditionGroup } from '@shared/model/conditions.model';
 import { VALIDATION_RULE_TYPES } from '@shared/model/validation.model';
 import type { FieldValue } from '@shared/model/values.model';
 import { I18nService } from '../core/i18n';
@@ -93,11 +94,7 @@ export class PropertyPanel {
   protected readonly meta = computed(() =>
     this.el() ? fieldMeta(this.el()!.type) : fieldMeta('text'),
   );
-  protected readonly emptyGroup = computed(() => ({
-    logic: 'all' as const,
-    conditions: [],
-    groups: [],
-  }));
+  protected readonly emptyGroup = emptyConditionGroup();
   protected readonly form = computed(() => this.store().form());
 
   private sel(): ElementDefinition {

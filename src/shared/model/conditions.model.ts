@@ -58,12 +58,6 @@ export interface ConditionGroup {
   groups: ConditionGroup[];
 }
 
-export const EMPTY_CONDITION_GROUP: ConditionGroup = {
-  logic: 'all',
-  conditions: [],
-  groups: [],
-};
-
 export const CONDITION_OPERATORS: ConditionOperator[] = [
   'eq',
   'neq',

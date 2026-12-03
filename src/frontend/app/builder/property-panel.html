@@ -344,7 +344,7 @@
         <div class="sec-title">{{ i18n.t('panel.visibility') }}</div>
         <fm-condition-editor
           [legend]="i18n.t('panel.showWhen')"
-          [group]="el.enabledWhen ?? emptyGroup()"
+          [group]="el.enabledWhen ?? emptyGroup"
           [form]="form()"
           [self]="el.id"
           (changed)="patch({ enabledWhen: $event })"
