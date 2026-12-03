@@ -12,7 +12,7 @@ import {
   buildColumns,
   downloadBlob,
   EXPORT_CHANNELS,
-  rowForSubmission,
+  formatValueForExport,
   type ExportChannel,
 } from '../core/export';
 import { ConfirmDialog } from '../core/components';
@@ -64,8 +64,12 @@ export class Results {
   }
 
   private async load(id: string): Promise<void> {
-    this.form.set(await this.repo.getForm(id));
-    this.submissions.set(await this.repo.submissionsFor(id));
+    const [form, submissions] = await Promise.all([
+      this.repo.getForm(id),
+      this.repo.submissionsFor(id),
+    ]);
+    this.form.set(form);
+    this.submissions.set(submissions);
   }
 
   back(): void {
@@ -77,26 +81,18 @@ export class Results {
   }
 
   valueFor(sub: Submission, fieldId: string): string {
-    const form = this.form();
-    if (!form) return '—';
-    const row = rowForSubmission(form, sub, [{ fieldId, label: '' }], this.i18n);
-    const v = row[fieldId].text;
-    if (typeof v === 'string' && v !== '') return v;
-    return '—';
+    return this.cell(sub, fieldId)?.text || '—';
   }
 
-  clickValueFor(sub: Submission, fieldId: string): string {
+  /** Opens an uploaded file or signature of a cell in a new tab. */
+  openValue(sub: Submission, fieldId: string): void {
+    const additional = this.cell(sub, fieldId)?.additional as { dataUrl?: string } | undefined;
+    if (additional?.dataUrl) window.open(additional.dataUrl, '_blank');
+  }
+
+  private cell(sub: Submission, fieldId: string) {
     const form = this.form();
-    if (!form) return '—';
-    const row = rowForSubmission(form, sub, [{ fieldId, label: '' }], this.i18n);
-
-    if ((row[fieldId]?.additional as { dataUrl: string })?.dataUrl) {
-      window.open((row[fieldId]?.additional as { dataUrl: string }).dataUrl, '_blank');
-    }
-
-    const v = row[fieldId].text;
-    if (typeof v === 'string' && v !== '') return v;
-    return '—';
+    return form && formatValueForExport(sub.values[fieldId], form.elements[fieldId], this.i18n);
   }
 
   formatDate(iso: string): string {

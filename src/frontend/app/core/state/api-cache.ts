@@ -13,17 +13,20 @@ interface CacheEntry<T> {
   value: T;
 }
 
+const entrySchema = z.strictObject({ cachedAt: z.number(), value: z.unknown() });
+
+/**
+ * The cached value of `key` while younger than `maxAgeMs`. The value is only validated
+ * once the entry is known to be fresh; a malformed entry is removed.
+ */
 export function readCache<T>(schema: z.ZodMiniType<T>, key: string, maxAgeMs: number): T | null {
-  const cacheSchema = z.strictObject({
-    cachedAt: z.number(),
-    value: schema,
-  }) satisfies z.ZodMiniType<CacheEntry<T>>;
-
   const { data: entry } = catchFn(() =>
-    cacheSchema.parse(JSON.parse(localStorage.getItem(key) ?? '')),
+    entrySchema.parse(JSON.parse(localStorage.getItem(key) ?? '')),
   );
+  if (entry && Date.now() - entry.cachedAt >= maxAgeMs) return null;
 
-  if (entry) return entry && Date.now() - entry.cachedAt < maxAgeMs ? entry.value : null;
+  const { data: value } = catchFn(() => (entry ? schema.parse(entry.value) : null));
+  if (value !== null) return value;
 
   catchFn(() => localStorage.removeItem(key));
   return null;
