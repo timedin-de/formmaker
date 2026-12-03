@@ -6,13 +6,12 @@ import { MatIconModule } from '@angular/material/icon';
 import { MatMenuModule } from '@angular/material/menu';
 import { MatTooltip } from '@angular/material/tooltip';
 import { Router, RouterLink } from '@angular/router';
-import { formName } from '@shared/helper';
 import { countQuestions } from '@shared/model/form-tree';
-import { toPortableForm, type FormDefinition, type FormWithOwner } from '@shared/model/form.model';
+import { type FormDefinition, type FormWithOwner } from '@shared/model/form.model';
 import { ConfirmDialog, FormImportModal } from '../core/components';
-import { downloadJSON } from '../core/export/file';
+import { downloadFormJson } from '../core/export/file';
 import { FormImportService } from '../core/export/import';
-import { I18nService } from '../core/i18n';
+import { formName, I18nService } from '../core/i18n';
 import { MarkdownPipe } from '../core/markdown';
 import { Notifier } from '../core/notifier';
 import { FormsRepository } from '../core/state/forms.repository';
@@ -81,8 +80,7 @@ export class LandingComponent {
   }
 
   exportJson(form: FormDefinition): void {
-    const name = formName(form, this.i18n);
-    downloadJSON(toPortableForm(form), toSlug(name) + '.json');
+    downloadFormJson(form, formName(form, this.i18n));
   }
 
   ownerLabel(form: FormWithOwner): string {
@@ -186,11 +184,4 @@ export class LandingComponent {
     await this.repo.deleteForm(pending.form.id);
     await this.refresh();
   }
-}
-
-function toSlug(value: string): string {
-  return value
-    .toLowerCase()
-    .replace(/[^a-z0-9]+/g, '-')
-    .replace(/^-+|-+$/g, '');
 }

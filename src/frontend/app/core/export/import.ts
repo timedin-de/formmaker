@@ -5,7 +5,6 @@ import { parseFormData } from '@shared/schemas';
 import { Notifier } from '../notifier';
 import { I18nService } from '../i18n';
 import { FormsRepository } from '../state/forms.repository';
-import { readFileAsText } from './file';
 
 @Injectable({ providedIn: 'root' })
 export class FormImportService {
@@ -17,7 +16,7 @@ export class FormImportService {
     const file = (event.target as HTMLInputElement).files?.[0];
     if (!file) return;
 
-    const { data: text } = await catchFnAsync(() => readFileAsText(file));
+    const { data: text } = await catchFnAsync(() => file.text());
     if (!text) {
       this.notifier.error('import.failed', { message: this.i18n.t('import.badFile') });
       return;

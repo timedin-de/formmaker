@@ -14,6 +14,7 @@ import { MatRadioModule } from '@angular/material/radio';
 import { MatOption, MatSelectModule } from '@angular/material/select';
 import { MatTooltipModule } from '@angular/material/tooltip';
 import { has } from '@shared/helper';
+import { readFileAsDataUrl } from '../core/export/file';
 import {
   scaleValues,
   type ElementDefinition,
@@ -141,7 +142,7 @@ export class QuestionInput {
     let next = multiple ? [...this.fileValue(control)] : [];
     const mapped: FileValue[] = [];
     for (const file of files) {
-      const dataUrl = await readAsDataUrl(file);
+      const dataUrl = await readFileAsDataUrl(file);
       mapped.push({ name: file.name, size: file.size, mimeType: file.type, dataUrl });
     }
     if (!multiple) next = [];
@@ -193,12 +194,4 @@ export class QuestionInput {
     // eslint-disable-next-line @typescript-eslint/no-explicit-any
     return el.validations.find((v) => v.rule === type)?.value as any | undefined;
   }
-}
-function readAsDataUrl(file: File): Promise<string> {
-  return new Promise((resolve, reject) => {
-    const reader = new FileReader();
-    reader.onload = () => resolve(String(reader.result));
-    reader.onerror = () => reject(reader.error);
-    reader.readAsDataURL(file);
-  });
 }

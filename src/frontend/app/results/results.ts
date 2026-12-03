@@ -6,7 +6,6 @@ import { MatIconModule } from '@angular/material/icon';
 import { MatToolbarModule } from '@angular/material/toolbar';
 import { MatTooltipModule } from '@angular/material/tooltip';
 import { ActivatedRoute, Router } from '@angular/router';
-import { formName } from '@shared/helper';
 import type { FormDefinition } from '@shared/model/form.model';
 import type { Submission } from '@shared/model/submission.model';
 import {
@@ -17,7 +16,7 @@ import {
   type ExportChannel,
 } from '../core/export';
 import { ConfirmDialog } from '../core/components';
-import { I18nService } from '../core/i18n';
+import { formName, I18nService } from '../core/i18n';
 import { Notifier } from '../core/notifier';
 import { FormsRepository } from '../core/state/forms.repository';
 
