@@ -22,6 +22,7 @@ import {
   type FormDocument,
   getElement,
   getParent,
+  pageElementIds,
   parentOf,
   subtreeIds,
 } from '@shared/model/form-tree';
@@ -434,12 +435,7 @@ export class DesignerStore {
   async clonePage(pageId: string): Promise<PageDefinition | undefined> {
     const suffix = this.i18n.t('builder.copySuffix');
     const clone = await this.createCopyOnServer(
-      (form) => [
-        pageId,
-        ...(form.pages
-          .find((p) => p.id === pageId)
-          ?.children.flatMap((id) => subtreeIds(form, id)) ?? []),
-      ],
+      (form) => [pageId, ...pageElementIds(form, pageId)],
       (form) => this.repository.clonePage(form.id, pageId, suffix),
       ({ page, elements }) => this.applyServerChange((f) => addPage(f, page, elements)),
     );
@@ -449,12 +445,7 @@ export class DesignerStore {
   }
 
   async removePage(pageId: string) {
-    const form = this.form();
-    const removed = new Set<string>([
-      pageId,
-      ...(form.pages.find((p) => p.id === pageId)?.children.flatMap((id) => subtreeIds(form, id)) ??
-        []),
-    ]);
+    const removed = new Set<string>([pageId, ...pageElementIds(this.form(), pageId)]);
     await this.removeWithEdits(
       (edit) => removed.has(edit.targetId),
       (f) => this.repository.deletePage(f.id, pageId),

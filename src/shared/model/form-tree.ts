@@ -74,6 +74,12 @@ export function subtreeIds(form: FormDocument, id: ElementId): ElementId[] {
   return el.type === 'group' ? [id, ...descendants(form, el).map((e) => e.id)] : [id];
 }
 
+/** Ids of every element on the page `pageId` (none for an unknown page). */
+export function pageElementIds(form: FormDocument, pageId: string): ElementId[] {
+  const page = form.pages.find((p) => p.id === pageId);
+  return page ? descendants(form, page).map((e) => e.id) : [];
+}
+
 /** Number of elements that are neither groups nor sections. */
 export function countQuestions(form: FormDocument): number {
   return descendants(form).filter((el) => isQuestion(el)).length;
