@@ -88,7 +88,7 @@ export class AuthService {
   }
 
   async ensureInitialAdmin(): Promise<void> {
-    if ((await this.repository.users()).length > 0) return;
+    if ((await this.repository.userCount()) > 0) return;
     const email = (process.env.FORMMAKER_ADMIN_EMAIL ?? 'admin@formmaker.local').toLowerCase();
 
     let password = process.env.FORMMAKER_PASSWORD;

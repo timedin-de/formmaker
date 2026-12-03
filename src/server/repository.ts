@@ -1,5 +1,5 @@
 import { ConflictException } from '@nestjs/common';
-import type { DataSource } from 'typeorm';
+import { type DataSource, In } from 'typeorm';
 
 import {
   toPortableForm,
@@ -7,7 +7,8 @@ import {
   type FormWithOwner,
 } from '../shared/model/form.model.js';
 import type { Submission } from '../shared/model/submission.model.js';
-import type { PublicUser, UserRole } from '../shared/model/user.model.js';
+import type { UserRole } from '../shared/model/user.model.js';
+import { publicUser } from './auth/auth-helper.js';
 import {
   formDefinitionSchema,
   stripFormOwnership,
@@ -28,25 +29,30 @@ export class Repository {
   constructor(private readonly source: DataSource) {}
 
   async users(): Promise<User[]> {
-    const rows = await this.source.getRepository(UserEntity).find({ order: { email: 'ASC' } });
-    return rows.map(toUser);
+    return this.source.getRepository(UserEntity).find({ order: { email: 'ASC' } });
+  }
+
+  async userCount(): Promise<number> {
+    return this.source.getRepository(UserEntity).count();
   }
 
   async userByEmail(email: string): Promise<User | null> {
-    const row = await this.source.getRepository(UserEntity).findOneBy({ email });
-    return row ? toUser(row) : null;
+    return this.source.getRepository(UserEntity).findOneBy({ email });
   }
 
   async userById(id: string): Promise<User | null> {
-    const row = await this.source.getRepository(UserEntity).findOneBy({ id });
-    return row ? toUser(row) : null;
+    return this.source.getRepository(UserEntity).findOneBy({ id });
   }
 
+  /** The user of an unexpired session, in one query. */
   async userBySession(tokenHash: string): Promise<User | null> {
-    const session = await this.source.getRepository(SessionEntity).findOneBy({ tokenHash });
-    if (!session || session.expiresAt <= new Date().toISOString()) return null;
-    const user = await this.source.getRepository(UserEntity).findOneBy({ id: session.userId });
-    return user ? toUser(user) : null;
+    return this.source
+      .getRepository(UserEntity)
+      .createQueryBuilder('user')
+      .innerJoin(SessionEntity.options.name, 'session', 'session.userId = user.id')
+      .where('session.tokenHash = :tokenHash', { tokenHash })
+      .andWhere('session.expiresAt > :now', { now: new Date().toISOString() })
+      .getOne();
   }
 
   async createUser(user: User): Promise<void> {
@@ -67,17 +73,16 @@ export class Repository {
     return (await this.source.getRepository(UserEntity).update(id, patch)).affected === 1;
   }
 
-  async deleteUser(id: string): Promise<boolean> {
-    return (await this.source.getRepository(UserEntity).delete(id)).affected === 1;
-  }
-
   /** Remove a user together with their forms, submissions and sessions. */
   async deleteUserWithData(id: string): Promise<void> {
-    const forms = await this.source.getRepository(FormEntity).findBy({ ownerId: id });
-    for (const form of forms) {
-      await this.source.getRepository(SubmissionEntity).delete({ formId: form.id });
-    }
     await this.source.transaction(async (em) => {
+      const forms = await em.getRepository(FormEntity).find({
+        select: { id: true },
+        where: { ownerId: id },
+      });
+      if (forms.length > 0) {
+        await em.getRepository(SubmissionEntity).delete({ formId: In(forms.map((f) => f.id)) });
+      }
       await em.getRepository(FormEntity).delete({ ownerId: id });
       await em.getRepository(SessionEntity).delete({ userId: id });
       await em.getRepository(UserEntity).delete({ id });
@@ -151,11 +156,7 @@ export class Repository {
   ): Promise<{ form: FormDefinition; ownerId: string; revision: string } | null> {
     const row = await this.source.getRepository(FormEntity).findOneBy({ id });
     if (!row?.document) return null;
-    const form = toPortableForm(
-      formDefinitionSchema.parse(stripFormOwnership(JSON.parse(row.document))),
-    );
-
-    return { form, ownerId: row.ownerId, revision: row.updatedAt };
+    return { form: parseDocument(row.document), ownerId: row.ownerId, revision: row.updatedAt };
   }
 
   async ownedForm(id: string): Promise<FormWithOwner | null> {
@@ -212,7 +213,7 @@ export class Repository {
       order: { submittedAt: 'DESC' },
     });
 
-    return rows.map((row) => submissionSchema.parse(JSON.parse(row.document))).filter((v) => v);
+    return rows.map((row) => submissionSchema.parse(JSON.parse(row.document)));
   }
 
   async addSubmission(submission: Submission): Promise<void> {
@@ -236,22 +237,15 @@ export class Repository {
   }
 }
 
-function toUser(row: UserEntityModel): User {
-  return row;
-}
-
-function toPublicUser(row: UserEntityModel): PublicUser {
-  const { id, email, role, createdAt } = row;
-  return { id, email, role, createdAt };
+/** A stored form document, validated and without ownership fields. */
+function parseDocument(document: string): FormDefinition {
+  return toPortableForm(formDefinitionSchema.parse(stripFormOwnership(JSON.parse(document))));
 }
 
 function toFormWithOwner(row: FormEntityModel): FormWithOwner {
-  const form = toPortableForm(
-    formDefinitionSchema.parse(stripFormOwnership(JSON.parse(row.document))),
-  );
   return {
-    ...form,
+    ...parseDocument(row.document),
     ownerId: row.ownerId,
-    owner: row.owner ? toPublicUser(row.owner) : null,
+    owner: row.owner ? publicUser(row.owner) : null,
   };
 }

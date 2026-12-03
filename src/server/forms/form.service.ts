@@ -353,9 +353,9 @@ export class FormService {
     optionId: string,
     { index }: MoveOptionRequest,
   ): Promise<void> {
+    // Throws 404/400 for an unknown element or option, the only cases moveOptionTo rejects.
     choiceOption(choiceElement(form, elementId), optionId);
-    const next = moveOptionTo(form, elementId, optionId, index);
-    if (!next) throw new NotFoundException({ error: `no option ${optionId} in ${elementId}` });
+    const next = moveOptionTo(form, elementId, optionId, index)!;
     await this.repository.saveForm(ownerId, next, revision);
   }
 
