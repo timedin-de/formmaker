@@ -20,11 +20,10 @@ import { MatTabsModule } from '@angular/material/tabs';
 import { MatToolbarModule } from '@angular/material/toolbar';
 import { MatTooltipModule } from '@angular/material/tooltip';
 import { ActivatedRoute, NavigationCancel, NavigationError, Router } from '@angular/router';
-import { formName } from '@shared/helper';
-import { type FormDefinition, toPortableForm } from '@shared/model/form.model';
+import { type FormDefinition } from '@shared/model/form.model';
 import { pairwise, startWith } from 'rxjs';
-import { downloadJSON } from '../core/export/file';
-import { I18nService } from '../core/i18n';
+import { downloadFormJson } from '../core/export/file';
+import { formName, I18nService } from '../core/i18n';
 import { Notifier } from '../core/notifier';
 import { DesignerStore } from '../core/state/designer.store';
 import { FormsRepository } from '../core/state/forms.repository';
@@ -185,8 +184,7 @@ export class BuilderComponent {
 
   export(): void {
     const form = this.store.form();
-    const name = formName(form, this.i18n);
-    downloadJSON(toPortableForm(form), toSlug(name) + '.json');
+    downloadFormJson(form, formName(form, this.i18n));
   }
 
   /**
@@ -222,11 +220,4 @@ export class BuilderComponent {
     if (el?.open) el.close();
     this.modal.close();
   }
-}
-
-function toSlug(value: string): string {
-  return value
-    .toLowerCase()
-    .replace(/[^a-z0-9]+/g, '-')
-    .replace(/^-+|-+$/g, '');
 }

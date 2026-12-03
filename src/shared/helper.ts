@@ -1,9 +1,5 @@
-import { type I18nService } from '../frontend/app/core/i18n';
 import {
-  type Condition,
-  type ConditionGroup,
   type ElementDefinition,
-  type FormDefinition,
   type GroupElement,
   QUESTION_TYPES,
   type QuestionDefinition,
@@ -45,11 +41,6 @@ export async function catchFnAsync<T>(fn: () => Promise<T>): Promise<CatchFnResu
   }
 }
 
-export function walkConditionGroup(condition: ConditionGroup, callback: (cg: Condition) => void) {
-  condition.conditions.forEach(callback);
-  if (condition.groups.length) condition.groups.forEach((c) => walkConditionGroup(c, callback));
-}
-
 export function isQuestion<T extends ElementDefinition>(
   object: T,
 ): object is Extract<T, QuestionDefinition> {
@@ -66,12 +57,4 @@ export function isQuestionOrGroup<T extends ElementDefinition>(
   object: T,
 ): object is Extract<T, QuestionDefinition | GroupElement> {
   return QUESTION_TYPES.includes(object.type as QuestionType) || object.type === 'group';
-}
-export function formName(form: FormDefinition, i18n: I18nService) {
-  return (
-    form.name ??
-    i18n.t('builder.untitled', {
-      date: form.createdAt ? new Date(form.createdAt).toLocaleDateString(i18n.lang()) : '',
-    })
-  );
 }

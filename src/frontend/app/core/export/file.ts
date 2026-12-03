@@ -1,3 +1,5 @@
+import { type FormDefinition, toPortableForm } from '@shared/model/form.model';
+
 export function downloadBlob(blob: Blob, filename: string): void {
   const url = URL.createObjectURL(blob);
   const a = document.createElement('a');
@@ -22,13 +24,9 @@ export function downloadJSON(data: unknown, filename: string): void {
   downloadBlob(blob, filename);
 }
 
-export function readFileAsText(file: File): Promise<string> {
-  return new Promise((resolve, reject) => {
-    const reader = new FileReader();
-    reader.onload = () => resolve(String(reader.result ?? ''));
-    reader.onerror = () => reject(reader.error);
-    reader.readAsText(file);
-  });
+/** Download a form as a portable JSON file named after it. */
+export function downloadFormJson(form: FormDefinition, name: string): void {
+  downloadJSON(toPortableForm(form), toSlug(name) + '.json');
 }
 
 export function readFileAsDataUrl(file: File): Promise<string> {
