@@ -16,7 +16,7 @@ import {
 } from '@shared/model/form.model';
 import type { SubmissionCreate } from '@shared/model/submission.model';
 import type { FieldValue, ValuesMap } from '@shared/model/values.model';
-import { debounceTime, filter } from 'rxjs';
+import { debounceTime } from 'rxjs';
 import { collectElementRefs } from '../engine/dependencies';
 import { type FormEvaluation, FormEvaluator } from './form-evaluator';
 import { RunnerDraft } from './runner-draft';
@@ -35,7 +35,6 @@ export class RunnerStore {
   readonly expandedGroups = signal<ReadonlySet<string>>(new Set());
 
   readonly startedAt = signal(Date.now());
-  readonly durationMs = signal(0);
 
   readonly pages = computed<RunnerPage[]>(() => this.buildPages(this.evaluation()));
   readonly currentPage = computed<RunnerPage | null>(() => this.pages()[this.pageIndex()] ?? null);
@@ -53,22 +52,15 @@ export class RunnerStore {
       this.activePages().at(-1)?.id === this.currentPage()?.id,
   );
 
-  /** Combined raw values of all controls (including hidden). */
-  readonly values = computed<ValuesMap>(() => this.rawValues());
-
   /** Locale for values shown in validation messages, such as date limits; ISO if unset. */
   locale: () => string | undefined = () => undefined;
 
-  private evaluator: FormEvaluator;
+  private readonly evaluator = new FormEvaluator();
   private readonly draft = new RunnerDraft();
   private previousValues: ValuesMap = dict<FieldValue>();
   private defaultsInitDone = false;
   private changeSub: { unsubscribe: () => void } | null = null;
   private draftSub: { unsubscribe: () => void } | null = null;
-
-  constructor() {
-    this.evaluator = new FormEvaluator();
-  }
 
   init(form: FormDefinition, initialValues?: ValuesMap): void {
     this.form.set(form);
@@ -77,7 +69,7 @@ export class RunnerStore {
     this.expandedGroups.set(new Set());
     this.startedAt.set(Date.now());
 
-    const draft = this.loadDraft(form);
+    const draft = this.draft.load(form);
     this.restoredDraft.set(!!draft && Object.keys(draft).length > 0);
     const restoreValues: ValuesMap | undefined = initialValues ?? draft ?? undefined;
 
@@ -87,16 +79,11 @@ export class RunnerStore {
     for (const id of Object.keys(restoreValues ?? {})) this.answers.get(id)?.markAsDirty();
 
     this.changeSub?.unsubscribe();
-    this.changeSub = this.answers.valueChanges.pipe(filter(() => !!this.form())).subscribe(() => {
-      this.onValuesChanged();
-    });
+    this.changeSub = this.answers.valueChanges.subscribe(() => this.onValuesChanged());
 
     this.draftSub?.unsubscribe();
     this.draftSub = this.answers.valueChanges
-      .pipe(
-        debounceTime(300),
-        filter(() => !!this.form()),
-      )
+      .pipe(debounceTime(300))
       .subscribe(() => this.saveDraft());
 
     // First evaluation pass.
@@ -108,13 +95,6 @@ export class RunnerStore {
         this.answers.get(id)?.setValue(value, { emitEvent: false });
       }
     }
-  }
-
-  dispose(): void {
-    this.changeSub?.unsubscribe();
-    this.changeSub = null;
-    this.draftSub?.unsubscribe();
-    this.draftSub = null;
   }
 
   // ---- draft persistence (temporary localStorage autosave) -------------------
@@ -134,10 +114,6 @@ export class RunnerStore {
       if (ctrl.dirty) out[id] = ctrl.getRawValue() ?? null;
     }
     return out;
-  }
-
-  private loadDraft(form: FormDefinition): ValuesMap | null {
-    return this.draft.load(form);
   }
 
   clearDraft(): void {
@@ -224,8 +200,8 @@ export class RunnerStore {
   }
 
   /**
-   * Recompute derived state (visibility, labels, calculations, dynamic
-   * defaults). `incremental` reuse depends on the diff computed here.
+   * Recompute derived state (visibility, labels, dynamic defaults). Only
+   * defaults that depend on the changed ids are re-evaluated.
    */
   onValuesChanged(): void {
     const form = this.form();
@@ -246,13 +222,8 @@ export class RunnerStore {
   ): void {
     const changed = this.defaultsInitDone ? this.applyDynamicDefaults(form, values, diff) : [];
     const settled = changed.length > 0 ? this.rawValues() : values;
-    const evalResult = this.evaluator.compute(
-      settled,
-      diff === 'all' ? [] : [...new Set([...diff, ...changed])],
-    );
-
     this.previousValues = settled;
-    this.evaluation.set(evalResult);
+    this.evaluation.set(this.evaluator.compute(settled));
   }
 
   /**
@@ -279,14 +250,12 @@ export class RunnerStore {
     let dirty: string[] | 'all' = diff;
     for (let pass = 0; pass <= candidates.length && (dirty === 'all' || dirty.length > 0); pass++) {
       const displayValues = templateValues(working, form.elements);
+      const dirtyIds = dirty === 'all' ? null : new Set(dirty);
       const next: string[] = [];
       for (const el of candidates) {
         const control = this.answers.get(el.id);
         if (!control || control.dirty) continue;
-        const dirtyIds = dirty;
-        if (dirtyIds !== 'all' && !collectElementRefs(el).some((d) => dirtyIds.includes(d))) {
-          continue;
-        }
+        if (dirtyIds && !collectElementRefs(el).some((d) => dirtyIds.has(d))) continue;
         const value = this.evalDefault(el, displayValues);
         if (equal(control.getRawValue(), value)) continue;
         control.setValue(value, { emitEvent: false });
@@ -311,9 +280,7 @@ export class RunnerStore {
   /** Advance to the next visible page; validates current one. Returns false when blocked. */
   next(): boolean {
     const pages = this.pages();
-    for (const page of [pages[this.pageIndex()]]) {
-      if (!this.validatePage(page)) return false;
-    }
+    if (!this.validatePage(pages[this.pageIndex()])) return false;
     for (let i = this.pageIndex() + 1; i < pages.length; i++) {
       if (pages[i].visible) {
         this.pageIndex.set(i);
@@ -333,12 +300,8 @@ export class RunnerStore {
     }
   }
 
-  isPageValid(page: RunnerPage): boolean {
-    return this.validatePage(page);
-  }
-
   markPageTouched(page: RunnerPage): void {
-    for (const ref of page.elements) this.touchRef(ref, true);
+    for (const ref of page.elements) this.touchRef(ref);
   }
 
   setGroupExpanded(id: string, expanded: boolean): void {
@@ -380,30 +343,28 @@ export class RunnerStore {
   private validatePage(page: RunnerPage): boolean {
     let valid = true;
     for (const ref of page.elements) {
-      if (!this.validateRef(ref, true)) valid = false;
+      if (!this.validateRef(ref)) valid = false;
     }
     return valid;
   }
 
   /** Mark a visible element (and its visible group children) as touched. */
-  private touchRef(ref: ElementViewRef, parentVisible: boolean): void {
-    const visible = parentVisible && ref.visible;
-    if (!visible) return;
+  private touchRef(ref: ElementViewRef): void {
+    if (!ref.visible) return;
     ref.control.markAsTouched({ onlySelf: true });
-    for (const child of ref.children) this.touchRef(child, visible);
+    for (const child of ref.children) this.touchRef(child);
   }
 
   /** Validate one element; hidden elements (incl. hidden groups) are skipped. */
-  private validateRef(ref: ElementViewRef, parentVisible: boolean): boolean {
-    const visible = parentVisible && ref.visible;
-    if (!visible) return true;
+  private validateRef(ref: ElementViewRef): boolean {
+    if (!ref.visible) return true;
     const control = ref.control;
     if (control.disabled) return true;
     control.markAsTouched({ onlySelf: true });
     control.updateValueAndValidity({ onlySelf: true });
     let valid = !control.errors;
     for (const child of ref.children) {
-      if (!this.validateRef(child, visible)) valid = false;
+      if (!this.validateRef(child)) valid = false;
     }
     return valid;
   }
@@ -463,8 +424,6 @@ export class RunnerStore {
       durationMs: Date.now() - this.startedAt(),
       values,
     };
-
-    this.durationMs.set(submission.durationMs);
     return { submission, visibleAnswerKeys };
   }
 
@@ -478,11 +437,8 @@ export class RunnerStore {
     this.expandedGroups.set(new Set());
     this.startedAt.set(Date.now());
     this.clearDraft();
-    // Full re-evaluation: a diff against the cleared values would miss
-    // conditions that depended on answers now reset to null.
     const form = this.form();
     if (!form) return;
-    this.evaluator.invalidateAll();
     this.updateInternal(form, this.rawValues());
   }
 
@@ -574,8 +530,7 @@ export class RunnerStore {
   }
 }
 
+/** Controls keep their value object until it changes, so identity settles most checks. */
 function equal(a: FieldValue, b: FieldValue): boolean {
-  return JSON.stringify(a) === JSON.stringify(b);
+  return a === b || JSON.stringify(a) === JSON.stringify(b);
 }
-
-export type RunnerValues = ValuesMap;
