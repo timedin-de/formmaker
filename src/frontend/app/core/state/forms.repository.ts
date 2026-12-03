@@ -77,7 +77,6 @@ function validationRuleUrl(formId: string, elementId: string, ruleId: string): s
 export class FormsRepository {
   private readonly api = inject(ApiClient);
   readonly forms = signal<FormWithOwner[]>([]);
-  readonly submissions = signal<Submission[]>([]);
   private hydratePromise: Promise<void> | null = null;
 
   init(): Promise<void> {
@@ -403,7 +402,6 @@ export class FormsRepository {
    * server's current list. A cache hit doesn't rewrite the entry, so it can't outlive its TTL.
    */
   async submissionsFor(formId: string, { fresh = false } = {}): Promise<Submission[]> {
-    await this.init();
     const key = SUBMISSIONS_CACHE_PREFIX + formId;
     let list = fresh ? undefined : readCache(submissionsSchema, key, SUBMISSIONS_CACHE_TTL_MS);
     if (!list) {
@@ -413,10 +411,6 @@ export class FormsRepository {
       );
       writeCache(key, list);
     }
-    this.submissions.set([
-      ...list,
-      ...this.submissions().filter((submission) => submission.formId !== formId),
-    ]);
     return list;
   }
 
@@ -429,10 +423,6 @@ export class FormsRepository {
         body: JSON.stringify(submission),
       },
     );
-    this.submissions.update((current) => [
-      serverSubmission,
-      ...current.filter((item) => item.id !== serverSubmission.id),
-    ]);
     removeCache(SUBMISSIONS_CACHE_PREFIX + submission.formId);
     return serverSubmission;
   }
@@ -443,7 +433,6 @@ export class FormsRepository {
       `/api/forms/${encodeURIComponent(formId)}/submissions/${encodeURIComponent(submissionId)}`,
       { method: 'DELETE' },
     );
-    this.submissions.set(this.submissions().filter((item) => item.id !== submissionId));
     removeCache(SUBMISSIONS_CACHE_PREFIX + formId);
   }
 
@@ -451,7 +440,6 @@ export class FormsRepository {
     await this.api.request(undefined, `/api/forms/${encodeURIComponent(formId)}/submissions`, {
       method: 'DELETE',
     });
-    this.submissions.set(this.submissions().filter((item) => item.formId !== formId));
     removeCache(SUBMISSIONS_CACHE_PREFIX + formId);
   }
 
