@@ -6,6 +6,7 @@ import {
   getElement,
   getParent,
   parentOf,
+  pageElementIds,
   subtreeIds,
 } from './form-tree';
 import type {
@@ -305,7 +306,7 @@ export function addPage<T extends FormDocument>(
 export function removePage<T extends FormDocument>(form: T, pageId: PageId): T {
   const page = form.pages.find((p) => p.id === pageId);
   if (!page) return form;
-  const ids = page.children.flatMap((id) => subtreeIds(form, id));
+  const ids = pageElementIds(form, pageId);
   return {
     ...form,
     pages: form.pages.filter((p) => p !== page),
