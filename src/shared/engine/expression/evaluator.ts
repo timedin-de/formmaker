@@ -327,6 +327,20 @@ function compare(a: ExprValue, b: ExprValue, op: '<' | '<=' | '>' | '>='): boole
   }
 }
 
+const parsed = new Map<string, Expr>();
+const PARSE_CACHE_LIMIT = 500;
+
+/** Parse (and cache) an expression; the same sources are evaluated on every change. */
+function parseCached(src: string): Expr {
+  let expr = parsed.get(src);
+  if (!expr) {
+    expr = parse(src);
+    if (parsed.size >= PARSE_CACHE_LIMIT) parsed.clear();
+    parsed.set(src, expr);
+  }
+  return expr;
+}
+
 /**
  * Parse + evaluate an expression against a values context.
  * Throws on syntax errors; resolves unknown identifiers to null.
@@ -336,14 +350,13 @@ export function evalExpression(
   context: EvalContext,
   functions: FunctionLibrary = DEFAULT_FUNCTIONS,
 ): ExprValue {
-  const expr = parse(src);
-  return new ExpressionEvaluator(context, functions).evaluate(expr);
+  return new ExpressionEvaluator(context, functions).evaluate(parseCached(src));
 }
 
 /** List the field ids referenced by an expression string. */
 export function expressionReferences(src: string): string[] {
   try {
-    return [...collectReferences(parse(src))];
+    return [...collectReferences(parseCached(src))];
   } catch {
     return [];
   }
