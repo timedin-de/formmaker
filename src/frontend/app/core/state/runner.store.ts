@@ -59,9 +59,6 @@ export class RunnerStore {
       this.activePages().at(-1)?.id === this.currentPage()?.id,
   );
 
-  /** Locale for values shown in validation messages, such as date limits; ISO if unset. */
-  locale: () => string | undefined = () => undefined;
-
   private readonly evaluator = new FormEvaluator();
   private readonly draft = new RunnerDraft();
   private previousValues: ValuesMap = dict<FieldValue>();
@@ -549,6 +546,14 @@ export class RunnerStore {
       }
     }
     return isChoice(el) ? choiceValueFromLabels(el, value) : value;
+  }
+
+  /**
+   * Locale for values shown in validation messages and copied into text, such as dates. The
+   * language code, not `common.locale`: it is a valid tag even if translations failed to load.
+   */
+  private locale(): string {
+    return this.i18n.lang();
   }
 
   /**
