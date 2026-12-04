@@ -183,7 +183,7 @@ describe('RunnerStore dynamic defaults', () => {
     expect(store.answers.get(copy.id)?.value).toBe(copy.options[0].id);
   });
 
-  it('shows dates and multiple choices as text in a text target', () => {
+  it('shows dates and multiple choices as text in a text target', async () => {
     const form = newForm('As text');
     const page = createPage('Details');
     const day = createElement('date', 'Day');
@@ -194,8 +194,8 @@ describe('RunnerStore dynamic defaults', () => {
     tagText.defaultValue = { kind: 'fromField', fieldId: tags.id };
     addToGroup([day, tags, dayText, tagText], page, form);
     form.pages = [page];
+    await TestBed.inject(I18nService).setLang('de', false);
     const store = createStore();
-    store.locale = () => 'de';
     store.init(form);
 
     store.setAnswer(day.id, '2026-12-04');
@@ -213,7 +213,7 @@ describe('RunnerStore dynamic defaults', () => {
     count.defaultValue = { kind: 'expression', expression: "concat('a', 'b')" };
     addToGroup([today, count], page, form);
     form.pages = [page];
-    const store = new RunnerStore();
+    const store = createStore();
     store.init(form);
 
     const value = store.answers.get(today.id)?.value;
