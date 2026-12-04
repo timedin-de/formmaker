@@ -1,5 +1,5 @@
 import { evalConditionGroup, interpolateTemplate, templateValues } from '@shared/engine';
-import { has } from '@shared/helper';
+import { has, isChoice } from '@shared/helper';
 import { childrenOf, walkElements } from '@shared/model/form-tree';
 import type { ElementDefinition, FormDefinition, PageDefinition } from '@shared/model/form.model';
 import type { FieldValue, ValuesMap } from '@shared/model/values.model';
@@ -11,6 +11,7 @@ export interface ElementView {
   label: string;
   description: string;
   placeholder: string;
+  optionLabels: Record<string, string> | undefined;
   /** resolved formula value for computed fields / applied dynamic value. */
   value: FieldValue;
 }
@@ -77,6 +78,9 @@ export class FormEvaluator {
     const label = interpolateTemplate(el.label, display);
     const description = el.description ? interpolateTemplate(el.description, display) : '';
     const placeholder = has(el, 'placeholder') ? interpolateTemplate(el.placeholder, display) : '';
+    const optionLabels = isChoice(el)
+      ? Object.fromEntries(el.options.map((o) => [o.id, interpolateTemplate(o.label, display)]))
+      : undefined;
 
     return {
       id: el.id,
@@ -85,6 +89,7 @@ export class FormEvaluator {
       label,
       description,
       placeholder,
+      optionLabels,
       value: values[el.id] ?? null,
     };
   }
