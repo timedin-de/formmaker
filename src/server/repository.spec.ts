@@ -2,6 +2,7 @@ import { ConflictException } from '@nestjs/common';
 import { createPage, FORM_SCHEMA_VERSION, type FormDefinition } from '@shared/model';
 import { DataSource } from 'typeorm';
 import { afterEach, beforeEach, describe, expect, it } from 'vitest';
+import { EncryptionKeyEntity } from './entities/encryption-key.js';
 import { FormEntity, SubmissionEntity } from './entities/form.js';
 import { SessionEntity, UserEntity } from './entities/user.js';
 import { migrations } from './migrations/index.js';
@@ -24,7 +25,7 @@ async function openDb(): Promise<DataSource> {
   const ds = await new DataSource({
     type: 'better-sqlite3',
     database: ':memory:',
-    entities: [UserEntity, SessionEntity, FormEntity, SubmissionEntity],
+    entities: [UserEntity, SessionEntity, FormEntity, SubmissionEntity, EncryptionKeyEntity],
     migrations,
   }).initialize();
   await ds.runMigrations();

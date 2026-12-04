@@ -28,6 +28,7 @@ import { Notifier } from '../core/notifier';
 import { DesignerStore } from '../core/state/designer.store';
 import { FormsRepository } from '../core/state/forms.repository';
 import { BuilderCanvas } from './canvas';
+import { EncryptionSettings } from './encryption-settings';
 import { BuilderPalette } from './palette';
 import { PropertiesModal } from './properties-modal';
 import { PropertyPanel } from './property-panel';
@@ -45,6 +46,7 @@ import { PropertyPanel } from './property-panel';
     MatTooltipModule,
     BuilderCanvas,
     BuilderPalette,
+    EncryptionSettings,
     PropertyPanel,
   ],
   providers: [DesignerStore, PropertiesModal],
@@ -77,13 +79,15 @@ export class BuilderComponent {
    * is hidden meanwhile, so it isn't edited or previewed under the other one's URL.
    */
   protected readonly loading = signal(false);
+  private readonly encryptionDialog = viewChild<ElementRef<HTMLDialogElement>>('encryption');
+  protected readonly encryptionOpen = signal(false);
 
   readonly formName = formName;
 
   constructor() {
     inject(DestroyRef).onDestroy(() => (this.destroyed = true));
     effect(() => {
-      for (const el of [this.propertiesDialog(), this.leaveDialog()]) {
+      for (const el of [this.propertiesDialog(), this.leaveDialog(), this.encryptionDialog()]) {
         const dialog = el?.nativeElement;
         if (dialog && !dialog.open && typeof dialog.showModal === 'function') dialog.showModal();
       }
@@ -213,6 +217,16 @@ export class BuilderComponent {
     this.leaveAnswer.set(null);
     const el = this.leaveDialog()?.nativeElement;
     if (el?.open) el.close();
+  }
+
+  protected onEncryptionDialogClick(event: MouseEvent): void {
+    if (event.target === this.encryptionDialog()?.nativeElement) this.closeEncryptionDialog();
+  }
+
+  protected closeEncryptionDialog(): void {
+    const el = this.encryptionDialog()?.nativeElement;
+    if (el?.open) el.close();
+    this.encryptionOpen.set(false);
   }
 
   protected closePropertiesDialog(): void {

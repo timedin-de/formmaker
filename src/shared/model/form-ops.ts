@@ -1,5 +1,6 @@
 import { dict } from '@shared/helper';
 import type { Condition, ConditionGroup } from './conditions.model';
+import type { FormEncryption } from './encryption.model';
 import {
   descendants,
   type FormDocument,
@@ -171,6 +172,11 @@ export function patchElement<T extends FormDocument>(
   return def?.kind === 'fromField' ? pairGroupDefaults(next, id, def.fieldId) : next;
 }
 
+/** A change to the form's settings, field by field; a null `encryption` turns it off. */
+export type SettingsPatch = Omit<Partial<FormSettings>, 'encryption'> & {
+  encryption?: FormEncryption | null;
+};
+
 /**
  * A change to the form's own fields, as sent to the form PATCH endpoint. `settings` is
  * merged into the current settings field by field.
@@ -178,7 +184,7 @@ export function patchElement<T extends FormDocument>(
 export interface FormPatch {
   name?: string;
   description?: string;
-  settings?: Partial<FormSettings>;
+  settings?: SettingsPatch;
 }
 
 /** Applies `patch` to the form's own fields; the pages and elements stay as they are. */
@@ -186,7 +192,12 @@ export function patchForm<T extends FormDefinition>(form: T, patch: FormPatch): 
   const next: T = { ...form };
   if (patch.name !== undefined) next.name = patch.name;
   if (patch.description !== undefined) next.description = patch.description;
-  if (patch.settings) next.settings = { ...form.settings, ...patch.settings };
+  if (patch.settings) {
+    const { encryption, ...settings } = patch.settings;
+    next.settings = { ...form.settings, ...settings };
+    if (encryption === null) delete next.settings.encryption;
+    else if (encryption !== undefined) next.settings.encryption = encryption;
+  }
   return next;
 }
 
