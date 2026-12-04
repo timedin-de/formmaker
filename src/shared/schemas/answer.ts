@@ -25,6 +25,13 @@ const isoDateTime = z.union([
   z.iso.datetime({ local: true, precision: 0 }),
 ]);
 
+/** Any complete ISO time, fractional seconds included: `HH:mm[:ss[.fff]]`. */
+export const anyIsoTime = z.iso.time();
+/** A complete ISO date-time with a zone (`Z` or `±hh:mm`), as `now()` gives it. */
+export const zonedIsoDateTime = z.iso.datetime({ offset: true });
+/** A complete ISO date-time without a zone, fractional seconds included. */
+export const localIsoDateTime = z.iso.datetime({ local: true });
+
 function optionIds(options: readonly { id: string }[]) {
   const ids = options.map((o) => o.id);
   return ids.length > 0 ? z.enum(ids as [string, ...string[]]) : z.never();
@@ -33,8 +40,8 @@ function optionIds(options: readonly { id: string }[]) {
 /**
  * The value shape a question accepts in a submission. The server checks every
  * answer against it before running the element's validation rules, so values
- * of the wrong type or format never reach storage. The runner produces these
- * shapes by construction and does not need to run it.
+ * of the wrong type or format never reach storage. The runner's inputs produce
+ * these shapes; its defaults go through `defaultAnswer`, which uses this schema.
  */
 export function answerSchemaFor(el: QuestionDefinition): z.ZodMiniType<FieldValue> {
   return z.nullable(valueSchema(el));

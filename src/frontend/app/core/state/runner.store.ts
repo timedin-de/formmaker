@@ -2,6 +2,7 @@ import { computed, inject, Injectable, signal } from '@angular/core';
 import { FormControl, FormGroup } from '@angular/forms';
 import {
   choiceValueFromLabels,
+  defaultAnswer,
   evalExpression,
   templateValues,
   TIME_STEP_RULE_ID,
@@ -172,7 +173,7 @@ export class RunnerStore {
       if (this.answers.get(el.id) || (values[el.id] ?? null) !== null) return;
       const dv = 'defaultValue' in el && el.defaultValue;
       if (!dv) return;
-      if (dv.kind === 'static') values[el.id] = dv.value ?? null;
+      if (dv.kind === 'static') values[el.id] = this.evalDefault(el, values);
       else pending.push(el);
     });
 
@@ -517,10 +518,19 @@ export class RunnerStore {
   }
 
   /**
+   * The default of `el` in its answer format (see `defaultAnswer`): one that does not fit is
+   * left empty, so it never shows an error the respondent did not cause.
+   */
+  private evalDefault(el: ElementDefinition, displayValues: ValuesMap): FieldValue {
+    const value = this.rawDefault(el, displayValues);
+    return isQuestion(el) ? defaultAnswer(el, value) : value;
+  }
+
+  /**
    * Dynamic defaults see choice answers as option labels (option ids are
    * unique per element). Choice targets map the result back to their own ids.
    */
-  private evalDefault(el: ElementDefinition, displayValues: ValuesMap): FieldValue {
+  private rawDefault(el: ElementDefinition, displayValues: ValuesMap): FieldValue {
     const dv = 'defaultValue' in el && el.defaultValue;
     if (!dv) return null;
     if (dv.kind === 'static') return dv.value ?? null;

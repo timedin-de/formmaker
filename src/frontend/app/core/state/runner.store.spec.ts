@@ -204,6 +204,25 @@ describe('RunnerStore dynamic defaults', () => {
     expect(store.answers.get(tagText.id)?.value).toBe('Option 1, Option 2');
   });
 
+  it('fits an expression default to the question instead of showing an error', () => {
+    const form = newForm('Expressions');
+    const page = createPage('Details');
+    const today = createElement('date', 'Today');
+    today.defaultValue = { kind: 'expression', expression: 'now()' };
+    const count = createElement('number', 'Count');
+    count.defaultValue = { kind: 'expression', expression: "concat('a', 'b')" };
+    addToGroup([today, count], page, form);
+    form.pages = [page];
+    const store = new RunnerStore();
+    store.init(form);
+
+    const value = store.answers.get(today.id)?.value;
+    expect(value).toMatch(/^\d{4}-\d{2}-\d{2}$/);
+    expect(store.answers.get(today.id)?.valid).toBe(true);
+    expect(store.answers.get(count.id)?.value).toBeNull();
+    expect(store.answers.get(count.id)?.valid).toBe(true);
+  });
+
   it('keeps the seconds of a time copied into a text target', async () => {
     const form = newForm('Seconds');
     const page = createPage('Details');
