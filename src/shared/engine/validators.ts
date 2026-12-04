@@ -2,6 +2,7 @@ import { has } from '@shared/helper';
 import { intervalSeconds, type QuestionDefinition } from '@shared/model/form.model';
 import type { ValidationRule, ValidationRuleType } from '@shared/model/validation.model';
 import type { FieldValue } from '@shared/model/values.model';
+import { anyIsoTime, localIsoDateTime, zonedIsoDateTime } from '@shared/schemas/answer';
 import { evalExpression } from './expression/evaluator';
 import { compileRegex, type Matcher } from './regex';
 
@@ -230,12 +231,19 @@ function dayOf(value: unknown): string | null {
   return day && !Number.isNaN(Date.parse(day)) ? day : null;
 }
 
-/** Seconds since midnight of a `HH:mm[:ss]` or `yyyy-MM-ddTHH:mm[:ss]` string, or null. */
+/**
+ * Seconds since midnight of a complete ISO time or date-time (`HH:mm[:ss]`,
+ * `yyyy-MM-ddTHH:mm[:ss]`, with or without a fraction or zone), or null for anything else,
+ * such as `09:99` or trailing text. A zone is not applied: this is the clock time as written.
+ */
 export function secondsOfDay(value: string): number | null {
-  const match = /(?:^|T)(\d{2}):(\d{2})(?::(\d{2}))?/.exec(value.trim());
-  if (!match) return null;
-  const [, h, m, s] = match;
-  return Number(h) * 3600 + Number(m) * 60 + Number(s ?? 0);
+  const v = value.trim();
+  const isDateTime = zonedIsoDateTime.safeParse(v).success || localIsoDateTime.safeParse(v).success;
+  if (!isDateTime && !anyIsoTime.safeParse(v).success) return null;
+  // Validated above, so the parts sit at fixed positions: `HH:mm[:ss...]`.
+  const time = isDateTime ? v.slice(11) : v;
+  const seconds = time[5] === ':' ? Number(time.slice(6, 8)) : 0;
+  return Number(time.slice(0, 2)) * 3600 + Number(time.slice(3, 5)) * 60 + seconds;
 }
 
 /**

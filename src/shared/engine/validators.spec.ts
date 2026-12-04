@@ -1,7 +1,7 @@
 import { type ValidationRule } from '@shared/model';
 import type { QuestionDefinition } from '@shared/model/form.model';
 import { afterEach, describe, expect, it, vi } from 'vitest';
-import { stepSeconds, TIME_STEP_RULE_ID, validateElementValue } from './validators';
+import { secondsOfDay, stepSeconds, TIME_STEP_RULE_ID, validateElementValue } from './validators';
 
 const message = 'a';
 const textEl = (overrides?: Partial<QuestionDefinition>): QuestionDefinition =>
@@ -289,6 +289,16 @@ describe('validateElementValue', () => {
 
     it('ignores empty answers', () => {
       expect(ruleIds(timeEl('time', 15, '60'), '')).toEqual([]);
+    });
+
+    it('reads only complete ISO times, with fractions and zones', () => {
+      expect(secondsOfDay('10:07:30.5')).toBe(36450);
+      expect(secondsOfDay('2026-11-10T10:07:30.123Z')).toBe(36450);
+      expect(secondsOfDay('2026-11-10T10:07:00+02:00')).toBe(36420);
+      expect(secondsOfDay('10:99')).toBeNull();
+      expect(secondsOfDay('10:07junk')).toBeNull();
+      expect(secondsOfDay('2026-11-10T10:07 later')).toBeNull();
+      expect(secondsOfDay('x2026-11-10T10:07')).toBeNull();
     });
   });
 });
