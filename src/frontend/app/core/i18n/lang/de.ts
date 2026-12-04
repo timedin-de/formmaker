@@ -456,6 +456,8 @@ const de: typeof en = {
 
   // PDF
   'pdf.receipt': '{name}-beleg',
+  'pdf.draft': '{name}-entwurf',
+  'pdf.watermarkDraft': 'ENTWURF',
   'pdf.pages': '{n} Seite(n)',
   'pdf.questions': '{n} Frage(n)',
   'pdf.summary': 'Ergebnisübersicht',

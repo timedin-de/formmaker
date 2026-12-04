@@ -449,6 +449,8 @@ const en = {
 
   // PDF
   'pdf.receipt': '{name}-receipt',
+  'pdf.draft': '{name}-draft',
+  'pdf.watermarkDraft': 'DRAFT',
   'pdf.pages': '{n} page(s)',
   'pdf.questions': '{n} question(s)',
   'pdf.summary': 'Results summary',
