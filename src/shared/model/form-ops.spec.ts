@@ -2,9 +2,17 @@ import { addToGroup, getElements, newForm } from '@test/helper';
 import { describe, expect, it } from 'vitest';
 import type { ConditionGroup } from './conditions.model';
 import { createElement, createPage } from './form-factory';
-import { cloneElement, clonePage, moveOptionTo, patchElement, patchPage } from './form-ops';
+import {
+  canCopyDefault,
+  cloneElement,
+  clonePage,
+  moveOptionTo,
+  patchElement,
+  patchPage,
+} from './form-ops';
 import type {
   ChoiceElement,
+  ElementDefinition,
   FormDefinition,
   GroupElement,
   PageDefinition,
@@ -337,6 +345,73 @@ describe('patchElement', () => {
     const next = patchElement(form, group.id, { defaultValue: fromField(other.id) });
 
     expect(defaultOf(next, child.id)).toBeNull();
+  });
+});
+
+describe('canCopyDefault', () => {
+  const question = (type: Parameters<typeof createElement>[0]) => createElement(type, type);
+
+  it('matches questions whose answers have the same shape', () => {
+    const form = newForm('Demo');
+    const can = (target: ElementDefinition, source: ElementDefinition) =>
+      canCopyDefault(form, target, source);
+
+    expect(can(question('text'), question('longText'))).toBe(true);
+    expect(can(question('dropdown'), question('choice'))).toBe(true);
+    expect(can(question('date'), question('date'))).toBe(true);
+    expect(can(question('number'), question('text'))).toBe(false);
+    expect(can(question('boolean'), question('text'))).toBe(false);
+    expect(can(question('date'), question('dateTime'))).toBe(false);
+    expect(can(question('choice'), question('multiChoice'))).toBe(false);
+    expect(can(question('scale'), question('number'))).toBe(false);
+  });
+
+  it('lets a multiple choice take a single choice as its one selection', () => {
+    const form = newForm('Demo');
+    expect(canCopyDefault(form, question('multiChoice'), question('choice'))).toBe(true);
+    expect(canCopyDefault(form, question('multiChoice'), question('dropdown'))).toBe(true);
+  });
+
+  it('lets text show numbers, yes/no, choices and dates, but not files or signatures', () => {
+    const form = newForm('Demo');
+    const shown = [
+      'number',
+      'scale',
+      'boolean',
+      'multiChoice',
+      'date',
+      'time',
+      'dateTime',
+    ] as const;
+    for (const type of shown) {
+      expect(canCopyDefault(form, question('longText'), question(type))).toBe(true);
+    }
+    for (const type of ['file', 'signature'] as const) {
+      expect(canCopyDefault(form, question('text'), question(type))).toBe(false);
+    }
+  });
+
+  it('never matches the target itself', () => {
+    const q = question('text');
+    expect(canCopyDefault(newForm('Demo'), q, q)).toBe(false);
+  });
+
+  it('matches groups whose children match pairwise, recursively', () => {
+    const form = newForm('Demo');
+    const group = (children: ElementDefinition[]) => {
+      const g = createElement('group', 'Group') as GroupElement;
+      addToGroup(children, g, form);
+      return g;
+    };
+    const source = group([question('text'), group([question('date')])]);
+    const same = group([question('longText'), group([question('date')])]);
+    const otherInner = group([question('text'), group([question('number')])]);
+    const shorter = group([question('text')]);
+
+    expect(canCopyDefault(form, same, source)).toBe(true);
+    expect(canCopyDefault(form, otherInner, source)).toBe(false);
+    expect(canCopyDefault(form, shorter, source)).toBe(false);
+    expect(canCopyDefault(form, question('text'), source)).toBe(false);
   });
 });
 

@@ -12,13 +12,12 @@ import { MatInputModule } from '@angular/material/input';
 import { MatSelectModule } from '@angular/material/select';
 import { MatTooltipModule } from '@angular/material/tooltip';
 import { has, isChoice } from '@shared/helper';
-import type { ElementPatch } from '@shared/model/form-ops';
+import { canCopyDefault, type ElementPatch } from '@shared/model/form-ops';
 import type {
   ChoiceElement,
   ChoiceOption,
   DefaultValueDef,
   ElementDefinition,
-  PageDefinition,
   QuestionDefinition,
   ScaleElement,
   TimeElement,
@@ -282,11 +281,10 @@ export class PropertyPanel {
   clearGroup(): void {
     this.patch({ enabledWhen: undefined });
   }
-  isSameGroup = (element: ElementDefinition | PageDefinition) => {
-    if (!has(element, 'type')) return true;
-    const thisGroup = this.el();
-    if (thisGroup?.type !== 'group') return false;
-    return element.type === 'group' && thisGroup.children.length === element.children.length;
+  /** "From field" lists only questions (or groups) whose answers fit this one unchanged. */
+  canCopyFrom = (source: ElementDefinition): boolean => {
+    const target = this.el();
+    return !!target && canCopyDefault(this.form(), target, source);
   };
 
   // ---- time interval ---------------------------------------------------------

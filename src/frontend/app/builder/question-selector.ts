@@ -1,4 +1,4 @@
-import { Component, computed, input, output } from '@angular/core';
+import { Component, computed, inject, input, output } from '@angular/core';
 import { FormsModule } from '@angular/forms';
 import { MatExpansionModule } from '@angular/material/expansion';
 import { MatSelectModule } from '@angular/material/select';
@@ -12,6 +12,7 @@ import {
   type QuestionDefinition,
   type QuestionType,
 } from '@shared/model';
+import { I18nService } from '../core/i18n';
 
 interface OptionRow {
   el: QuestionDefinition | GroupElement;
@@ -35,6 +36,8 @@ export class QuestionSelector {
   readonly filterFn = input<(e: ElementDefinition) => boolean>();
 
   readonly selectChange = output<ElementDefinition>();
+
+  protected readonly i18n = inject(I18nService);
 
   selected(selected: boolean, option: ElementDefinition) {
     if (selected) {

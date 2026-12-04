@@ -9,7 +9,7 @@ import {
 import type { Submission } from '@shared/model/submission.model';
 import type { FieldValue } from '@shared/model/values.model';
 import { addToGroup, newForm } from '@test/helper';
-import { describe, expect, it } from 'vitest';
+import { afterEach, describe, expect, it, vi } from 'vitest';
 import { EXPORT_CHANNELS } from './channels';
 import { buildColumnBlocks, buildColumns, buildExportTable, formatValueForExport } from './columns';
 import { submissionsToCsv, toCsv } from './csv-exporter';
@@ -159,6 +159,20 @@ describe('formatValueForExport', () => {
       '1/5/2026',
     );
     expect(format('date', 'not a date')).toBe('not a date');
+  });
+
+  describe('in a time zone that skips an hour', () => {
+    afterEach(() => vi.unstubAllEnvs());
+
+    it('keeps the stored wall-clock time', () => {
+      // New York skipped 02:00–03:00 on 2017-03-12.
+      vi.stubEnv('TZ', 'America/New_York');
+      const format = (type: 'time' | 'dateTime', value: string): string =>
+        formatValueForExport(value, createElement(type, 'When'), ctxFor(de)).text;
+      expect(format('dateTime', '2017-03-12T02:30')).toBe('12.3.2017, 02:30');
+      expect(format('dateTime', '2017-03-12T02:30:15')).toBe('12.3.2017, 02:30:15');
+      expect(format('time', '02:30')).toBe('02:30');
+    });
   });
 });
 

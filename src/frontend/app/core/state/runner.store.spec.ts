@@ -1,8 +1,15 @@
+import { TestBed } from '@angular/core/testing';
 import { createElement, createPage } from '@shared/model/form-factory';
-import type { ChoiceElement, FormDefinition } from '@shared/model/form.model';
+import type { ChoiceElement, FormDefinition, TimeElement } from '@shared/model/form.model';
 import { addToGroup, getElements, newForm } from '@test/helper/forms';
 import { beforeEach, describe, expect, it } from 'vitest';
+import { I18nService } from '../i18n/translation.service';
 import { RunnerStore } from './runner.store';
+
+/** A fresh store, as each runner page gets its own. */
+function createStore(): RunnerStore {
+  return TestBed.runInInjectionContext(() => new RunnerStore());
+}
 
 function draftForm(): FormDefinition {
   const form = newForm('Draft Demo');
@@ -19,7 +26,7 @@ describe('RunnerStore draft persistence', () => {
 
   beforeEach(() => {
     localStorage.clear();
-    store = new RunnerStore();
+    store = createStore();
   });
 
   it('does not flag a restored draft when none exists', () => {
@@ -37,7 +44,7 @@ describe('RunnerStore draft persistence', () => {
     store.setAnswer(ageEl.id, 36);
     store.saveDraft();
 
-    const reloaded = new RunnerStore();
+    const reloaded = createStore();
     reloaded.init(form);
     expect(reloaded.restoredDraft()).toBe(true);
     const restored = reloaded.answers.get(nameEl.id);
@@ -54,7 +61,7 @@ describe('RunnerStore draft persistence', () => {
     store.saveDraft();
 
     (form.version as number) += 1;
-    const reloaded = new RunnerStore();
+    const reloaded = createStore();
     reloaded.init(form);
     expect(reloaded.restoredDraft()).toBe(false);
     expect(reloaded.answers.get(nameEl.id)?.value).toBeNull();
@@ -101,7 +108,7 @@ describe('RunnerStore draft persistence', () => {
     control?.setValue('Mine');
     store.saveDraft();
 
-    const reloaded = new RunnerStore();
+    const reloaded = createStore();
     reloaded.init(form);
     reloaded.setAnswer(source.id, 'Second');
     expect(reloaded.answers.get(edited.id)?.value).toBe('Mine');
@@ -125,7 +132,7 @@ describe('RunnerStore draft persistence', () => {
     const form = draftForm();
     localStorage.setItem(`formmaker.draft.${form.id}`, 'not json {');
 
-    const reloaded = new RunnerStore();
+    const reloaded = createStore();
     reloaded.init(form);
     expect(reloaded.restoredDraft()).toBe(false);
   });
@@ -147,7 +154,7 @@ describe('RunnerStore dynamic defaults', () => {
 
   it('fills text fields with the option label of a choice source', () => {
     const { form, color, echo } = choiceSourceForm();
-    const store = new RunnerStore();
+    const store = createStore();
     store.init(form);
 
     store.setAnswer(color.id, color.options[1].id);
@@ -156,7 +163,7 @@ describe('RunnerStore dynamic defaults', () => {
 
   it('maps a choice source to the option with the same label in a choice target', () => {
     const { form, color, copy } = choiceSourceForm();
-    const store = new RunnerStore();
+    const store = createStore();
     store.init(form);
 
     store.setAnswer(color.id, color.options[1].id);
@@ -168,7 +175,7 @@ describe('RunnerStore dynamic defaults', () => {
   it('copies a static choice default into a choice target on init', () => {
     const { form, color, echo, copy } = choiceSourceForm();
     color.defaultValue = { kind: 'static', value: color.options[0].id };
-    const store = new RunnerStore();
+    const store = createStore();
     store.init(form);
 
     expect(store.answers.get(color.id)?.value).toBe(color.options[0].id);
@@ -176,11 +183,83 @@ describe('RunnerStore dynamic defaults', () => {
     expect(store.answers.get(copy.id)?.value).toBe(copy.options[0].id);
   });
 
+  it('shows dates and multiple choices as text in a text target', () => {
+    const form = newForm('As text');
+    const page = createPage('Details');
+    const day = createElement('date', 'Day');
+    const tags = createElement('multiChoice', 'Tags') as ChoiceElement;
+    const dayText = createElement('text', 'Day text');
+    dayText.defaultValue = { kind: 'fromField', fieldId: day.id };
+    const tagText = createElement('longText', 'Tag text');
+    tagText.defaultValue = { kind: 'fromField', fieldId: tags.id };
+    addToGroup([day, tags, dayText, tagText], page, form);
+    form.pages = [page];
+    const store = createStore();
+    store.locale = () => 'de';
+    store.init(form);
+
+    store.setAnswer(day.id, '2026-12-04');
+    store.setAnswer(tags.id, [tags.options[0].id, tags.options[1].id]);
+    expect(store.answers.get(dayText.id)?.value).toBe('4.12.2026');
+    expect(store.answers.get(tagText.id)?.value).toBe('Option 1, Option 2');
+  });
+
+  it('keeps the seconds of a time copied into a text target', async () => {
+    const form = newForm('Seconds');
+    const page = createPage('Details');
+    const time = createElement('time', 'Time') as TimeElement;
+    time.timeInterval = { value: 1, multiplier: '1' };
+    const timeText = createElement('text', 'Time text');
+    timeText.defaultValue = { kind: 'fromField', fieldId: time.id };
+    addToGroup([time, timeText], page, form);
+    form.pages = [page];
+    await TestBed.inject(I18nService).setLang('de', false);
+    const store = createStore();
+    store.init(form);
+
+    store.setAnswer(time.id, '09:30:15');
+    expect(store.answers.get(timeText.id)?.value).toBe('09:30:15');
+    store.setAnswer(time.id, '09:30');
+    expect(store.answers.get(timeText.id)?.value).toBe('09:30');
+  });
+
+  it('shows a yes/no answer translated in a text target', async () => {
+    const form = newForm('Yes/no');
+    const page = createPage('Details');
+    const ok = createElement('boolean', 'OK');
+    const okText = createElement('text', 'OK text');
+    okText.defaultValue = { kind: 'fromField', fieldId: ok.id };
+    addToGroup([ok, okText], page, form);
+    form.pages = [page];
+    await TestBed.inject(I18nService).setLang('de', false);
+    const store = createStore();
+    store.init(form);
+
+    store.setAnswer(ok.id, true);
+    expect(store.answers.get(okText.id)?.value).toBe('Ja');
+    store.setAnswer(ok.id, false);
+    expect(store.answers.get(okText.id)?.value).toBe('Nein');
+  });
+
+  it('selects a single choice source as the one option of a multiple choice target', () => {
+    const { form, color } = choiceSourceForm();
+    const tags = createElement('multiChoice', 'Tags') as ChoiceElement;
+    tags.defaultValue = { kind: 'fromField', fieldId: color.id };
+    addToGroup([tags], form.pages[0], form);
+    const store = createStore();
+    store.init(form);
+
+    store.setAnswer(color.id, color.options[1].id);
+    const control = store.answers.get(tags.id);
+    expect(control?.value).toEqual([tags.options[1].id]);
+    expect(control?.valid).toBe(true);
+  });
+
   it('resolves defaults that read fields placed later in the form', () => {
     const { form, color, copy } = choiceSourceForm();
     color.defaultValue = { kind: 'static', value: color.options[1].id };
     form.pages[0].children.reverse();
-    const store = new RunnerStore();
+    const store = createStore();
     store.init(form);
 
     expect(store.answers.get(copy.id)?.value).toBe(copy.options[1].id);
@@ -204,7 +283,7 @@ describe('RunnerStore dynamic defaults', () => {
     };
     addToGroup([source, middle, last, dependent], page, form);
     form.pages = [page];
-    const store = new RunnerStore();
+    const store = createStore();
     store.init(form);
     const dependentRef = () => store.currentPage()?.elements.find((r) => r.id === dependent.id);
 
@@ -224,7 +303,7 @@ describe('RunnerStore dynamic defaults', () => {
   it('keeps applying defaults to required fields after a failed submit', () => {
     const { form, color, echo } = choiceSourceForm();
     echo.required = true;
-    const store = new RunnerStore();
+    const store = createStore();
     store.init(form);
 
     expect(store.submit()).toBeNull();
@@ -236,7 +315,7 @@ describe('RunnerStore dynamic defaults', () => {
 
   it('stops applying defaults once the user edited the field', () => {
     const { form, color, echo } = choiceSourceForm();
-    const store = new RunnerStore();
+    const store = createStore();
     store.init(form);
 
     const control = store.answers.get(echo.id);
@@ -248,7 +327,7 @@ describe('RunnerStore dynamic defaults', () => {
 
   it('keeps restored choice answers as option ids', () => {
     const { form, color, echo, copy } = choiceSourceForm();
-    const store = new RunnerStore();
+    const store = createStore();
     store.init(form, { [color.id]: color.options[0].id });
 
     expect(store.answers.get(color.id)?.value).toBe(color.options[0].id);
@@ -270,7 +349,7 @@ describe('RunnerStore submission', () => {
     addToGroup([name, group as never], page, form);
     form.pages = [page];
 
-    const store = new RunnerStore();
+    const store = createStore();
     store.init(form);
     store.setAnswer(name.id, 'Ada');
     store.setAnswer(member1.id, 'Sam');
@@ -323,7 +402,7 @@ describe('RunnerStore submission', () => {
     addToGroup([intro, section, name, group as never], page, form);
     form.pages = [page];
 
-    const store = new RunnerStore();
+    const store = createStore();
     store.init(form);
     store.setAnswer(name.id, 'Ada');
 
@@ -348,7 +427,7 @@ describe('RunnerStore submission', () => {
     addToGroup([trigger, conditional], page, form);
     form.pages = [page];
 
-    const store = new RunnerStore();
+    const store = createStore();
     store.init(form);
 
     expect(store.submit()).not.toBeNull();
@@ -376,7 +455,7 @@ describe('RunnerStore submission', () => {
     addToGroup([trigger, conditional], page, form);
     form.pages = [page];
 
-    const store = new RunnerStore();
+    const store = createStore();
     store.init(form);
 
     store.setAnswer(trigger.id, 'yes');
@@ -403,7 +482,7 @@ describe('RunnerStore submission', () => {
     addToGroup([trigger, conditional], page, form);
     form.pages = [page];
 
-    const store = new RunnerStore();
+    const store = createStore();
     store.init(form);
     const isVisible = () =>
       store.currentPage()?.elements.find((r) => r.id === conditional.id)?.visible;
@@ -429,7 +508,7 @@ describe('RunnerStore submission', () => {
     form.elements[group.id] = group;
     form.pages = [page];
 
-    const store = new RunnerStore();
+    const store = createStore();
     store.init(form);
 
     expect(store.submit()).toBeNull();
@@ -456,7 +535,7 @@ describe('RunnerStore submission', () => {
     addToGroup([trigger, group], page, form);
     form.pages = [page];
 
-    const store = new RunnerStore();
+    const store = createStore();
     store.init(form);
 
     expect(store.submit()).not.toBeNull();
