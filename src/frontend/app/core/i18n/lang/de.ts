@@ -277,6 +277,8 @@ const de: typeof en = {
   'panel.expression': 'Ausdruck',
   'panel.fromField': 'Aus Feld',
   'panel.fromGroup': 'Aus Gruppe',
+  'selector.noQuestion': 'Keine passende Frage',
+  'selector.noGroup': 'Keine passende Gruppe',
   'panel.staticValue': 'Statischer Wert',
   'panel.expressionExample': "Ausdruck — z. B. now(), concat('A', 'B')",
   'panel.visibility': 'Sichtbarkeit',

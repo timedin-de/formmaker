@@ -15,6 +15,10 @@
           >
         }
       </mat-optgroup>
+    } @empty {
+      <mat-option disabled>{{
+        i18n.t(questionType() === 'group' ? 'selector.noGroup' : 'selector.noQuestion')
+      }}</mat-option>
     }
   </mat-select>
 </mat-form-field>

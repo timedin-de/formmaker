@@ -99,27 +99,34 @@ export function displayValue(
 
 type DateType = 'date' | 'time' | 'dateTime';
 
-function isDateType(type: string): type is DateType {
+export function isDateType(type: string): type is DateType {
   return type === 'date' || type === 'time' || type === 'dateTime';
 }
 
 /**
  * Date answers are wall-clock strings without a time zone (`yyyy-MM-dd`,
- * `HH:mm[:ss]`, `yyyy-MM-ddTHH:mm`). Parse them as local time so the shown
- * day never shifts, and keep the stored text if it cannot be parsed.
+ * `HH:mm[:ss]`, `yyyy-MM-ddTHH:mm[:ss]`). Parse and format them in UTC so the
+ * browser's time zone never shifts them: a local `Date` would move the day, or a
+ * time skipped by a DST jump (`02:30` → `03:30`). Keep the stored text if it
+ * cannot be parsed. Seconds are shown only when the value has them.
  */
-function localizeDate(value: string, type: DateType, locale: string): string {
-  const time = { hour: '2-digit', minute: '2-digit' } as const;
+export function localizeDate(value: string, type: DateType, locale: string | undefined): string {
+  const time: Intl.DateTimeFormatOptions = {
+    hour: '2-digit',
+    minute: '2-digit',
+    second: /\d{2}:\d{2}:\d{2}/.test(value) ? '2-digit' : undefined,
+    timeZone: 'UTC',
+  };
   if (type === 'date') {
-    const date = new Date(`${value}T00:00`);
-    return isNaN(date.getTime()) ? value : date.toLocaleDateString(locale);
+    const date = new Date(`${value}T00:00Z`);
+    return isNaN(date.getTime()) ? value : date.toLocaleDateString(locale, { timeZone: 'UTC' });
   }
   if (type === 'time') {
-    const date = new Date(`1970-01-01T${value}`);
+    const date = new Date(`1970-01-01T${value}Z`);
     return isNaN(date.getTime()) ? value : date.toLocaleTimeString(locale, time);
   }
   // The answer schema also accepts a trailing `Z`: don't add a second one.
-  const date = new Date(value.endsWith('Z') ? value : value);
+  const date = new Date(value.endsWith('Z') ? value : `${value}Z`);
   return isNaN(date.getTime())
     ? value
     : date.toLocaleString(locale, { year: 'numeric', month: 'numeric', day: 'numeric', ...time });

@@ -318,23 +318,14 @@
               </mat-form-field>
             }
             @case ('fromField') {
-              @if (el.type === 'group') {
-                <fm-question-selector
-                  [form]="form()"
-                  [model]="fieldRef(el)"
-                  [selfId]="el.id"
-                  [questionType]="'group'"
-                  [filterFn]="isSameGroup"
-                  (selectChange)="setFromField($event)"
-                ></fm-question-selector>
-              } @else {
-                <fm-question-selector
-                  [form]="form()"
-                  [selfId]="el.id"
-                  (selectChange)="setFromField($event)"
-                  [model]="fieldRef(el)"
-                ></fm-question-selector>
-              }
+              <fm-question-selector
+                [form]="form()"
+                [model]="fieldRef(el)"
+                [selfId]="el.id"
+                [questionType]="el.type === 'group' ? 'group' : undefined"
+                [filterFn]="canCopyFrom"
+                (selectChange)="setFromField($event)"
+              ></fm-question-selector>
             }
           }
         </div>

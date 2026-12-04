@@ -125,6 +125,55 @@ export type ElementPatch = {
   >;
 };
 
+/** Types whose answers have the same shape, so one can be copied into the other as it is. */
+function answerShape(type: ElementDefinition['type']): string {
+  if (type === 'longText') return 'text';
+  if (type === 'dropdown') return 'choice';
+  return type;
+}
+
+/**
+ * Types a text question can show as text: numbers, yes/no translated, choices by label, dates
+ * in the locale.
+ */
+const SHOWN_AS_TEXT: ReadonlySet<ElementDefinition['type']> = new Set([
+  'text',
+  'longText',
+  'number',
+  'scale',
+  'boolean',
+  'choice',
+  'dropdown',
+  'multiChoice',
+  'date',
+  'time',
+  'dateTime',
+]);
+
+/**
+ * Whether `target` may take its default from `source` ("from field") with no parsing: a
+ * question of the same kind, a text question showing the answer as text, a multiple choice
+ * taking a single choice as its one selection, or a group whose children match those of
+ * `source` pairwise (see `pairGroupDefaults`).
+ */
+export function canCopyDefault(
+  form: FormDocument,
+  target: ElementDefinition,
+  source: ElementDefinition,
+): boolean {
+  if (target.id === source.id) return false;
+  if (answerShape(target.type) === 'text') return SHOWN_AS_TEXT.has(source.type);
+  if (target.type === 'multiChoice' && answerShape(source.type) === 'choice') return true;
+  if (answerShape(target.type) !== answerShape(source.type)) return false;
+  if (target.type !== 'group' || source.type !== 'group') return true;
+  if (target.children.length !== source.children.length) return false;
+  return target.children.every((childId, i) => {
+    const child = getElement(form, childId);
+    const sourceChild = getElement(form, source.children[i]);
+    return !!child && !!sourceChild && canCopyDefault(form, child, sourceChild);
+  });
+}
+
 /**
  * Sets the default of every child of the group `targetId` to the child of the group
  * `sourceId` at the same position, recursively; a group copies from another group.

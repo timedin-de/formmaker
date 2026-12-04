@@ -271,6 +271,8 @@ const en = {
   'panel.expression': 'Expression',
   'panel.fromField': 'From field',
   'panel.fromGroup': 'From group',
+  'selector.noQuestion': 'No matching question',
+  'selector.noGroup': 'No matching group',
   'panel.staticValue': 'Static value',
   'panel.expressionExample': "Expression — e.g. now(), concat('A', 'B')",
   'panel.visibility': 'Visibility',

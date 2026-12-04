@@ -1,4 +1,4 @@
-import { computed, signal } from '@angular/core';
+import { computed, inject, Injectable, signal } from '@angular/core';
 import { FormControl, FormGroup } from '@angular/forms';
 import {
   choiceValueFromLabels,
@@ -19,11 +19,16 @@ import type { SubmissionCreate } from '@shared/model/submission.model';
 import type { FieldValue, ValuesMap } from '@shared/model/values.model';
 import { debounceTime } from 'rxjs';
 import { collectElementRefs } from '../engine/dependencies';
+import { isDateType, localizeDate } from '../export/columns';
+import { I18nService } from '../i18n/translation.service';
 import { type FormEvaluation, FormEvaluator } from './form-evaluator';
 import { RunnerDraft } from './runner-draft';
 import type { ElementViewRef, RunnerPage, SubmissionResult } from './runner.model';
 
+@Injectable()
 export class RunnerStore {
+  private readonly i18n = inject(I18nService);
+
   readonly form = signal<FormDefinition | null>(null);
   readonly answers = new FormGroup({});
   readonly pageIndex = signal(0);
@@ -522,6 +527,10 @@ export class RunnerStore {
     let value: FieldValue;
     if (dv.kind === 'fromField') {
       value = displayValues[dv.fieldId] ?? null;
+      const source = this.form()?.elements[dv.fieldId];
+      if (source && (el.type === 'text' || el.type === 'longText')) {
+        value = this.asText(source, value);
+      }
     } else {
       try {
         value = evalExpression(dv.expression, displayValues) as FieldValue;
@@ -530,6 +539,19 @@ export class RunnerStore {
       }
     }
     return isChoice(el) ? choiceValueFromLabels(el, value) : value;
+  }
+
+  /**
+   * A copied answer as a text question shows it: labels joined, yes/no translated, dates in
+   * the locale.
+   */
+  private asText(source: ElementDefinition, value: FieldValue): FieldValue {
+    if (Array.isArray(value)) return value.join(', ');
+    if (typeof value === 'boolean') return this.i18n.t(value ? 'value.yes' : 'value.no');
+    if (typeof value === 'string' && isDateType(source.type)) {
+      return localizeDate(value, source.type, this.locale());
+    }
+    return value;
   }
 }
 
