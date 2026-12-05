@@ -103,7 +103,6 @@ const scaleElementSchema = z
 
 const fileElementSchema = z.extend(questionBaseSchema, {
   type: z.literal('file'),
-  multiple: z.optional(z.boolean()),
 }) satisfies z.ZodMiniType<FileElement>;
 
 const signatureElementSchema = z.extend(questionBaseSchema, {
@@ -205,7 +204,6 @@ export const updateElementSchema = z.strictObject({
   max: z.optional(z.number()),
   minLabel: z.optional(z.string()),
   maxLabel: z.optional(z.string()),
-  multiple: removable(z.boolean()),
   timeInterval: z.optional(timeIntervalSchema),
   inputType: removable(inputTypeSchema),
   rows: removable(z.number()),

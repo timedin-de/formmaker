@@ -24,7 +24,7 @@ Built with Angular 22 + Angular Material 22 on the frontend and a TypeScript Exp
 - **Validation rules** — required, length bounds, min/max, between, regex patterns, date ranges, integers, email/url/phone, file-type and file-count/size rules, plus fully custom expressions — each with a custom error message.
 - **Groups** — nest questions inside collapsible groups.
 - **Field layout** — full / half / third widths so multi-column forms are possible.
-- **Uploads & signatures** — file fields enforce `accept`/multiple/size/file-type rules; signatures are captured on a device-pixel-correct signature pad.
+- **Uploads & signatures** — file fields enforce file count, size and file type rules; signatures are captured on a device-pixel-correct signature pad.
 - **Markdown titles & descriptions** — question labels, page titles/subtitles and descriptions are rendered as Markdown (**bold**, _italic_, `code`, lists, links) with `markdown-it`; block formatting (paragraphs, lists, headings) works in descriptions.
 - **Draft autosave** — a respondent's answers are restored if they reload, cleared on submit or reset.
 - **Import / export** — save forms to JSON and re-import them (with schema validation) to continue editing.

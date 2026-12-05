@@ -13,7 +13,7 @@ import { MatInputModule } from '@angular/material/input';
 import { MatRadioModule } from '@angular/material/radio';
 import { MatOption, MatSelectModule } from '@angular/material/select';
 import { MatTooltipModule } from '@angular/material/tooltip';
-import type { ValidationFailure } from '@shared/engine';
+import { acceptedFileTypes, takesOneFile, type ValidationFailure } from '@shared/engine';
 import { has } from '@shared/helper';
 import { readFileAsDataUrl } from '../core/export/file';
 import {
@@ -39,12 +39,10 @@ import { SignaturePadField } from '../runner/signature-pad';
  * The types of a "File type" rule (`pdf, .docx, image/png`) as a file input's `accept`, where
  * extensions need a leading dot; null when there are none.
  */
-export function pickerAccept(accept: string): string | null {
-  const types = accept
-    .split(',')
-    .map((s) => s.trim())
-    .filter(Boolean)
-    .map((s) => (s.includes('/') || s.startsWith('.') ? s : `.${s}`));
+export function pickerAccept(accept: string | undefined): string | null {
+  const types = acceptedFileTypes(accept).map((s) =>
+    s.includes('/') || s.startsWith('.') ? s : `.${s}`,
+  );
   return types.length ? types.join(',') : null;
 }
 
@@ -80,6 +78,7 @@ export class QuestionInput {
   /** Accessible name of text-like fields without a `label` or question title. */
   readonly ariaLabel = input<string>();
   protected readonly i18n = inject(I18nService);
+  protected readonly takesOneFile = takesOneFile;
   /** Main control: a native input, or a Material component (select, checkbox, radio, button). */
   private readonly field = viewChild<ElementRef<HTMLElement> | { focus(): void }>('field');
 
@@ -161,16 +160,14 @@ export class QuestionInput {
     input.value = '';
     if (files.length === 0) return;
 
-    const multiple = el.multiple ?? false;
-    let next = multiple ? [...this.fileValue(control)] : [];
     const mapped: FileValue[] = [];
     for (const file of files) {
       const dataUrl = await readFileAsDataUrl(file);
       mapped.push({ name: file.name, size: file.size, mimeType: file.type, dataUrl });
     }
-    if (!multiple) next = [];
-    next = [...next, ...mapped];
-    this.write(control, next);
+    // Read after the await, so a pick made meanwhile is kept.
+    const kept = takesOneFile(el) ? [] : this.fileValue(control);
+    this.write(control, [...kept, ...mapped]);
   }
 
   removeFile(control: FormControl, file: FileValue): void {
@@ -212,7 +209,7 @@ export class QuestionInput {
   fileAccept(): string | null {
     const el = this.vr()?.el;
     if (!el || !has(el, 'validations')) return null;
-    return pickerAccept(el.validations.find((v) => v.rule === 'fileType')?.accept ?? '');
+    return pickerAccept(el.validations.find((v) => v.rule === 'fileType')?.accept);
   }
 
   validation(type: ValidationRuleType) {

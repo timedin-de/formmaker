@@ -1,5 +1,9 @@
 import { has } from '@shared/helper';
-import { intervalSeconds, type QuestionDefinition } from '@shared/model/form.model';
+import {
+  intervalSeconds,
+  type FileElement,
+  type QuestionDefinition,
+} from '@shared/model/form.model';
 import type { ValidationRule, ValidationRuleType } from '@shared/model/validation.model';
 import type { FieldValue } from '@shared/model/values.model';
 import { anyIsoTime, localIsoDateTime, zonedIsoDateTime } from '@shared/schemas/answer';
@@ -187,10 +191,7 @@ function checkRule(
     case 'fileType': {
       const files = fileList(value);
       if (!files) return null;
-      const accepted = (rule.accept ?? '')
-        .split(',')
-        .map((s) => s.trim().toLowerCase())
-        .filter(Boolean);
+      const accepted = acceptedFileTypes(rule.accept);
       if (accepted.length === 0) return null;
       const wrong = files.some(
         (f) =>
@@ -209,6 +210,22 @@ function checkRule(
     default:
       return null;
   }
+}
+
+/** The types of a "File type" rule (`pdf, .docx, image/png`), trimmed and in lower case. */
+export function acceptedFileTypes(accept: string | undefined): string[] {
+  return (accept ?? '')
+    .split(',')
+    .map((s) => s.trim().toLowerCase())
+    .filter(Boolean);
+}
+
+/**
+ * Whether the question takes a single file: its "Max files" rule is 1. The file dialog then
+ * picks one file, and a new pick replaces the file instead of adding to it.
+ */
+export function takesOneFile(el: FileElement): boolean {
+  return num(el.validations.find((v) => v.rule === 'maxFiles')?.value, Infinity) === 1;
 }
 
 /** A failure of `rule`; the author's message, if set, may show `{detail}` too. */

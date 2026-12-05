@@ -129,9 +129,9 @@ export function scaleStepCount(scale: Pick<ScaleElement, 'min' | 'max' | 'step'>
   return scaleValues(scale)?.length ?? Infinity;
 }
 
+/** How many files it takes is set by its `maxFiles` rule (any number without one). */
 export interface FileElement extends QuestionBase {
   type: 'file';
-  multiple?: boolean;
 }
 
 export interface SignatureElement extends QuestionBase {

@@ -61,7 +61,7 @@ Every element: `id`, `type`, `label` (required); `description` (default `''`, Ma
 | `boolean`                         | –                              | –                                                             | boolean                                 |
 | `choice`/`dropdown`/`multiChoice` | `options`                      | –                                                             | option id (`multiChoice` → option id[]) |
 | `scale`                           | `min`, `max`, `step` (numbers) | `minLabel`, `maxLabel`                                        | number                                  |
-| `file`                            | –                              | `multiple` (file types: `fileType` rule)                      | FileValue[]                             |
+| `file`                            | –                              | – (count: `maxFiles` rule, types: `fileType` rule)            | FileValue[]                             |
 | `signature`                       | –                              | –                                                             | SignatureValue                          |
 | `section`                         | –                              | –                                                             | –                                       |
 | `textdisplay`                     | –                              | –                                                             | –                                       |

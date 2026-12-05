@@ -107,7 +107,8 @@ export function createElement(
         maxLabel: defaults.scaleMax ?? 'High',
       };
     case 'file':
-      return { ...qBase, type: 'file', multiple: false };
+      // One file unless the author raises the limit, which the rule list shows.
+      return { ...qBase, type: 'file', validations: [{ id: uuid(), rule: 'maxFiles', value: 1 }] };
     case 'signature':
       return { ...qBase, type: 'signature' };
     case 'group':

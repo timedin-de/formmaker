@@ -197,7 +197,7 @@
             #fileInput
             type="file"
             [id]="vr.id"
-            [multiple]="vr.el.multiple"
+            [multiple]="!takesOneFile(vr.el)"
             [attr.accept]="fileAccept()"
             hidden
             (change)="onFiles(vr.control, vr.el, $event)"
