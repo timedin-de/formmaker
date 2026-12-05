@@ -462,7 +462,7 @@ export class FormService {
         const validation = validateElementValue(e, value, values);
         if (!validation.valid) {
           throw new BadRequestException({
-            error: `value for field ${e.id} is invalid: ${validation.failures.map((x) => x.message).join(', ')}`,
+            error: `value for field ${e.id} is invalid: ${validation.failures.map((x) => x.message ?? x.type).join(', ')}`,
           });
         }
       } else if (value !== undefined)

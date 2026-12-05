@@ -166,6 +166,9 @@ const de: typeof en = {
   'errors.fileType': 'Nicht unterstützter Dateityp. Erlaubt: {detail}',
   'errors.custom': 'Dieser Wert ist ungültig',
   'errors.timeStep': 'Wähle eine Uhrzeit in Schritten von {detail}',
+  'errors.step': 'Nur Schritte von {detail} ab {base} erlaubt',
+  'errors.option': 'Wähle eine der Optionen',
+  'errors.optionCount': 'Wähle die erlaubte Anzahl an Optionen',
 
   // builder
   'builder.title': 'Formular Editor',
@@ -297,7 +300,7 @@ const de: typeof en = {
   'panel.exprOrMsg': "Ausdruck oder msg('…')",
   'panel.selectField': 'Wähle ein Feld, um seine Eigenschaften zu bearbeiten.',
   'panel.remove': 'Entfernen',
-  'panel.defaultMessage': 'Dieses Feld besteht die Prüfung "{rule}" nicht.',
+  'panel.messageHint': 'Leer lassen für die eingebaute Meldung in der Sprache der Befragten.',
   'panel.option': 'Option',
   'panel.removedOption': '[entfernte Option]',
   'value.yes': 'Ja',

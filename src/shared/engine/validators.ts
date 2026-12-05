@@ -9,12 +9,24 @@ import { compileRegex, type Matcher } from './regex';
 /** Failure id of a time or dateTime answer that is not a multiple of the element's interval. */
 export const TIME_STEP_RULE_ID = '__timeStep__';
 
-interface ValidationFailure {
+/**
+ * What failed: a rule type, or a check of the question itself (`required` flag, number
+ * `step`, time `timeStep`, an answer that is no option or has the wrong option count).
+ */
+export type ValidationFailureType =
+  ValidationRuleType | 'required' | 'step' | 'timeStep' | 'option' | 'optionCount';
+
+export interface ValidationFailure {
   ruleId: string;
-  /** `required` comes from the question's flag, not from a rule. */
-  type: ValidationRuleType | 'required';
-  message: string;
+  type: ValidationFailureType;
+  /** Values for the type's built-in message, e.g. the limit as `detail`. */
+  params: Record<string, string>;
+  /** The form author's own message; without it the UI shows the type's built-in one. */
+  message?: string;
 }
+
+/** A failed rule: its `detail` for the built-in message and the author's message, if any. */
+type RuleFailure = { detail: string; message?: string } | null;
 
 interface ValidationResult {
   valid: boolean;
@@ -37,40 +49,43 @@ export function validateElementValue(
   const rules: ValidationRule[] = element.validations ?? [];
 
   if (element.required && isEmpty(value)) {
-    failures.push({ ruleId: '__required__', type: 'required', message: 'This field is required' });
+    failures.push({ ruleId: '__required__', type: 'required', params: {} });
   }
 
   if (has(element, 'options') && !isEmpty(value)) {
     if (Array.isArray(value) !== (element.type === 'multiChoice')) {
-      failures.push({ ruleId: '__option__', type: 'custom', message: 'Select valid option count' });
+      failures.push({ ruleId: '__option__', type: 'optionCount', params: {} });
     }
 
     const picked = Array.isArray(value) ? value : [value];
     // Answers are option ids, matched exactly (no number/string coercion).
     const allowed = new Set(element.options.map((o) => o.id));
     if (picked.some((v) => typeof v !== 'string' || !allowed.has(v))) {
-      failures.push({ ruleId: '__option__', type: 'custom', message: 'Select a valid option' });
+      failures.push({ ruleId: '__option__', type: 'option', params: {} });
     }
   }
 
   if (has(element, 'timeInterval') && typeof value === 'string' && !isEmpty(value)) {
     const seconds = stepSeconds(value);
     if (seconds !== null && seconds % intervalSeconds(element.timeInterval) !== 0) {
-      failures.push({ ruleId: TIME_STEP_RULE_ID, type: 'custom', message: 'Time is off the step' });
+      // No params: the UI words the interval in its own unit.
+      failures.push({ ruleId: TIME_STEP_RULE_ID, type: 'timeStep', params: {} });
     }
   }
 
   if (element.type === 'number' && typeof value === 'number') {
     const base = num(rules.find((r) => r.rule === 'min')?.value, 0);
     if (!onStep(value, base, element.step)) {
-      const message = `Use steps of ${element.step} from ${base}`;
-      failures.push({ ruleId: '__step__', type: 'step', message });
+      const params = { detail: `${element.step}`, base: `${base}` };
+      failures.push({ ruleId: '__step__', type: 'step', params });
     }
   }
 
   for (const rule of rules) {
     const failure = checkRule(rule, value, allValues, locale);
-    if (failure !== null) failures.push({ ruleId: rule.id, type: rule.rule, message: failure });
+    if (failure === null) continue;
+    const { detail, message } = failure;
+    failures.push({ ruleId: rule.id, type: rule.rule, params: { detail }, message });
   }
 
   return { valid: failures.length === 0, failures };
@@ -81,7 +96,7 @@ function checkRule(
   value: FieldValue,
   allValues: Readonly<Record<string, FieldValue>>,
   locale: string | undefined,
-): string | null {
+): RuleFailure {
   // An empty answer only fails `required`, which the question's flag checks.
   if (isEmpty(value)) return null;
 
@@ -90,29 +105,29 @@ function checkRule(
     case 'minCount': {
       const min = num(rule.value, 0);
       const len = lengthOf(value);
-      return len !== null && len < min ? errorMessage(rule, `${min}`) : null;
+      return len !== null && len < min ? fail(rule, `${min}`) : null;
     }
     case 'maxLength':
     case 'maxCount': {
       const max = num(rule.value, Infinity);
       const len = lengthOf(value);
-      return len !== null && len > max ? errorMessage(rule, `${max}`) : null;
+      return len !== null && len > max ? fail(rule, `${max}`) : null;
     }
     case 'min': {
       const n = numericValue(value);
       const min = num(rule.value, -Infinity);
-      return n !== null && n < min ? errorMessage(rule, `${min}`) : null;
+      return n !== null && n < min ? fail(rule, `${min}`) : null;
     }
     case 'max': {
       const n = numericValue(value);
       const max = num(rule.value, Infinity);
-      return n !== null && n > max ? errorMessage(rule, `${max}`) : null;
+      return n !== null && n > max ? fail(rule, `${max}`) : null;
     }
     case 'between': {
       const n = numericValue(value);
       const lo = num(rule.value, -Infinity);
       const hi = num(rule.valueTo, Infinity);
-      return n !== null && (n < lo || n > hi) ? errorMessage(rule, `${lo}-${hi}`) : null;
+      return n !== null && (n < lo || n > hi) ? fail(rule, `${lo}-${hi}`) : null;
     }
     case 'pattern': {
       if (typeof value !== 'string' || value === '') return null;
@@ -122,54 +137,52 @@ function checkRule(
       } catch {
         return null;
       }
-      return re.test(value) ? null : errorMessage(rule, rule.pattern);
+      return re.test(value) ? null : fail(rule, rule.pattern);
     }
     case 'email':
       return stringValue(value) && !compileRegex(EMAIL_RE, 'i').test(String(value))
-        ? errorMessage(rule)
+        ? fail(rule)
         : null;
     case 'url':
       return stringValue(value) && !compileRegex(URL_RE, 'i').test(String(value))
-        ? errorMessage(rule)
+        ? fail(rule)
         : null;
     case 'phone':
-      return stringValue(value) && !compileRegex(PHONE_RE).test(String(value))
-        ? errorMessage(rule)
-        : null;
+      return stringValue(value) && !compileRegex(PHONE_RE).test(String(value)) ? fail(rule) : null;
     case 'integer':
       return numericValue(value) !== null && !Number.isInteger(numericValue(value))
-        ? errorMessage(rule)
+        ? fail(rule)
         : null;
     case 'number':
-      return numericValue(value) === null && stringValue(value) ? errorMessage(rule) : null;
+      return numericValue(value) === null && stringValue(value) ? fail(rule) : null;
     // Compared by calendar day, so the bound day itself passes for date and
     // dateTime values alike and the result does not depend on the time zone.
     case 'dateMin': {
       const day = dayOf(value);
       const limit = dayOf(rule.value);
-      return day && limit && day < limit ? errorMessage(rule, formatDay(limit, locale)) : null;
+      return day && limit && day < limit ? fail(rule, formatDay(limit, locale)) : null;
     }
     case 'dateMax': {
       const day = dayOf(value);
       const limit = dayOf(rule.value);
-      return day && limit && day > limit ? errorMessage(rule, formatDay(limit, locale)) : null;
+      return day && limit && day > limit ? fail(rule, formatDay(limit, locale)) : null;
     }
     case 'minFiles': {
       const files = fileList(value);
       const min = num(rule.value, 0);
-      return files !== null && files.length < min ? errorMessage(rule, `${min}`) : null;
+      return files !== null && files.length < min ? fail(rule, `${min}`) : null;
     }
     case 'maxFiles': {
       const files = fileList(value);
       const max = num(rule.value, Infinity);
-      return files !== null && files.length > max ? errorMessage(rule, `${max}`) : null;
+      return files !== null && files.length > max ? fail(rule, `${max}`) : null;
     }
     case 'fileSizeMaxMb': {
       const files = fileList(value);
       const limitMb = num(rule.value, Infinity);
       if (!files) return null;
       const oversize = files.some((f) => 'size' in f && f.size > limitMb * 1024 * 1024);
-      return oversize ? errorMessage(rule, `${limitMb}`) : null;
+      return oversize ? fail(rule, `${limitMb}`) : null;
     }
     case 'fileType': {
       const files = fileList(value);
@@ -184,21 +197,24 @@ function checkRule(
           'name' in f &&
           !accepted.some((a) => a === f.mimeType || f.name.toLowerCase().endsWith(a)),
       );
-      return wrong ? errorMessage(rule, accepted.join(', ')) : null;
+      return wrong ? fail(rule, accepted.join(', ')) : null;
     }
     case 'custom': {
       if (!rule.expression) return null;
       const result = evalExpression(rule.expression, allValues as never);
-      if (typeof result === 'string') return result === '' ? null : result;
-      return result === true || result === null ? null : errorMessage(rule, '');
+      // A string from `msg()` is the author's message.
+      if (typeof result === 'string') return result === '' ? null : { detail: '', message: result };
+      return result === true || result === null ? null : fail(rule, '');
     }
     default:
       return null;
   }
 }
 
-function errorMessage(rule: ValidationRule, detail = ''): string {
-  return rule.message.replaceAll('{detail}', detail);
+/** A failure of `rule`; the author's message, if set, may show `{detail}` too. */
+function fail(rule: ValidationRule, detail = ''): RuleFailure {
+  const message = rule.message ? rule.message.replaceAll('{detail}', detail) : undefined;
+  return { detail, message };
 }
 
 function isEmpty(value: FieldValue): boolean {

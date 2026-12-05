@@ -354,6 +354,28 @@ describe('RunnerStore dynamic defaults', () => {
   });
 });
 
+describe('RunnerStore validation', () => {
+  it('shows date limits in the language switched to', async () => {
+    const form = newForm('Dates');
+    const page = createPage('Details');
+    const day = createElement('date', 'Day');
+    day.validations = [{ id: 'r', rule: 'dateMin', value: '2026-12-10' }];
+    addToGroup([day], page, form);
+    form.pages = [page];
+    const i18n = TestBed.inject(I18nService);
+    await i18n.setLang('en', false);
+    const store = createStore();
+    store.init(form);
+    store.setAnswer(day.id, '2026-12-01');
+    const detail = () => store.answers.get(day.id)?.errors?.['validation']?.params.detail;
+    expect(detail()).toBe('12/10/2026');
+
+    await i18n.setLang('de', false);
+    TestBed.tick();
+    expect(detail()).toBe('10.12.2026');
+  });
+});
+
 describe('RunnerStore submission', () => {
   it('includes values of fields nested inside groups', () => {
     const form = newForm('Grouped');

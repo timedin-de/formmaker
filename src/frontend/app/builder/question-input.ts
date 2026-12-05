@@ -13,6 +13,7 @@ import { MatInputModule } from '@angular/material/input';
 import { MatRadioModule } from '@angular/material/radio';
 import { MatOption, MatSelectModule } from '@angular/material/select';
 import { MatTooltipModule } from '@angular/material/tooltip';
+import type { ValidationFailure } from '@shared/engine';
 import { has } from '@shared/helper';
 import { readFileAsDataUrl } from '../core/export/file';
 import {
@@ -97,14 +98,9 @@ export class QuestionInput {
   errMsg(control: AbstractControl): string {
     const errors = control.errors;
     if (!errors) return '';
-    if (errors['timeStep']) return this.timeStepError();
-    const first = errors[Object.keys(errors)[0]];
-    if (first && typeof first === 'object' && 'message' in first)
-      return String((first as { message: string }).message);
-    if (typeof first === 'string') return first;
-    for (const key of Object.keys(errors)) {
-      if (key !== 'message' && errors[key]?.message) return String(errors[key].message);
-    }
+    const failure: ValidationFailure | undefined = errors['validation'];
+    if (failure?.type === 'timeStep') return this.timeStepError();
+    if (failure) return failure.message ?? this.i18n.t(`errors.${failure.type}`, failure.params);
     return this.i18n.t('q.invalid', { field: this.vr()?.label ?? '' });
   }
 

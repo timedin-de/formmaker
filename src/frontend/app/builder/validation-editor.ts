@@ -1,7 +1,7 @@
 import { Component, computed, inject, input } from '@angular/core';
 import { MatButtonModule } from '@angular/material/button';
 import { MatOption } from '@angular/material/core';
-import { MatFormField, MatLabel } from '@angular/material/form-field';
+import { MatFormField, MatHint, MatLabel } from '@angular/material/form-field';
 import { MatIcon } from '@angular/material/icon';
 import { MatInput } from '@angular/material/input';
 import { MatSelect, type MatSelectChange } from '@angular/material/select';
@@ -34,6 +34,7 @@ import { QuestionInputField } from './question-input-field';
     MatInput,
     MatButtonModule,
     QuestionInputField,
+    MatHint,
   ],
 })
 export class ValidationEditor extends PendingActions {
@@ -58,11 +59,7 @@ export class ValidationEditor extends PendingActions {
     const rule = event.value as ValidationRuleType;
     event.source.value = undefined;
     await this.whilePending(
-      () =>
-        this.store.addValidationRule(this.element().id, {
-          rule,
-          message: this.i18n.t(`errors.${rule}`),
-        }),
+      () => this.store.addValidationRule(this.element().id, { rule }),
       'panel.addRuleFailed',
     );
   }
@@ -120,8 +117,9 @@ export class ValidationEditor extends PendingActions {
     }
   }
 
-  defaultRuleMessage(rule: ValidationRuleType): string {
-    return this.i18n.t('panel.defaultMessage', { rule: this.i18n.t(`val.${rule}`) });
+  /** The built-in message respondents see while the author leaves the field empty. */
+  builtInMessage(rule: ValidationRuleType): string {
+    return this.i18n.t(`errors.${rule}`, { detail: '…' });
   }
 
   str(value: unknown): string {

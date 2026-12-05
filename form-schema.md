@@ -134,7 +134,8 @@ The builder only offers operators that fit the tested question: multi-choice get
 ## Validation rules (`validations`, ValidationRule[])
 
 Each rule: `id` (required, unique within element), `rule`, optional `message`
-(pipable). A question is made required with its `required` flag, not with a rule. Per-rule payload:
+(pipable, `{detail}` is the limit; without it the runner shows a built-in message in the
+respondent's language). A question is made required with its `required` flag, not with a rule. Per-rule payload:
 
 | rule                                     | payload                                                              |
 | ---------------------------------------- | -------------------------------------------------------------------- |

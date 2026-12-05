@@ -161,6 +161,9 @@ const en = {
   'errors.fileType': 'Unsupported file type. Allowed: {detail}',
   'errors.custom': 'This value is invalid',
   'errors.timeStep': 'Choose a time in steps of {detail}',
+  'errors.step': 'Use steps of {detail}, starting at {base}',
+  'errors.option': 'Select one of the options',
+  'errors.optionCount': 'Select the allowed number of options',
 
   // builder
   'builder.title': 'Form Builder',
@@ -291,7 +294,7 @@ const en = {
   'panel.exprOrMsg': "Expression or msg('…')",
   'panel.selectField': 'Select a field to edit its properties.',
   'panel.remove': 'Remove',
-  'panel.defaultMessage': 'This field fails the "{rule}" check.',
+  'panel.messageHint': 'Leave empty for the built-in message in the respondent’s language.',
   'panel.option': 'Option',
   'panel.removedOption': '[removed option]',
   'value.yes': 'Yes',
