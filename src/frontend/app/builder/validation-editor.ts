@@ -109,7 +109,6 @@ export class ValidationEditor extends PendingActions {
         return 'accept';
       case 'custom':
         return 'expression';
-      case 'required':
       case 'email':
       case 'url':
       case 'phone':

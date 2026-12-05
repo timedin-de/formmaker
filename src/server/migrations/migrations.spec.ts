@@ -241,4 +241,56 @@ describe('migrations', () => {
       await ds.destroy();
     }
   });
+
+  it('turns a required rule into the required flag', async () => {
+    const question = {
+      label: 'Q',
+      description: '',
+      width: 1,
+      readonly: false,
+      defaultValue: null,
+      type: 'text',
+      inputType: 'text',
+      placeholder: '',
+    };
+    const minLength = { id: 'r2', rule: 'minLength', value: 2, message: 'Too short' };
+    const elements = {
+      ruled: {
+        ...question,
+        id: 'ruled',
+        required: false,
+        validations: [{ id: 'r1', rule: 'required', message: 'Needed' }, minLength],
+      },
+      flagged: { ...question, id: 'flagged', required: true, validations: [] },
+      optional: { ...question, id: 'optional', required: false, validations: [minLength] },
+    };
+    const stored = {
+      id: 'f1',
+      name: 'Required',
+      schemaVersion: 2,
+      createdAt: '2026-01-01',
+      updatedAt: '2026-01-01',
+      pages: [{ id: 'p1', title: 'Page', subtitle: '', children: Object.keys(elements) }],
+      elements,
+    };
+    const ds = await source(true).initialize();
+    try {
+      await ds.query(`INSERT INTO users VALUES ('u1', 'a@b.c', 'hash', 'admin', 'now')`);
+      await ds.query(`INSERT INTO forms VALUES ('f1', 'u1', ?, 'now', 'now')`, [
+        JSON.stringify(stored),
+      ]);
+      await ds.runMigrations();
+
+      const [row] = await ds.query(`SELECT document FROM forms WHERE id = 'f1'`);
+      const form = formDefinitionSchema.parse(JSON.parse(row.document));
+      expect(form.elements['ruled']).toMatchObject({ required: true, validations: [minLength] });
+      expect(form.elements['flagged']).toMatchObject({ required: true, validations: [] });
+      expect(form.elements['optional']).toMatchObject({
+        required: false,
+        validations: [minLength],
+      });
+    } finally {
+      await ds.destroy();
+    }
+  });
 });

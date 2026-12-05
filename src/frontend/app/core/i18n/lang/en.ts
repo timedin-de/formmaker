@@ -301,7 +301,6 @@ const en = {
   'value.clear': 'Clear',
 
   // validation rule names
-  'val.required': 'Required',
   'val.minLength': 'Min length',
   'val.maxLength': 'Max length',
   'val.minCount': 'Min count',

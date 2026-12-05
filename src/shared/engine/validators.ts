@@ -11,8 +11,8 @@ export const TIME_STEP_RULE_ID = '__timeStep__';
 
 interface ValidationFailure {
   ruleId: string;
-  /** `required` and `step` come from the question itself, not from a rule. */
-  type: ValidationRuleType | 'required' | 'step';
+  /** `required` comes from the question's flag, not from a rule. */
+  type: ValidationRuleType | 'required';
   message: string;
 }
 
@@ -34,12 +34,10 @@ export function validateElementValue(
   locale?: string,
 ): ValidationResult {
   const failures: ValidationFailure[] = [];
-  const rules: ValidationRule[] = [...(element.validations ?? [])];
+  const rules: ValidationRule[] = element.validations ?? [];
 
-  if (element.required) {
-    const hasRequired = rules.some((r) => r.rule === 'required');
-    if (!hasRequired)
-      rules.unshift({ id: '__required__', rule: 'required', message: 'This field is required' });
+  if (element.required && isEmpty(value)) {
+    failures.push({ ruleId: '__required__', type: 'required', message: 'This field is required' });
   }
 
   if (has(element, 'options') && !isEmpty(value)) {
@@ -71,7 +69,7 @@ export function validateElementValue(
   }
 
   for (const rule of rules) {
-    const failure = checkRule(element, rule, value, allValues, locale);
+    const failure = checkRule(rule, value, allValues, locale);
     if (failure !== null) failures.push({ ruleId: rule.id, type: rule.rule, message: failure });
   }
 
@@ -79,18 +77,15 @@ export function validateElementValue(
 }
 
 function checkRule(
-  element: QuestionDefinition,
   rule: ValidationRule,
   value: FieldValue,
   allValues: Readonly<Record<string, FieldValue>>,
   locale: string | undefined,
 ): string | null {
-  // Not required and empty
-  if (rule.rule !== 'required' && isEmpty(value)) return null;
+  // An empty answer only fails `required`, which the question's flag checks.
+  if (isEmpty(value)) return null;
 
   switch (rule.rule) {
-    case 'required':
-      return isEmpty(value) ? errorMessage(rule, element.label) : null;
     case 'minLength':
     case 'minCount': {
       const min = num(rule.value, 0);
