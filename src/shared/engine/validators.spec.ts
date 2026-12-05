@@ -305,6 +305,11 @@ describe('validateElementValue', () => {
     expect(ok(type, [file('A.pdf', 1)])).toBe(true);
     expect(ok(type, [file('a.txt', 1)])).toBe(false);
     expect(ok(withRule({ rule: 'fileType', accept: '' }), [file('a.txt', 1)])).toBe(true);
+
+    // Wildcards match by MIME prefix, as the file dialog's `accept` does.
+    const images = withRule({ rule: 'fileType', accept: 'image/*' });
+    expect(ok(images, [file('a', 1, 'image/jpeg')])).toBe(true);
+    expect(ok(images, [file('a.png', 1, 'text/plain')])).toBe(false);
   });
 
   it('ignores invalid patterns and unknown rules', () => {
