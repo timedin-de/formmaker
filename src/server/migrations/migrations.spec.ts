@@ -6,6 +6,7 @@ import { FormEntity, SubmissionEntity } from '../entities/form.js';
 import { SessionEntity, UserEntity } from '../entities/user.js';
 import { RemoveUnusedFormFields1796432943004 } from './1796432943004-RemoveUnusedFormFields.js';
 import { RemoveUnusedElementFields1796432943005 } from './1796432943005-RemoveUnusedElementFields.js';
+import { RemoveMultipleFiles1796432943008 } from './1796432943008-RemoveMultipleFiles.js';
 import { migrations } from './index.js';
 
 function source(synchronize: boolean): DataSource {
@@ -19,6 +20,49 @@ function source(synchronize: boolean): DataSource {
 }
 
 const tables = ['forms', 'sessions', 'submissions', 'users'];
+
+/** The fields every stored question had in schema version 2. */
+const question = {
+  label: 'Q',
+  description: '',
+  width: 1,
+  required: false,
+  readonly: false,
+  defaultValue: null,
+};
+const textQuestion = { ...question, type: 'text', inputType: 'text', placeholder: '' };
+
+/**
+ * Stores a schema version 2 form with `elements` on one page in a database created by the
+ * old synchronize, runs every migration and then `check`, which reads the form back.
+ */
+async function withMigratedForm(
+  elements: Record<string, object>,
+  check: (read: () => Promise<FormDefinition>, ds: DataSource) => Promise<void>,
+): Promise<void> {
+  const stored = {
+    id: 'f1',
+    name: 'Form',
+    schemaVersion: 2,
+    createdAt: '2026-01-01',
+    updatedAt: '2026-01-01',
+    pages: [{ id: 'p1', title: 'Page', subtitle: '', children: Object.keys(elements) }],
+    elements,
+  };
+  const ds = await source(true).initialize();
+  try {
+    await ds.query(`INSERT INTO users VALUES ('u1', 'a@b.c', 'hash', 'admin', 'now')`);
+    await ds.query(`INSERT INTO forms VALUES ('f1', 'u1', ?, 'now', 'now')`, [
+      JSON.stringify(stored),
+    ]);
+    await ds.runMigrations();
+    const read = async (): Promise<FormDefinition> =>
+      JSON.parse((await ds.query(`SELECT document FROM forms WHERE id = 'f1'`))[0].document);
+    await check(read, ds);
+  } finally {
+    await ds.destroy();
+  }
+}
 
 describe('migrations', () => {
   it('builds the full schema on an empty database without drift', async () => {
@@ -187,41 +231,24 @@ describe('migrations', () => {
   });
 
   it('removes unused element fields and turns accept into a file type rule', async () => {
-    const base = { label: 'Q', description: '', width: 1, required: false, readonly: false };
-    const question = { ...base, defaultValue: null, validations: [] };
     const fileRule = { id: 'r1', rule: 'fileType', accept: '.png', message: 'Images only' };
+    // `multiple`, so the later RemoveMultipleFiles adds no max files rule.
+    const unruled = { ...question, validations: [] };
+    const file = { ...unruled, type: 'file', multiple: true };
     const elements = {
-      amount: { ...question, id: 'amount', type: 'number', placeholder: '', decimals: 2 },
-      upload: { ...question, id: 'upload', type: 'file', accept: 'pdf, .docx' },
-      ruled: { ...question, id: 'ruled', type: 'file', accept: '.pdf', validations: [fileRule] },
-      day: { ...question, id: 'day', type: 'date', placeholder: 'Pick a day' },
+      amount: { ...unruled, id: 'amount', type: 'number', placeholder: '', decimals: 2 },
+      upload: { ...file, id: 'upload', accept: 'pdf, .docx' },
+      ruled: { ...file, id: 'ruled', accept: '.pdf', validations: [fileRule] },
+      day: { ...unruled, id: 'day', type: 'date', placeholder: 'Pick a day' },
       at: {
-        ...question,
+        ...unruled,
         id: 'at',
         type: 'time',
         placeholder: '',
         timeInterval: { value: 1, multiplier: '60' },
       },
     };
-    const stored = {
-      id: 'f1',
-      name: 'Elements',
-      schemaVersion: 2,
-      createdAt: '2026-01-01',
-      updatedAt: '2026-01-01',
-      pages: [{ id: 'p1', title: 'Page', subtitle: '', children: Object.keys(elements) }],
-      elements,
-    };
-    const ds = await source(true).initialize();
-    try {
-      await ds.query(`INSERT INTO users VALUES ('u1', 'a@b.c', 'hash', 'admin', 'now')`);
-      await ds.query(`INSERT INTO forms VALUES ('f1', 'u1', ?, 'now', 'now')`, [
-        JSON.stringify(stored),
-      ]);
-      await ds.runMigrations();
-      const read = async (): Promise<FormDefinition> =>
-        JSON.parse((await ds.query(`SELECT document FROM forms WHERE id = 'f1'`))[0].document);
-
+    await withMigratedForm(elements, async (read, ds) => {
       const form = await read();
       expect(formDefinitionSchema.safeParse(form).success).toBe(true);
       expect(form.elements['amount']).not.toHaveProperty('decimals');
@@ -238,61 +265,29 @@ describe('migrations', () => {
       const reverted = await read();
       expect(reverted.elements['day']).toMatchObject({ placeholder: '' });
       expect(reverted.elements['at']).toMatchObject({ placeholder: '' });
-    } finally {
-      await ds.destroy();
-    }
+    });
   });
 
   it('turns a required rule into the required flag', async () => {
-    const question = {
-      label: 'Q',
-      description: '',
-      width: 1,
-      readonly: false,
-      defaultValue: null,
-      type: 'text',
-      inputType: 'text',
-      placeholder: '',
-    };
     const minLength = { id: 'r2', rule: 'minLength', value: 2, message: 'Too short' };
     const elements = {
       ruled: {
-        ...question,
+        ...textQuestion,
         id: 'ruled',
-        required: false,
         validations: [{ id: 'r1', rule: 'required', message: 'Needed' }, minLength],
       },
-      flagged: { ...question, id: 'flagged', required: true, validations: [] },
-      optional: { ...question, id: 'optional', required: false, validations: [minLength] },
+      flagged: { ...textQuestion, id: 'flagged', required: true, validations: [] },
+      optional: { ...textQuestion, id: 'optional', validations: [minLength] },
     };
-    const stored = {
-      id: 'f1',
-      name: 'Required',
-      schemaVersion: 2,
-      createdAt: '2026-01-01',
-      updatedAt: '2026-01-01',
-      pages: [{ id: 'p1', title: 'Page', subtitle: '', children: Object.keys(elements) }],
-      elements,
-    };
-    const ds = await source(true).initialize();
-    try {
-      await ds.query(`INSERT INTO users VALUES ('u1', 'a@b.c', 'hash', 'admin', 'now')`);
-      await ds.query(`INSERT INTO forms VALUES ('f1', 'u1', ?, 'now', 'now')`, [
-        JSON.stringify(stored),
-      ]);
-      await ds.runMigrations();
-
-      const [row] = await ds.query(`SELECT document FROM forms WHERE id = 'f1'`);
-      const form = formDefinitionSchema.parse(JSON.parse(row.document));
+    await withMigratedForm(elements, async (read) => {
+      const form = formDefinitionSchema.parse(await read());
       expect(form.elements['ruled']).toMatchObject({ required: true, validations: [minLength] });
       expect(form.elements['flagged']).toMatchObject({ required: true, validations: [] });
       expect(form.elements['optional']).toMatchObject({
         required: false,
         validations: [minLength],
       });
-    } finally {
-      await ds.destroy();
-    }
+    });
   });
 
   it('drops stored built-in rule messages and keeps the author’s own', async () => {
@@ -309,49 +304,53 @@ describe('migrations', () => {
       // Built-in text of another rule type is the author's own here.
       { id: 'other', rule: 'pattern', pattern: '^h', message: 'Enter a valid URL' },
     ];
-    const question = {
-      id: 'q',
-      type: 'text',
-      label: 'Q',
-      description: '',
-      width: 1,
-      required: false,
-      readonly: false,
-      defaultValue: null,
-      inputType: 'text',
-      placeholder: '',
-      validations: rules,
-    };
-    const stored = {
-      id: 'f1',
-      name: 'Messages',
-      schemaVersion: 2,
-      createdAt: '2026-01-01',
-      updatedAt: '2026-01-01',
-      pages: [{ id: 'p1', title: 'Page', subtitle: '', children: ['q'] }],
-      elements: { q: question },
-    };
-    const ds = await source(true).initialize();
-    try {
-      await ds.query(`INSERT INTO users VALUES ('u1', 'a@b.c', 'hash', 'admin', 'now')`);
-      await ds.query(`INSERT INTO forms VALUES ('f1', 'u1', ?, 'now', 'now')`, [
-        JSON.stringify(stored),
-      ]);
-      await ds.runMigrations();
+    await withMigratedForm(
+      { q: { ...textQuestion, id: 'q', validations: rules } },
+      async (read) => {
+        const form = formDefinitionSchema.parse(await read());
+        const element = form.elements['q'];
+        const messages = 'validations' in element ? element.validations.map((r) => r.message) : [];
+        expect(messages).toEqual([
+          undefined,
+          undefined,
+          undefined,
+          'Please check again',
+          'Enter a valid URL',
+        ]);
+      },
+    );
+  });
 
-      const [row] = await ds.query(`SELECT document FROM forms WHERE id = 'f1'`);
-      const form = formDefinitionSchema.parse(JSON.parse(row.document));
-      const element = form.elements['q'];
-      const messages = 'validations' in element ? element.validations.map((r) => r.message) : [];
-      expect(messages).toEqual([
-        undefined,
-        undefined,
-        undefined,
-        'Please check again',
-        'Enter a valid URL',
-      ]);
-    } finally {
-      await ds.destroy();
-    }
+  it('turns the multiple files flag into a max files rule', async () => {
+    const file = { ...question, type: 'file' };
+    const maxFiles = (value: number) => ({ id: 'm', rule: 'maxFiles', value });
+    const size = { id: 's', rule: 'fileSizeMaxMb', value: 5 };
+    const elements = {
+      single: { ...file, id: 'single', multiple: false, validations: [size] },
+      unset: { ...file, id: 'unset', validations: [] },
+      singleCapped: { ...file, id: 'singleCapped', multiple: false, validations: [maxFiles(4)] },
+      several: { ...file, id: 'several', multiple: true, validations: [maxFiles(4)] },
+      open: { ...file, id: 'open', multiple: true, validations: [] },
+    };
+    await withMigratedForm(elements, async (read, ds) => {
+      const form = formDefinitionSchema.parse(await read());
+      const rules = (id: string) => {
+        const element = form.elements[id];
+        expect(element).not.toHaveProperty('multiple');
+        return 'validations' in element ? element.validations : [];
+      };
+      const one = { rule: 'maxFiles', value: 1 };
+      expect(rules('single')).toEqual([size, expect.objectContaining(one)]);
+      expect(rules('unset')).toEqual([expect.objectContaining(one)]);
+      expect(rules('singleCapped')).toEqual([maxFiles(1)]);
+      expect(rules('several')).toEqual([maxFiles(4)]);
+      expect(rules('open')).toEqual([]);
+
+      await new RemoveMultipleFiles1796432943008().down(ds.createQueryRunner());
+      const multiple = Object.values((await read()).elements).map(
+        (el) => (el as { multiple?: boolean }).multiple,
+      );
+      expect(multiple).toEqual([false, false, false, true, true]);
+    });
   });
 });

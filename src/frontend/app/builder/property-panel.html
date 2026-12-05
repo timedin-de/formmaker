@@ -166,15 +166,6 @@
           </mat-form-field>
         }
 
-        @if (el.type === 'file') {
-          <mat-checkbox
-            [checked]="el.multiple ?? false"
-            (change)="patch({ multiple: $event.checked })"
-          >
-            {{ i18n.t('panel.multipleFiles') }}
-          </mat-checkbox>
-        }
-
         @if (el.type === 'group') {
           <mat-checkbox
             [checked]="el.collapsible ?? false"

@@ -7,7 +7,7 @@ describe('pickerAccept', () => {
   });
 
   it('is null without any type', () => {
-    expect(pickerAccept('')).toBeNull();
+    expect(pickerAccept(undefined)).toBeNull();
     expect(pickerAccept(' , ')).toBeNull();
   });
 });

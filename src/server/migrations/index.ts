@@ -7,6 +7,7 @@ import { RemoveUnusedFormFields1796432943004 } from './1796432943004-RemoveUnuse
 import { RemoveUnusedElementFields1796432943005 } from './1796432943005-RemoveUnusedElementFields.js';
 import { MergeRequiredRule1796432943006 } from './1796432943006-MergeRequiredRule.js';
 import { DropBuiltInRuleMessages1796432943007 } from './1796432943007-DropBuiltInRuleMessages.js';
+import { RemoveMultipleFiles1796432943008 } from './1796432943008-RemoveMultipleFiles.js';
 
 /**
  * Listed explicitly (no glob): the server is bundled with ncc, which cannot
@@ -21,4 +22,5 @@ export const migrations: (new () => MigrationInterface)[] = [
   RemoveUnusedElementFields1796432943005,
   MergeRequiredRule1796432943006,
   DropBuiltInRuleMessages1796432943007,
+  RemoveMultipleFiles1796432943008,
 ];

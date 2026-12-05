@@ -1,7 +1,36 @@
-import { type ValidationRule } from '@shared/model';
+import { createElement, type FileElement, type ValidationRule } from '@shared/model';
 import type { QuestionDefinition } from '@shared/model/form.model';
 import { afterEach, describe, expect, it, vi } from 'vitest';
-import { secondsOfDay, stepSeconds, TIME_STEP_RULE_ID, validateElementValue } from './validators';
+import {
+  acceptedFileTypes,
+  secondsOfDay,
+  stepSeconds,
+  takesOneFile,
+  TIME_STEP_RULE_ID,
+  validateElementValue,
+} from './validators';
+
+describe('takesOneFile', () => {
+  const newFile = (): FileElement => createElement('file', 'Upload') as FileElement;
+  const file = (validations: ValidationRule[]): FileElement => ({ ...newFile(), validations });
+
+  it('starts new file questions at one file', () => {
+    expect(takesOneFile(newFile())).toBe(true);
+  });
+
+  it('follows the max files rule', () => {
+    expect(takesOneFile(file([{ id: 'm', rule: 'maxFiles', value: 3 }]))).toBe(false);
+    expect(takesOneFile(file([{ id: 'm', rule: 'maxFiles', value: 1 }]))).toBe(true);
+    expect(takesOneFile(file([]))).toBe(false);
+  });
+});
+
+describe('acceptedFileTypes', () => {
+  it('trims, lowercases and drops empty entries', () => {
+    expect(acceptedFileTypes(' PDF, .docx ,, image/png')).toEqual(['pdf', '.docx', 'image/png']);
+    expect(acceptedFileTypes(undefined)).toEqual([]);
+  });
+});
 
 const message = 'a';
 const textEl = (overrides?: Partial<QuestionDefinition>): QuestionDefinition =>
