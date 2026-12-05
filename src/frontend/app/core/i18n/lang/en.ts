@@ -252,7 +252,6 @@ const en = {
   'panel.unit': 'Unit',
   'panel.minScaleLabel': 'Min scale label',
   'panel.maxScaleLabel': 'Max scale label',
-  'panel.acceptTypes': 'Accepted file types (ext or MIME, comma-separated)',
   'panel.multipleFiles': 'Allow multiple files',
   'panel.collapsible': 'Collapsible group',
   'panel.required': 'Required',

@@ -35,6 +35,19 @@ import type { ElementViewRef } from '../core/state/runner.model';
 import { SignaturePadField } from '../runner/signature-pad';
 
 /**
+ * The types of a "File type" rule (`pdf, .docx, image/png`) as a file input's `accept`, where
+ * extensions need a leading dot; null when there are none.
+ */
+export function pickerAccept(accept: string): string | null {
+  const types = accept
+    .split(',')
+    .map((s) => s.trim())
+    .filter(Boolean)
+    .map((s) => (s.includes('/') || s.startsWith('.') ? s : `.${s}`));
+  return types.length ? types.join(',') : null;
+}
+
+/**
  * The input of a question, bound to its form control. The runner shows it beneath the question's
  * own title; the builder reuses it to enter fixed values (see `QuestionInputField`), passing a
  * `label` or `ariaLabel` because there is no title.
@@ -194,6 +207,16 @@ export class QuestionInput {
   /** `step` in seconds for the native time pickers. */
   timeStep(el: ElementDefinition): number {
     return has(el, 'timeInterval') ? intervalSeconds(el.timeInterval) : 60;
+  }
+
+  /**
+   * The file types the "File type" rule allows, so the file dialog offers only those. The rule
+   * itself still checks the chosen files.
+   */
+  fileAccept(): string | null {
+    const el = this.vr()?.el;
+    if (!el || !has(el, 'validations')) return null;
+    return pickerAccept(el.validations.find((v) => v.rule === 'fileType')?.accept ?? '');
   }
 
   validation(type: ValidationRuleType) {

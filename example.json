@@ -141,8 +141,7 @@
       "label": "Preferred call time",
       "width": 0.5,
       "defaultValue": { "kind": "static", "value": "14:30" },
-      "timeInterval": { "value": 15, "multiplier": "60" },
-      "placeholder": "HH:mm"
+      "timeInterval": { "value": 15, "multiplier": "60" }
     },
     "q_when": {
       "id": "q_when",
@@ -150,8 +149,7 @@
       "label": "Event start",
       "width": 1,
       "defaultValue": null,
-      "timeInterval": { "value": 30, "multiplier": "60" },
-      "placeholder": "yyyy-mm-dd HH:mm"
+      "timeInterval": { "value": 30, "multiplier": "60" }
     },
     "q_terms": {
       "id": "q_terms",
@@ -219,8 +217,7 @@
       "defaultValue": { "kind": "static", "value": 49.99 },
       "placeholder": "0.00",
       "step": 0.01,
-      "unit": "USD",
-      "decimals": 2
+      "unit": "USD"
     },
     "q_quantity": {
       "id": "q_quantity",
@@ -285,7 +282,6 @@
         { "id": "v23", "rule": "fileType", "accept": "image/png,.pdf" }
       ],
       "defaultValue": null,
-      "accept": "image/png,.pdf",
       "multiple": true,
       "enabledWhen": {
         "logic": "all",

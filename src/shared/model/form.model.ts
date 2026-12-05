@@ -87,7 +87,6 @@ export interface NumberElement extends QuestionBase, Placeholderable {
   type: 'number';
   step?: number;
   unit?: string;
-  decimals?: number;
 }
 
 export interface ScaleElement extends QuestionBase {
@@ -132,7 +131,6 @@ export function scaleStepCount(scale: Pick<ScaleElement, 'min' | 'max' | 'step'>
 
 export interface FileElement extends QuestionBase {
   type: 'file';
-  accept?: string;
   multiple?: boolean;
 }
 
@@ -144,7 +142,7 @@ export interface BooleanElement extends QuestionBase {
   type: 'boolean';
 }
 
-export interface DateElement extends QuestionBase, Placeholderable {
+export interface DateElement extends QuestionBase {
   type: 'date';
 }
 
@@ -183,7 +181,7 @@ export function timeUnitKey(
   return `${unit.key}${count === 1 ? '' : 's'}`;
 }
 
-export interface TimeElement extends QuestionBase, Placeholderable {
+export interface TimeElement extends QuestionBase {
   type: 'time' | 'dateTime';
   timeInterval: TimeInterval;
 }

@@ -56,6 +56,52 @@ describe('validateElementValue', () => {
     expect(validateElementValue(el, 25, {}).valid).toBe(false);
   });
 
+  it('number step counts from 0', () => {
+    const el = textEl({ type: 'number', step: 10 } as Partial<QuestionDefinition>);
+    expect(validateElementValue(el, 20, {}).valid).toBe(true);
+    expect(validateElementValue(el, -10, {}).valid).toBe(true);
+    const { failures } = validateElementValue(el, 13, {});
+    expect(failures).toEqual([expect.objectContaining({ type: 'step' })]);
+  });
+
+  it('number step counts from the min rule', () => {
+    const el = textEl({
+      type: 'number',
+      step: 10,
+      validations: [{ id: 'a', rule: 'min', value: 3, message }],
+    } as Partial<QuestionDefinition>);
+    expect(validateElementValue(el, 13, {}).valid).toBe(true);
+    expect(validateElementValue(el, 20, {}).valid).toBe(false);
+  });
+
+  it('number step tolerates float errors and ignores an empty answer', () => {
+    const el = textEl({ type: 'number', step: 0.1 } as Partial<QuestionDefinition>);
+    expect(validateElementValue(el, 0.1 + 0.2, {}).valid).toBe(true);
+    expect(validateElementValue(el, 0.35, {}).valid).toBe(false);
+    expect(validateElementValue(el, null, {}).valid).toBe(true);
+  });
+
+  it('number step flags off-step values after many steps', () => {
+    const el = textEl({ type: 'number', step: 1 } as Partial<QuestionDefinition>);
+    expect(validateElementValue(el, 1e9 + 0.5, {}).valid).toBe(false);
+    expect(validateElementValue(el, 1e9, {}).valid).toBe(true);
+  });
+
+  it('number step accepts grid values with a non-zero base and at large magnitudes', () => {
+    const el = textEl({
+      type: 'number',
+      step: 0.1,
+      validations: [{ id: 'a', rule: 'min', value: 0.05, message }],
+    } as Partial<QuestionDefinition>);
+    expect(validateElementValue(el, 0.05 + 3 * 0.1, {}).valid).toBe(true);
+    expect(validateElementValue(el, 0.05 + 1e14 * 0.1, {}).valid).toBe(true);
+    expect(validateElementValue(el, 0.05 + 1e14 * 0.1 + 0.05, {}).valid).toBe(false);
+
+    const unbased = textEl({ type: 'number', step: 0.1 } as Partial<QuestionDefinition>);
+    expect(validateElementValue(unbased, 1e13 + 0.1, {}).valid).toBe(true);
+    expect(validateElementValue(unbased, 1e13 + 0.15, {}).valid).toBe(false);
+  });
+
   it('custom expression referencing another field', () => {
     const el = textEl({
       validations: [

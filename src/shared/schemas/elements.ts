@@ -80,7 +80,6 @@ const numberElementSchema = z.extend(questionBaseSchema, {
   type: z.literal('number'),
   step: z.optional(z.number()),
   unit: z.optional(z.string()),
-  decimals: z.optional(z.number()),
 }) satisfies z.ZodMiniType<NumberElement>;
 
 const scaleElementSchema = z
@@ -104,7 +103,6 @@ const scaleElementSchema = z
 
 const fileElementSchema = z.extend(questionBaseSchema, {
   type: z.literal('file'),
-  accept: z.optional(z.string()),
   multiple: z.optional(z.boolean()),
 }) satisfies z.ZodMiniType<FileElement>;
 
@@ -117,7 +115,6 @@ const booleanElementSchema = z.extend(questionBaseSchema, {
 }) satisfies z.ZodMiniType<BooleanElement>;
 
 const dateElementSchema = z.extend(questionBaseSchema, {
-  ...placeholderableSchema.shape,
   type: z.literal('date'),
 }) satisfies z.ZodMiniType<DateElement>;
 
@@ -127,7 +124,6 @@ const timeIntervalSchema = z.strictObject({
 }) satisfies z.ZodMiniType<TimeInterval>;
 
 const timeElementSchema = z.extend(questionBaseSchema, {
-  ...placeholderableSchema.shape,
   type: z.union([z.literal('time'), z.literal('dateTime')]),
   timeInterval: z._default(timeIntervalSchema, { ...DEFAULT_TIME_INTERVAL }),
 }) satisfies z.ZodMiniType<TimeElement>;
@@ -205,12 +201,10 @@ export const updateElementSchema = z.strictObject({
   placeholder: z.optional(z.string()),
   step: removable(z.number()),
   unit: removable(z.string()),
-  decimals: removable(z.number()),
   min: z.optional(z.number()),
   max: z.optional(z.number()),
   minLabel: z.optional(z.string()),
   maxLabel: z.optional(z.string()),
-  accept: removable(z.string()),
   multiple: removable(z.boolean()),
   timeInterval: z.optional(timeIntervalSchema),
   inputType: removable(inputTypeSchema),

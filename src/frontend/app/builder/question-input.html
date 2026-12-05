@@ -49,6 +49,7 @@
           type="number"
           [min]="validation('min')"
           [max]="validation('max')"
+          [step]="vr.el.step ?? 'any'"
           [formControl]="vr.control"
           [placeholder]="vr.placeholder ?? ''"
         />
@@ -197,6 +198,7 @@
             type="file"
             [id]="vr.id"
             [multiple]="vr.el.multiple"
+            [attr.accept]="fileAccept()"
             hidden
             (change)="onFiles(vr.control, vr.el, $event)"
           />
