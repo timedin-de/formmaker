@@ -2,6 +2,8 @@
   "id": "form_order",
   "name": "Order registration",
   "schemaVersion": 2,
+  "createdAt": "2026-01-01T00:00:00.000Z",
+  "updatedAt": "2026-01-01T00:00:00.000Z",
   "pages": [
     {
       "id": "p1",
@@ -132,8 +134,7 @@
         { "id": "v7", "rule": "dateMin", "value": "1900-01-01" },
         { "id": "v8", "rule": "dateMax", "value": "2010-12-31" }
       ],
-      "defaultValue": { "kind": "expression", "expression": "now()" },
-      "placeholder": "yyyy-mm-dd"
+      "defaultValue": { "kind": "expression", "expression": "now()" }
     },
     "q_time": {
       "id": "q_time",
@@ -193,7 +194,10 @@
       "label": "Interests",
       "width": 1,
       "required": true,
-      "validations": [],
+      "validations": [
+        { "id": "v10", "rule": "minCount", "value": 1 },
+        { "id": "v11", "rule": "maxCount", "value": 3 }
+      ],
       "defaultValue": { "kind": "static", "value": ["a", "b"] },
       "options": [
         { "id": "a", "label": "AI" },
