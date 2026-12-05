@@ -167,14 +167,6 @@
         }
 
         @if (el.type === 'file') {
-          <mat-form-field appearance="outline" subscriptSizing="dynamic">
-            <mat-label>{{ i18n.t('panel.acceptTypes') }}</mat-label>
-            <input
-              matInput
-              [ngModel]="el.accept ?? ''"
-              (ngModelChange)="patch({ accept: $event })"
-            />
-          </mat-form-field>
           <mat-checkbox
             [checked]="el.multiple ?? false"
             (change)="patch({ multiple: $event.checked })"

@@ -258,7 +258,6 @@ const de: typeof en = {
   'panel.unit': 'Einheit',
   'panel.minScaleLabel': 'Beschriftung Min-Skala',
   'panel.maxScaleLabel': 'Beschriftung Max-Skala',
-  'panel.acceptTypes': 'Erlaubte Dateitypen (Endungen oder MIME, kommagetrennt)',
   'panel.multipleFiles': 'Mehrere Dateien erlauben',
   'panel.collapsible': 'Einklappbare Gruppe',
   'panel.required': 'Pflichtfeld',

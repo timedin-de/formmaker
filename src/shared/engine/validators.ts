@@ -11,7 +11,8 @@ export const TIME_STEP_RULE_ID = '__timeStep__';
 
 interface ValidationFailure {
   ruleId: string;
-  type: ValidationRuleType;
+  /** `required` and `step` come from the question itself, not from a rule. */
+  type: ValidationRuleType | 'required' | 'step';
   message: string;
 }
 
@@ -58,6 +59,14 @@ export function validateElementValue(
     const seconds = stepSeconds(value);
     if (seconds !== null && seconds % intervalSeconds(element.timeInterval) !== 0) {
       failures.push({ ruleId: TIME_STEP_RULE_ID, type: 'custom', message: 'Time is off the step' });
+    }
+  }
+
+  if (element.type === 'number' && typeof value === 'number') {
+    const base = num(rules.find((r) => r.rule === 'min')?.value, 0);
+    if (!onStep(value, base, element.step)) {
+      const message = `Use steps of ${element.step} from ${base}`;
+      failures.push({ ruleId: '__step__', type: 'step', message });
     }
   }
 
@@ -279,6 +288,20 @@ function fileList(value: FieldValue): Extract<FieldValue, object[]> | null {
     return value as Extract<FieldValue, object[]>;
   }
   return null;
+}
+
+/**
+ * Whether `value` is `base` plus a whole number of `step`s, as a number input's `step`
+ * counts from its `min`. Without a positive step every value fits. The value is compared with
+ * the nearest grid value, allowing a few ulps of the larger operand for float errors such as
+ * 0.1 + 0.2 or large magnitudes, but never a quarter step, so off-step values still fail.
+ */
+function onStep(value: number, base: number, step: number | undefined): boolean {
+  if (step === undefined || !(step > 0)) return true;
+  const nearest = base + Math.round((value - base) / step) * step;
+  const scale = Math.max(Math.abs(value), Math.abs(base), Math.abs(nearest));
+  const tolerance = Math.min(8 * Number.EPSILON * scale, step / 4);
+  return Math.abs(value - nearest) < tolerance || value === nearest;
 }
 
 function num(value: unknown, fallback: number): number {

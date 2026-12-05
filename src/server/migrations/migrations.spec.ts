@@ -1,10 +1,11 @@
-import { childrenOf } from '@shared/model';
+import { childrenOf, type FormDefinition } from '@shared/model';
 import { formDefinitionSchema } from '@shared/schemas';
 import { DataSource } from 'typeorm';
 import { describe, expect, it } from 'vitest';
 import { FormEntity, SubmissionEntity } from '../entities/form.js';
 import { SessionEntity, UserEntity } from '../entities/user.js';
 import { RemoveUnusedFormFields1796432943004 } from './1796432943004-RemoveUnusedFormFields.js';
+import { RemoveUnusedElementFields1796432943005 } from './1796432943005-RemoveUnusedElementFields.js';
 import { migrations } from './index.js';
 
 function source(synchronize: boolean): DataSource {
@@ -179,6 +180,63 @@ describe('migrations', () => {
         version: 1,
       });
       expect(await read('submissions', 's1')).toMatchObject({ formVersion: 1 });
+    } finally {
+      await ds.destroy();
+    }
+  });
+
+  it('removes unused element fields and turns accept into a file type rule', async () => {
+    const base = { label: 'Q', description: '', width: 1, required: false, readonly: false };
+    const question = { ...base, defaultValue: null, validations: [] };
+    const fileRule = { id: 'r1', rule: 'fileType', accept: '.png', message: 'Images only' };
+    const elements = {
+      amount: { ...question, id: 'amount', type: 'number', placeholder: '', decimals: 2 },
+      upload: { ...question, id: 'upload', type: 'file', accept: 'pdf, .docx' },
+      ruled: { ...question, id: 'ruled', type: 'file', accept: '.pdf', validations: [fileRule] },
+      day: { ...question, id: 'day', type: 'date', placeholder: 'Pick a day' },
+      at: {
+        ...question,
+        id: 'at',
+        type: 'time',
+        placeholder: '',
+        timeInterval: { value: 1, multiplier: '60' },
+      },
+    };
+    const stored = {
+      id: 'f1',
+      name: 'Elements',
+      schemaVersion: 2,
+      createdAt: '2026-01-01',
+      updatedAt: '2026-01-01',
+      pages: [{ id: 'p1', title: 'Page', subtitle: '', children: Object.keys(elements) }],
+      elements,
+    };
+    const ds = await source(true).initialize();
+    try {
+      await ds.query(`INSERT INTO users VALUES ('u1', 'a@b.c', 'hash', 'admin', 'now')`);
+      await ds.query(`INSERT INTO forms VALUES ('f1', 'u1', ?, 'now', 'now')`, [
+        JSON.stringify(stored),
+      ]);
+      await ds.runMigrations();
+      const read = async (): Promise<FormDefinition> =>
+        JSON.parse((await ds.query(`SELECT document FROM forms WHERE id = 'f1'`))[0].document);
+
+      const form = await read();
+      expect(formDefinitionSchema.safeParse(form).success).toBe(true);
+      expect(form.elements['amount']).not.toHaveProperty('decimals');
+      expect(form.elements['upload']).not.toHaveProperty('accept');
+      expect(form.elements['upload']).toMatchObject({
+        validations: [{ rule: 'fileType', accept: 'pdf, .docx' }],
+      });
+      // An existing rule wins over the dropped field.
+      expect(form.elements['ruled']).toMatchObject({ validations: [fileRule] });
+      expect(form.elements['day']).not.toHaveProperty('placeholder');
+      expect(form.elements['at']).not.toHaveProperty('placeholder');
+
+      await new RemoveUnusedElementFields1796432943005().down(ds.createQueryRunner());
+      const reverted = await read();
+      expect(reverted.elements['day']).toMatchObject({ placeholder: '' });
+      expect(reverted.elements['at']).toMatchObject({ placeholder: '' });
     } finally {
       await ds.destroy();
     }

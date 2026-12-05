@@ -20,7 +20,7 @@ Built with Angular 22 + Angular Material 22 on the frontend and a TypeScript Exp
 - **Page logic** — show or hide whole pages via a visual condition builder ("all / any" conditions, nested groups, literals, ranges, and references to other fields).
 - **Field visibility** — every field can show/hide conditionally, again with the same visual condition editor.
 - **Default values** — static values, computed expressions (`now()`, `concat('A','B')`), or copy the value from another field.
-- **Calculated fields** — number fields with formulas over other fields (e.g. `(a * b) / 100`) and configurable decimals.
+- **Calculated fields** — number fields with formulas over other fields (e.g. `(a * b) / 100`).
 - **Validation rules** — required, length bounds, min/max, between, regex patterns, date ranges, integers, email/url/phone, file-type and file-count/size rules, plus fully custom expressions — each with a custom error message.
 - **Groups** — nest questions inside collapsible groups.
 - **Field layout** — full / half / third widths so multi-column forms are possible.

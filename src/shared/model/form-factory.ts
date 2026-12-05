@@ -83,11 +83,11 @@ export function createElement(
     case 'number':
       return { ...pBase, type: 'number' };
     case 'date':
-      return { ...pBase, type: 'date' };
+      return { ...qBase, type: 'date' };
     case 'time':
-      return { ...pBase, type: 'time', timeInterval: { ...DEFAULT_TIME_INTERVAL } };
+      return { ...qBase, type: 'time', timeInterval: { ...DEFAULT_TIME_INTERVAL } };
     case 'dateTime':
-      return { ...pBase, type: 'dateTime', timeInterval: { ...DEFAULT_TIME_INTERVAL } };
+      return { ...qBase, type: 'dateTime', timeInterval: { ...DEFAULT_TIME_INTERVAL } };
     case 'boolean':
       return { ...qBase, type: 'boolean' };
     case 'choice':

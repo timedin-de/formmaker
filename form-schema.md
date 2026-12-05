@@ -52,13 +52,13 @@ Every element: `id`, `type`, `label` (required); `description` (optional, Markdo
 | --------------------------------- | ------------------------------ | ------------------------------------------------------------- | ---------------------------------------------- |
 | `text`                            | –                              | `inputType`: `text\|email\|url\|phone\|number`; `placeholder` | string                                         |
 | `longText`                        | –                              | `rows`; `placeholder`                                         | string                                         |
-| `number`                          | –                              | `step`, `unit`, `decimals`; `placeholder`                     | number                                         |
-| `date`                            | –                              | `placeholder`                                                 | string (ISO `yyyy-MM-dd`)                      |
-| `time`/`dateTime`                 | `timeInterval` (default 1 min) | `placeholder`                                                 | string (ISO `HH:mm` / ISO)                     |
+| `number`                          | –                              | `step`, `unit`; `placeholder`                                 | number                                         |
+| `date`                            | –                              | –                                                             | string (ISO `yyyy-MM-dd`)                      |
+| `time`/`dateTime`                 | `timeInterval` (default 1 min) | –                                                             | string (ISO `HH:mm` / ISO)                     |
 | `boolean`                         | –                              | –                                                             | boolean                                        |
 | `choice`/`dropdown`/`multiChoice` | `options` (≥1, non-empty)      | –                                                             | value string/number (`multiChoice` → string[]) |
 | `scale`                           | `min`, `max`, `step` (numbers) | `minLabel`, `maxLabel`                                        | number                                         |
-| `file`                            | –                              | `accept`, `multiple`                                          | FileValue[]                                    |
+| `file`                            | –                              | `multiple` (file types: `fileType` rule)                      | FileValue[]                                    |
 | `signature`                       | –                              | –                                                             | SignatureValue                                 |
 | `section`                         | –                              | –                                                             | –                                              |
 | `textdisplay`                     | –                              | –                                                             | –                                              |
@@ -270,16 +270,14 @@ dateDiff yearsBetween msg required`. Identifiers = field ids (null when empty).
           "label": "Preferred call time",
           "width": 0.5,
           "defaultValue": { "kind": "static", "value": "14:30" },
-          "timeInterval": { "value": 15, "multiplier": "60" },
-          "placeholder": "HH:mm"
+          "timeInterval": { "value": 15, "multiplier": "60" }
         },
         {
           "id": "q_when",
           "type": "dateTime",
           "label": "Event start",
           "width": 1,
-          "defaultValue": null,
-          "placeholder": "yyyy-mm-dd HH:mm"
+          "defaultValue": null
         },
         {
           "id": "q_terms",
@@ -349,8 +347,7 @@ dateDiff yearsBetween msg required`. Identifiers = field ids (null when empty).
           "defaultValue": { "kind": "static", "value": 49.99 },
           "placeholder": "0.00",
           "step": 0.01,
-          "unit": "USD",
-          "decimals": 2
+          "unit": "USD"
         },
         {
           "id": "q_quantity",
@@ -415,7 +412,6 @@ dateDiff yearsBetween msg required`. Identifiers = field ids (null when empty).
             { "id": "v23", "rule": "fileType", "accept": "image/png,.pdf" }
           ],
           "defaultValue": null,
-          "accept": "image/png,.pdf",
           "multiple": true,
           "enabledWhen": {
             "logic": "all",
