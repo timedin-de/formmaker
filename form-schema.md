@@ -1,36 +1,41 @@
 # FormMaker Import Schema (`form.json`)
 
-Authoritative validator: `src/shared/model/model-validator.ts` (`formDefinitionSchema`).
-Import a `FormDefinition` via `parseFormData(json)`. Zod strips unknown keys; missing
-optionals are defaulted. Reference validation (in `core/export/form-schema.ts`) rejects
-references to element ids that don't exist. All ids are plain strings (any unique value).
+Authoritative validator: `formDefinitionSchema` in `src/shared/schemas/form.ts`; imports go
+through `parseFormData(json)`. Every object is strict: an unknown key is an error. Missing
+optional keys get their defaults. `ownerId` / `owner` are dropped on import. All ids are
+plain strings (any unique value). A complete, valid example is [`example.json`](example.json)
+(a server test imports it).
 
 ## Top level
 
 ```jsonc
 {
-  "id": "string",          // required
-  "name": "string",        // required
-  "schemaVersion": 1,      // literal, must be 1
-  "createdAt": "…",        // optional ISO
-  "updatedAt": "…",        // optional ISO
-  "pages": [ … ]           // required, ≥1
+  "id": "string",           // required
+  "name": "string",         // optional; the list shows "Untitled form (date)" without one
+  "schemaVersion": 2,       // literal, must be 2
+  "createdAt": "…",         // required ISO date-time
+  "updatedAt": "…",         // required ISO date-time
+  "pages": [ … ],           // PageDefinition[], in order
+  "elements": { "<id>": … } // every element, keyed by its id
 }
 ```
 
+The document must be a tree: each element is stored under its own id and listed by exactly
+one page or group (`children`), every listed id exists, and page ids are unique.
+
 ### `pages` (PageDefinition[])
 
-| key           | type                | notes                               |
-| ------------- | ------------------- | ----------------------------------- |
-| `id`          | string              | required, unique                    |
-| `title`       | string              | optional                            |
-| `subtitle`    | string              | optional                            |
-| `enabledWhen` | ConditionGroup      | optional; false ⇒ page auto-skipped |
-| `elements`    | ElementDefinition[] | required                            |
+| key           | type           | notes                                    |
+| ------------- | -------------- | ---------------------------------------- |
+| `id`          | string         | required, unique                         |
+| `title`       | string         | required, Markdown                       |
+| `subtitle`    | string         | default `''`, Markdown                   |
+| `enabledWhen` | ConditionGroup | optional; false ⇒ the page is skipped    |
+| `children`    | string[]       | ids of the page's root elements in order |
 
 ## Element common base
 
-Every element: `id`, `type`, `label` (required); `description` (optional, Markdown),
+Every element: `id`, `type`, `label` (required); `description` (default `''`, Markdown),
 `width` (default 1), `enabledWhen` (optional ConditionGroup).
 **Questions** additionally have `required` (default false), `validations` (default []),
 `readonly` (default false), `defaultValue` (default null).
@@ -38,42 +43,46 @@ Every element: `id`, `type`, `label` (required); `description` (optional, Markdo
 - `width` = 12-column fraction: `n/12` (`1/12`…`12/12`), default `1` = full row.
 - `label`, `description`, `placeholder`, validation `message`s support **piping**:
   `{{fieldId}}` or `{{fieldId | filter[:arg]}}`. Filters: `upper`, `lower`, `trim`,
-  `title`, `number[:digits]`, `currency[:USD]`, `date`. Referenced fields must exist.
+  `title`, `number[:digits]`, `currency[:USD]`, `date`. Reference existing fields only.
 - `description` renders Markdown (HTML escaped).
 - Back-references from a _later_ element are allowed.
 
 ## Types
 
-### `chooseQuestion` bits shared by every question
-
 `type` ∈ `text | longText | number | date | time | dateTime | boolean | choice | dropdown | multiChoice | scale | file | signature` (13), plus layout `group | section | textdisplay`.
 
-| type                              | extra (required)               | extra (optional)                                              | value stored                                   |
-| --------------------------------- | ------------------------------ | ------------------------------------------------------------- | ---------------------------------------------- |
-| `text`                            | –                              | `inputType`: `text\|email\|url\|phone\|number`; `placeholder` | string                                         |
-| `longText`                        | –                              | `rows`; `placeholder`                                         | string                                         |
-| `number`                          | –                              | `step`, `unit`; `placeholder`                                 | number                                         |
-| `date`                            | –                              | –                                                             | string (ISO `yyyy-MM-dd`)                      |
-| `time`/`dateTime`                 | `timeInterval` (default 1 min) | –                                                             | string (ISO `HH:mm` / ISO)                     |
-| `boolean`                         | –                              | –                                                             | boolean                                        |
-| `choice`/`dropdown`/`multiChoice` | `options` (≥1, non-empty)      | –                                                             | value string/number (`multiChoice` → string[]) |
-| `scale`                           | `min`, `max`, `step` (numbers) | `minLabel`, `maxLabel`                                        | number                                         |
-| `file`                            | –                              | `multiple` (file types: `fileType` rule)                      | FileValue[]                                    |
-| `signature`                       | –                              | –                                                             | SignatureValue                                 |
-| `section`                         | –                              | –                                                             | –                                              |
-| `textdisplay`                     | –                              | –                                                             | –                                              |
-| `group`                           | `elements` (recursive array)   | `collapsible`, `defaultValue`                                 | –                                              |
+| type                              | extra (required)               | extra (optional)                                              | value stored                            |
+| --------------------------------- | ------------------------------ | ------------------------------------------------------------- | --------------------------------------- |
+| `text`                            | –                              | `inputType`: `text\|email\|url\|phone\|number`; `placeholder` | string                                  |
+| `longText`                        | –                              | `rows`; `placeholder`                                         | string                                  |
+| `number`                          | –                              | `step`, `unit`; `placeholder`                                 | number                                  |
+| `date`                            | –                              | –                                                             | string (ISO `yyyy-MM-dd`)               |
+| `time`/`dateTime`                 | `timeInterval` (default 1 min) | –                                                             | string (ISO `HH:mm` / ISO)              |
+| `boolean`                         | –                              | –                                                             | boolean                                 |
+| `choice`/`dropdown`/`multiChoice` | `options`                      | –                                                             | option id (`multiChoice` → option id[]) |
+| `scale`                           | `min`, `max`, `step` (numbers) | `minLabel`, `maxLabel`                                        | number                                  |
+| `file`                            | –                              | `multiple` (file types: `fileType` rule)                      | FileValue[]                             |
+| `signature`                       | –                              | –                                                             | SignatureValue                          |
+| `section`                         | –                              | –                                                             | –                                       |
+| `textdisplay`                     | –                              | –                                                             | –                                       |
+| `group`                           | –                              | `children` (default []), `collapsible`, `defaultValue`        | –                                       |
 
-`textdisplay` is a static/markdown block (uses `label`).
-`group` nests any elements recursively (including other groups).
+- `textdisplay` is a static Markdown block (uses `label`); use one at the start of a form
+  as its introduction.
+- `group` lists its elements by id in `children`; they may be groups again.
+- A number answer must lie on its `step`, counted from the `min` rule (else from 0).
+- A scale must offer 1 to 11 values from `min` to `max` in `step`s.
 
 ### choice `options` (choice/dropdown/multiChoice)
 
 ```jsonc
-{ "id": "string", "label": "string", "value": "string | number" }
+{ "id": "string", "label": "string" }
 ```
 
-### `timeInterval` (time/dateTime, optional)
+The answer is the option's `id` (a list of ids for `multiChoice`), so conditions and static
+defaults use option ids as well.
+
+### `timeInterval` (time/dateTime)
 
 Granularity of the native time picker — the `step` in seconds is `value × multiplier`.
 
@@ -92,20 +101,23 @@ Missing on import ⇒ `{ "value": 1, "multiplier": "60" }`.
 { "kind": "fromField",  "fieldId": "q_other" }                       // copy another field's value
 ```
 
+A group may take `fromField` from another group with the same number of children; its
+children then copy their counterparts.
+
 `FieldValue`: `string | number | boolean | string[] | FileValue[] | SignatureValue | null`.
 `FileValue`: `{name, size, mimeType, dataUrl?}`.
 `SignatureValue`: `{dataUrl, width, height, mimeType:"image/png"}` (import only as static).
 
-## Conditions (`enabledWhen`, page/option gates)
+## Conditions (`enabledWhen` of elements and pages)
 
 `ConditionGroup` = `{ logic: "all"|"any", conditions: Condition[], groups: ConditionGroup[] }`
-(groups = OR/AND corners; empty group ⇒ always true).
+(groups nest AND/OR; an empty group ⇒ always true).
 
 `Condition`:
 
 ```jsonc
 {
-  "fieldId":   "q_other",                       // referenced element id (must exist)
+  "fieldId":   "q_other",                       // id of an existing element
   "fieldType": "text",                          // optional hint
   "operator":  "<op>",
   "operand":   { "kind": "literal", "value": "x" | 5 | true | ["a", "b"] | null }
@@ -133,9 +145,9 @@ The builder only offers operators that fit the tested question: multi-choice get
 
 ## Validation rules (`validations`, ValidationRule[])
 
-Each rule: `id` (required, unique within element), `rule`, optional `message`
-(pipable, `{detail}` is the limit; without it the runner shows a built-in message in the
-respondent's language). A question is made required with its `required` flag, not with a rule. Per-rule payload:
+Each rule: `id` (required, unique within element), `rule`, optional `message` (pipable,
+`{detail}` is the limit; without it the runner shows a built-in message in the respondent's
+language). A question is made required with its `required` flag, not with a rule.
 
 | rule                                     | payload                                                              |
 | ---------------------------------------- | -------------------------------------------------------------------- |
@@ -150,6 +162,9 @@ respondent's language). A question is made required with its `required` flag, no
 | `fileType`                               | `accept` = comma list of extensions or MIME, e.g. `".pdf,image/png"` |
 | `custom`                                 | `expression` = boolean expression; string result = failure message   |
 
+Which rules a question type offers: `ValidationsByQuestionType` in
+`src/shared/model/validation.model.ts`.
+
 ## Expression engine (default values + custom validations)
 
 Operators: `+ - * / % ^` , comparisons `== != ~= < <= > >=`, logic `&& || !`.
@@ -158,371 +173,12 @@ replace toText contains startsWith endsWith matches isEmpty isNotEmpty if coales
 dateDiff yearsBetween msg required`. Identifiers = field ids (null when empty).
 `~=` = loose case-insensitive equality.
 
-## Full example — every type + configuration
+## Example
 
-```json
-{
-  "id": "form_order",
-  "name": "Order registration",
-  "schemaVersion": 1,
-  "pages": [
-    {
-      "id": "p1",
-      "title": "Personal data",
-      "subtitle": "Step 1 of 2",
-      "elements": [
-        {
-          "id": "sec_main",
-          "type": "section",
-          "width": 1,
-          "label": "",
-          "description": "Primary fields"
-        },
-        {
-          "id": "q_name",
-          "type": "text",
-          "label": "Full name",
-          "description": "",
-          "width": 1,
-          "required": true,
-          "readonly": false,
-          "validations": [
-            { "id": "v1", "rule": "minLength", "value": 2, "message": "Name too short" },
-            { "id": "v2", "rule": "pattern", "pattern": "^[A-Za-z ,.'-]+$" },
-            { "id": "v25", "rule": "maxLength", "value": 120 }
-          ],
-          "defaultValue": { "kind": "static", "value": "Jane Doe" },
-          "placeholder": "e.g. Jane Doe",
-          "inputType": "text"
-        },
-        {
-          "id": "q_email",
-          "type": "text",
-          "label": "Email",
-          "width": 0.5,
-          "required": true,
-          "validations": [{ "id": "v3", "rule": "email" }],
-          "defaultValue": { "kind": "fromField", "fieldId": "q_name" },
-          "placeholder": "you@mail.com",
-          "inputType": "email"
-        },
-        {
-          "id": "q_phone",
-          "type": "text",
-          "label": "Phone",
-          "width": 0.5,
-          "validations": [
-            { "id": "v4", "rule": "phone" },
-            { "id": "v5", "rule": "maxLength", "value": 20 }
-          ],
-          "defaultValue": null,
-          "placeholder": "+1 ...",
-          "inputType": "phone",
-          "enabledWhen": {
-            "logic": "all",
-            "conditions": [
-              {
-                "fieldId": "q_country",
-                "operator": "in",
-                "operand": { "kind": "literal", "value": ["US", "UK"] }
-              }
-            ],
-            "groups": []
-          }
-        },
-        {
-          "id": "q_website",
-          "type": "text",
-          "label": "Website",
-          "width": 1,
-          "validations": [{ "id": "v6", "rule": "url" }],
-          "defaultValue": null,
-          "placeholder": "https://…",
-          "inputType": "url",
-          "enabledWhen": {
-            "logic": "any",
-            "conditions": [
-              {
-                "fieldId": "q_terms",
-                "operator": "eq",
-                "operand": { "kind": "literal", "value": true }
-              }
-            ],
-            "groups": []
-          }
-        },
-        {
-          "id": "q_dob",
-          "type": "date",
-          "label": "Date of birth",
-          "width": 0.5,
-          "required": true,
-          "validations": [
-            { "id": "v7", "rule": "dateMin", "value": "1900-01-01" },
-            { "id": "v8", "rule": "dateMax", "value": "2010-12-31" }
-          ],
-          "defaultValue": { "kind": "expression", "expression": "now()" },
-          "placeholder": "yyyy-mm-dd"
-        },
-        {
-          "id": "q_time",
-          "type": "time",
-          "label": "Preferred call time",
-          "width": 0.5,
-          "defaultValue": { "kind": "static", "value": "14:30" },
-          "timeInterval": { "value": 15, "multiplier": "60" }
-        },
-        {
-          "id": "q_when",
-          "type": "dateTime",
-          "label": "Event start",
-          "width": 1,
-          "defaultValue": null
-        },
-        {
-          "id": "q_terms",
-          "type": "boolean",
-          "label": "Accept terms",
-          "width": 1,
-          "required": true,
-          "validations": [],
-          "defaultValue": { "kind": "static", "value": true }
-        },
-        {
-          "id": "q_favorite",
-          "type": "choice",
-          "label": "Favorite color",
-          "width": 0.5,
-          "validations": [],
-          "defaultValue": { "kind": "static", "value": "choc" },
-          "options": [
-            { "id": "o1", "label": "Blue", "value": "blue" },
-            { "id": "o2", "label": "Chocolate", "value": "choc" },
-            { "id": "o3", "label": "Green", "value": "green" }
-          ]
-        },
-        {
-          "id": "q_country",
-          "type": "dropdown",
-          "label": "Country",
-          "width": 0.5,
-          "required": true,
-          "validations": [],
-          "defaultValue": null,
-          "options": [
-            { "id": "c1", "label": "Germany", "value": "DE" },
-            { "id": "c2", "label": "United States", "value": "US" },
-            { "id": "c3", "label": "United Kingdom", "value": "UK" }
-          ]
-        },
-        {
-          "id": "q_tags",
-          "type": "multiChoice",
-          "label": "Interests",
-          "width": 1,
-          "required": true,
-          "validations": [],
-          "defaultValue": { "kind": "static", "value": ["a", "b"] },
-          "options": [
-            { "id": "t1", "label": "AI", "value": "a" },
-            { "id": "t2", "label": "Web", "value": "b" },
-            { "id": "t3", "label": "Mobile", "value": "c" }
-          ]
-        },
-        {
-          "id": "q_price",
-          "type": "number",
-          "label": "Price for {{q_name | title}}",
-          "width": 0.5,
-          "validations": [
-            { "id": "v12", "rule": "number" },
-            { "id": "v13", "rule": "min", "value": 10 },
-            { "id": "v14", "rule": "between", "value": 10, "valueTo": 500 },
-            {
-              "id": "v15",
-              "rule": "custom",
-              "expression": "if(q_price > 500, msg('Too expensive, max 500'), true)"
-            }
-          ],
-          "defaultValue": { "kind": "static", "value": 49.99 },
-          "placeholder": "0.00",
-          "step": 0.01,
-          "unit": "USD"
-        },
-        {
-          "id": "q_quantity",
-          "type": "text",
-          "label": "Quantity (text, numeric input)",
-          "width": 0.5,
-          "validations": [
-            { "id": "v16", "rule": "integer" },
-            { "id": "v17", "rule": "min", "value": 1 },
-            { "id": "v18", "rule": "max", "value": 99 }
-          ],
-          "defaultValue": null,
-          "placeholder": "1",
-          "inputType": "number"
-        },
-        {
-          "id": "q_bio",
-          "type": "longText",
-          "label": "Bio",
-          "width": 1,
-          "required": true,
-          "validations": [
-            { "id": "v19", "rule": "maxLength", "value": 1000, "message": "Max 1000 chars" }
-          ],
-          "defaultValue": null,
-          "placeholder": "About you…",
-          "rows": 6,
-          "enabledWhen": {
-            "logic": "any",
-            "conditions": [
-              {
-                "fieldId": "q_quantity",
-                "operator": "gte",
-                "operand": { "kind": "literal", "value": 5 }
-              }
-            ],
-            "groups": []
-          }
-        },
-        {
-          "id": "q_rating",
-          "type": "scale",
-          "label": "Overall rating",
-          "width": 1,
-          "validations": [],
-          "defaultValue": { "kind": "expression", "expression": "round(avg(q_rating), 0)" },
-          "min": 1,
-          "max": 5,
-          "step": 1,
-          "minLabel": "Poor",
-          "maxLabel": "Excellent"
-        },
-        {
-          "id": "q_upload",
-          "type": "file",
-          "label": "Documents",
-          "width": 1,
-          "validations": [
-            { "id": "v20", "rule": "minFiles", "value": 1 },
-            { "id": "v21", "rule": "maxFiles", "value": 5 },
-            { "id": "v22", "rule": "fileSizeMaxMb", "value": 10 },
-            { "id": "v23", "rule": "fileType", "accept": "image/png,.pdf" }
-          ],
-          "defaultValue": null,
-          "multiple": true,
-          "enabledWhen": {
-            "logic": "all",
-            "conditions": [
-              {
-                "fieldId": "q_tags",
-                "operator": "in",
-                "operand": { "kind": "literal", "value": ["a", "b"] }
-              }
-            ],
-            "groups": [
-              {
-                "logic": "any",
-                "conditions": [
-                  {
-                    "fieldId": "q_quantity",
-                    "operator": "gt",
-                    "operand": { "kind": "literal", "value": 10 }
-                  }
-                ],
-                "groups": []
-              }
-            ]
-          }
-        },
-        {
-          "id": "td_signed",
-          "type": "textdisplay",
-          "width": 1,
-          "label": "Dear {{q_name | title}}, thank you for choosing {{q_favorite | upper}}.",
-          "description": ""
-        },
-        {
-          "id": "grp_addr",
-          "type": "group",
-          "label": "Address group",
-          "width": 1,
-          "defaultValue": null,
-          "collapsible": true,
-          "elements": [
-            {
-              "id": "q_street",
-              "type": "text",
-              "label": "Street",
-              "width": 1,
-              "defaultValue": null,
-              "placeholder": "…",
-              "inputType": "text"
-            },
-            {
-              "id": "q_city",
-              "type": "text",
-              "label": "City",
-              "width": 0.5,
-              "defaultValue": null,
-              "placeholder": "City in {{q_country | lower}}",
-              "inputType": "text"
-            }
-          ]
-        },
-        {
-          "id": "grp_sign",
-          "type": "group",
-          "label": "Attestation",
-          "width": 1,
-          "defaultValue": null,
-          "collapsible": false,
-          "elements": [
-            {
-              "id": "q_sign",
-              "type": "signature",
-              "label": "Signature",
-              "width": 1,
-              "required": true,
-              "validations": [],
-              "defaultValue": null
-            }
-          ]
-        }
-      ]
-    },
-    {
-      "id": "p2",
-      "title": "Done",
-      "enabledWhen": {
-        "logic": "all",
-        "conditions": [{ "fieldId": "q_bio", "operator": "isNotEmpty" }],
-        "groups": []
-      },
-      "elements": [
-        {
-          "id": "sec_end",
-          "type": "section",
-          "width": 1,
-          "label": "",
-          "description": "",
-          "heading": "You are done"
-        },
-        {
-          "id": "td_end",
-          "type": "textdisplay",
-          "width": 1,
-          "label": "We'll contact you at {{q_email}}.",
-          "description": ""
-        }
-      ]
-    }
-  ]
-}
-```
+[`example.json`](example.json) uses every element type, rule kind and default kind, groups,
+conditions on elements and pages, and piping. It is kept valid by
+`src/server/forms/example-form.spec.ts`.
 
-Rules of thumb: choose simple unique `id`s, reference only existing ids in pipes,
-conditions, `defaultValue.fromField`/`expression`, and validation `expression`/`message`;
-keep `schemaVersion: 1`; give every `choice`/`dropdown`/`multiChoice` ≥1 option.
+Rules of thumb: choose simple unique `id`s; reference only existing ids in pipes,
+conditions, `defaultValue.fromField` / `expression` and validation `expression` / `message`;
+keep `schemaVersion: 2`.
