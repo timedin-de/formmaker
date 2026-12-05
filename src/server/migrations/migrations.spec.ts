@@ -109,19 +109,20 @@ describe('migrations', () => {
       const form = formDefinitionSchema.parse(JSON.parse(row.document));
       const [plain, ruled, group, range, ruledMax, scale] = childrenOf(form, form.pages[0]);
       expect(plain.type === 'text' && plain.validations).toEqual([]);
+      // The built-in "This value is invalid" the limits got is dropped by a later migration.
       expect(ruled.type === 'longText' && ruled.validations).toEqual([
-        { id: 'v1', rule: 'maxLength', value: 500, message: 'This value is invalid' },
+        { id: 'v1', rule: 'maxLength', value: 500 },
       ]);
       const custom = group.type === 'group' ? childrenOf(form, group)[0] : undefined;
       expect(custom?.type === 'text' && custom.validations).toEqual([
-        { id: expect.any(String), rule: 'maxLength', value: 20, message: 'This value is invalid' },
+        { id: expect.any(String), rule: 'maxLength', value: 20 },
       ]);
       expect(range.type === 'number' && range.validations).toEqual([
-        { id: expect.any(String), rule: 'min', value: 0, message: 'This value is invalid' },
-        { id: expect.any(String), rule: 'max', value: 10, message: 'This value is invalid' },
+        { id: expect.any(String), rule: 'min', value: 0 },
+        { id: expect.any(String), rule: 'max', value: 10 },
       ]);
       expect(ruledMax.type === 'number' && ruledMax.validations).toEqual([
-        { id: 'v2', rule: 'max', value: 50, message: 'This value is invalid' },
+        { id: 'v2', rule: 'max', value: 50 },
       ]);
       expect(scale).toMatchObject({ min: 1, max: 5, validations: [] });
     } finally {
@@ -289,6 +290,66 @@ describe('migrations', () => {
         required: false,
         validations: [minLength],
       });
+    } finally {
+      await ds.destroy();
+    }
+  });
+
+  it('drops stored built-in rule messages and keeps the author’s own', async () => {
+    const rules = [
+      { id: 'en', rule: 'minLength', value: 2, message: 'Must be at least {detail} characters' },
+      {
+        id: 'de',
+        rule: 'maxLength',
+        value: 9,
+        message: 'Darf höchstens {detail} Zeichen lang sein',
+      },
+      { id: 'default', rule: 'pattern', pattern: '^a', message: 'This value is invalid' },
+      { id: 'own', rule: 'custom', expression: 'true', message: 'Please check again' },
+      // Built-in text of another rule type is the author's own here.
+      { id: 'other', rule: 'pattern', pattern: '^h', message: 'Enter a valid URL' },
+    ];
+    const question = {
+      id: 'q',
+      type: 'text',
+      label: 'Q',
+      description: '',
+      width: 1,
+      required: false,
+      readonly: false,
+      defaultValue: null,
+      inputType: 'text',
+      placeholder: '',
+      validations: rules,
+    };
+    const stored = {
+      id: 'f1',
+      name: 'Messages',
+      schemaVersion: 2,
+      createdAt: '2026-01-01',
+      updatedAt: '2026-01-01',
+      pages: [{ id: 'p1', title: 'Page', subtitle: '', children: ['q'] }],
+      elements: { q: question },
+    };
+    const ds = await source(true).initialize();
+    try {
+      await ds.query(`INSERT INTO users VALUES ('u1', 'a@b.c', 'hash', 'admin', 'now')`);
+      await ds.query(`INSERT INTO forms VALUES ('f1', 'u1', ?, 'now', 'now')`, [
+        JSON.stringify(stored),
+      ]);
+      await ds.runMigrations();
+
+      const [row] = await ds.query(`SELECT document FROM forms WHERE id = 'f1'`);
+      const form = formDefinitionSchema.parse(JSON.parse(row.document));
+      const element = form.elements['q'];
+      const messages = 'validations' in element ? element.validations.map((r) => r.message) : [];
+      expect(messages).toEqual([
+        undefined,
+        undefined,
+        undefined,
+        'Please check again',
+        'Enter a valid URL',
+      ]);
     } finally {
       await ds.destroy();
     }

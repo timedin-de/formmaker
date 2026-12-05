@@ -31,9 +31,11 @@
           <mat-label>{{ i18n.t('panel.message') }}</mat-label>
           <input
             matInput
-            [value]="rule.message ?? defaultRuleMessage(rule.rule)"
+            [value]="rule.message ?? ''"
+            [placeholder]="builtInMessage(rule.rule)"
             (change)="patchRule(rule.id, { message: $event.target.value })"
           />
+          <mat-hint>{{ i18n.t('panel.messageHint') }}</mat-hint>
         </mat-form-field>
 
         @switch (ruleInputKind(rule.rule)) {

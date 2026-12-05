@@ -16,7 +16,19 @@ describe('validateElementValue', () => {
   it('flags required empty', () => {
     const r = validateElementValue(textEl({ required: true }), '', {});
     expect(r.valid).toBe(false);
-    expect(r.failures[0].message).toContain('required');
+    expect(r.failures).toEqual([{ ruleId: '__required__', type: 'required', params: {} }]);
+  });
+
+  it('leaves the message to the UI unless the author wrote one', () => {
+    const builtIn = textEl({ validations: [{ id: 'a', rule: 'minLength', value: 3 }] });
+    expect(validateElementValue(builtIn, 'ab', {}).failures).toEqual([
+      { ruleId: 'a', type: 'minLength', params: { detail: '3' }, message: undefined },
+    ]);
+
+    const own = textEl({
+      validations: [{ id: 'a', rule: 'minLength', value: 3, message: 'At least {detail}!' }],
+    });
+    expect(validateElementValue(own, 'ab', {}).failures[0].message).toBe('At least 3!');
   });
 
   it('passes required non-empty', () => {
@@ -61,7 +73,9 @@ describe('validateElementValue', () => {
     expect(validateElementValue(el, 20, {}).valid).toBe(true);
     expect(validateElementValue(el, -10, {}).valid).toBe(true);
     const { failures } = validateElementValue(el, 13, {});
-    expect(failures).toEqual([expect.objectContaining({ type: 'step' })]);
+    expect(failures).toEqual([
+      { ruleId: '__step__', type: 'step', params: { detail: '10', base: '0' } },
+    ]);
   });
 
   it('number step counts from the min rule', () => {

@@ -71,8 +71,11 @@ export const REPEATABLE_RULES: readonly ValidationRuleType[] = ['pattern', 'cust
 export interface ValidationRule {
   id: string;
   rule: ValidationRuleType;
-  /** Piped-text can be referenced in messages via {{fieldId}}. */
-  message: string;
+  /**
+   * The author's own error message; piped text via {{fieldId}} and `{detail}` work in it.
+   * Without one, the UI shows the rule's built-in message in its own language.
+   */
+  message?: string;
   value?: unknown;
   valueTo?: unknown;
   /** regex source for `pattern`. */

@@ -1,11 +1,10 @@
-import { computed, inject, Injectable, signal } from '@angular/core';
+import { computed, effect, inject, Injectable, signal } from '@angular/core';
 import { FormControl, FormGroup } from '@angular/forms';
 import {
   choiceValueFromLabels,
   defaultAnswer,
   evalExpression,
   templateValues,
-  TIME_STEP_RULE_ID,
   validateElementValue,
 } from '@shared/engine';
 import { dict, isChoice, isQuestion } from '@shared/helper';
@@ -65,6 +64,16 @@ export class RunnerStore {
   private defaultsInitDone = false;
   private changeSub: { unsubscribe: () => void } | null = null;
   private draftSub: { unsubscribe: () => void } | null = null;
+
+  constructor() {
+    // Failures hold date limits formatted in the UI language, so a language switch rebuilds them.
+    effect(() => {
+      this.i18n.lang();
+      for (const control of Object.values(this.answers.controls)) {
+        (control as FormControl).updateValueAndValidity({ onlySelf: true, emitEvent: false });
+      }
+    });
+  }
 
   init(form: FormDefinition, initialValues?: ValuesMap): void {
     this.form.set(form);
@@ -191,11 +200,8 @@ export class RunnerStore {
 
   private validateControl(el: QuestionDefinition, value: FieldValue) {
     const result = validateElementValue(el, value, this.rawValues(), this.locale());
-    if (result.valid) return null;
-    const [failure] = result.failures;
-    // Localized by `QuestionInput`, which knows the element's interval unit.
-    if (failure?.ruleId === TIME_STEP_RULE_ID) return { timeStep: true };
-    return { message: failure?.message ?? 'Invalid value' };
+    // The failure itself, so the input shows it in the current UI language.
+    return result.valid ? null : { validation: result.failures[0] };
   }
 
   rawValues(): ValuesMap {

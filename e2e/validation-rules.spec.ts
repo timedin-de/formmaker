@@ -14,7 +14,7 @@ import {
 
 interface StoredRule {
   rule: string;
-  message: string;
+  message?: string;
   pattern?: string;
 }
 

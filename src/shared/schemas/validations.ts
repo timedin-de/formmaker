@@ -8,7 +8,7 @@ const validationRuleTypeSchema = z.enum(
 export const validationRuleSchema = z.strictObject({
   id: z.string(),
   rule: validationRuleTypeSchema,
-  message: z._default(z.string(), 'This value is invalid'),
+  message: z.optional(z.string()),
   value: z.optional(z.unknown()),
   valueTo: z.optional(z.unknown()),
   pattern: z.optional(z.string()),
@@ -24,7 +24,7 @@ const ruleMessageSchema = z.string().check(z.maxLength(RULE_MESSAGE_MAX));
 /** Body of `POST /forms/:formId/elements/:elementId/validations`; the server assigns the id. */
 export const createValidationRuleSchema = z.strictObject({
   rule: validationRuleTypeSchema,
-  message: ruleMessageSchema,
+  message: z.optional(ruleMessageSchema),
 });
 
 export type CreateValidationRuleRequest = z.infer<typeof createValidationRuleSchema>;
