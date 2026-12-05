@@ -157,7 +157,7 @@
       "label": "Accept terms",
       "width": 1,
       "required": true,
-      "validations": [{ "id": "v9", "rule": "required", "message": "You must accept the terms" }],
+      "validations": [],
       "defaultValue": { "kind": "static", "value": true }
     },
     "q_favorite": {
@@ -178,7 +178,8 @@
       "type": "dropdown",
       "label": "Country",
       "width": 0.5,
-      "validations": [{ "id": "v10", "rule": "required" }],
+      "required": true,
+      "validations": [],
       "defaultValue": null,
       "options": [
         { "id": "DE", "label": "Germany" },
@@ -191,7 +192,8 @@
       "type": "multiChoice",
       "label": "Interests",
       "width": 1,
-      "validations": [{ "id": "v11", "rule": "required" }],
+      "required": true,
+      "validations": [],
       "defaultValue": { "kind": "static", "value": ["a", "b"] },
       "options": [
         { "id": "a", "label": "AI" },
@@ -356,7 +358,7 @@
       "label": "Signature",
       "width": 1,
       "required": true,
-      "validations": [{ "id": "v24", "rule": "required", "message": "Please sign" }],
+      "validations": [],
       "defaultValue": null
     },
     "sec_end": { "id": "sec_end", "type": "section", "width": 1, "label": "", "description": "" },

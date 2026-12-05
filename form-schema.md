@@ -134,11 +134,10 @@ The builder only offers operators that fit the tested question: multi-choice get
 ## Validation rules (`validations`, ValidationRule[])
 
 Each rule: `id` (required, unique within element), `rule`, optional `message`
-(pipable). Per-rule payload:
+(pipable). A question is made required with its `required` flag, not with a rule. Per-rule payload:
 
 | rule                                     | payload                                                              |
 | ---------------------------------------- | -------------------------------------------------------------------- |
-| `required`                               | – (redundant with `required:true`, but lets you set a message)       |
 | `minLength` `maxLength`                  | `value` = number                                                     |
 | `minCount` `maxCount`                    | `value` = number                                                     |
 | `min` `max`                              | `value` = number                                                     |
@@ -285,9 +284,7 @@ dateDiff yearsBetween msg required`. Identifiers = field ids (null when empty).
           "label": "Accept terms",
           "width": 1,
           "required": true,
-          "validations": [
-            { "id": "v9", "rule": "required", "message": "You must accept the terms" }
-          ],
+          "validations": [],
           "defaultValue": { "kind": "static", "value": true }
         },
         {
@@ -308,7 +305,8 @@ dateDiff yearsBetween msg required`. Identifiers = field ids (null when empty).
           "type": "dropdown",
           "label": "Country",
           "width": 0.5,
-          "validations": [{ "id": "v10", "rule": "required" }],
+          "required": true,
+          "validations": [],
           "defaultValue": null,
           "options": [
             { "id": "c1", "label": "Germany", "value": "DE" },
@@ -321,7 +319,8 @@ dateDiff yearsBetween msg required`. Identifiers = field ids (null when empty).
           "type": "multiChoice",
           "label": "Interests",
           "width": 1,
-          "validations": [{ "id": "v11", "rule": "required" }],
+          "required": true,
+          "validations": [],
           "defaultValue": { "kind": "static", "value": ["a", "b"] },
           "options": [
             { "id": "t1", "label": "AI", "value": "a" },
@@ -486,7 +485,7 @@ dateDiff yearsBetween msg required`. Identifiers = field ids (null when empty).
               "label": "Signature",
               "width": 1,
               "required": true,
-              "validations": [{ "id": "v24", "rule": "required", "message": "Please sign" }],
+              "validations": [],
               "defaultValue": null
             }
           ]

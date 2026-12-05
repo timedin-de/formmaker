@@ -307,7 +307,6 @@ const de: typeof en = {
   'value.clear': 'Leeren',
 
   // validation rule names
-  'val.required': 'Pflichtfeld',
   'val.minLength': 'Mindestlänge',
   'val.maxLength': 'Maximallänge',
   'val.minCount': 'Min. Anzahl',

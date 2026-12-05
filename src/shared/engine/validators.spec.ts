@@ -286,9 +286,13 @@ describe('validateElementValue', () => {
     expect(ok(multi, 'o1')).toBe(false);
   });
 
-  it('does not add a second required rule when one is configured', () => {
-    const el = textEl({ required: true, validations: [{ id: 'r', rule: 'required', message }] });
-    expect(validateElementValue(el, '', {}).failures).toHaveLength(1);
+  it('reports only the required flag for an empty answer, not its rules', () => {
+    const el = textEl({
+      required: true,
+      validations: [{ id: 'r', rule: 'minLength', value: 3, message }],
+    });
+    const { failures } = validateElementValue(el, '', {});
+    expect(failures).toEqual([expect.objectContaining({ type: 'required' })]);
   });
 
   it('custom expression yields a default message for false results', () => {

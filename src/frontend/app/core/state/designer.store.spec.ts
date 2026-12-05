@@ -362,7 +362,7 @@ describe('DesignerStore server-side creation', () => {
         patch: UpdateValidationRuleRequest,
       ) => {
         calls.push('updateValidationRule');
-        return { id: ruleId, rule: 'required' as const, message: '', ...patch };
+        return { id: ruleId, rule: 'custom' as const, message: '', ...patch };
       },
     ),
     deleteValidationRule: vi.fn(async () => {
@@ -551,14 +551,14 @@ describe('DesignerStore server-side creation', () => {
   it('appends a server-generated validation rule', async () => {
     const choice = loadedChoice();
 
-    const rule = await store.addValidationRule(choice.id, { rule: 'required', message: 'Needed' });
+    const rule = await store.addValidationRule(choice.id, { rule: 'custom', message: 'Needed' });
 
     expect(calls).toEqual(['addValidationRule']);
     expect(repo.addValidationRule).toHaveBeenCalledWith(store.form().id, choice.id, {
-      rule: 'required',
+      rule: 'custom',
       message: 'Needed',
     });
-    expect(rule).toEqual({ id: 'rule-new', rule: 'required', message: 'Needed' });
+    expect(rule).toEqual({ id: 'rule-new', rule: 'custom', message: 'Needed' });
     const stored = store.form().elements[choice.id] as ChoiceElement;
     expect(stored.validations).toEqual([rule]);
   });
@@ -574,13 +574,13 @@ describe('DesignerStore server-side creation', () => {
       return { id: 'rule-new', ...request };
     });
 
-    await store.addValidationRule(choice.id, { rule: 'required', message: 'Needed' });
+    await store.addValidationRule(choice.id, { rule: 'custom', message: 'Needed' });
 
     expect(store.form().elements[choice.id]).toBeUndefined();
   });
 
   describe('validation rule edits', () => {
-    const rule = { id: 'r1', rule: 'required' as const, message: 'Needed' };
+    const rule = { id: 'r1', rule: 'custom' as const, message: 'Needed' };
     const rulesOf = (id: string) => (store.form().elements[id] as ChoiceElement).validations;
 
     function choiceWithRule(): ChoiceElement {

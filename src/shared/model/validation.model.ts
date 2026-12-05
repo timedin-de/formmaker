@@ -6,7 +6,6 @@ import { type QuestionType } from './form.model';
  * error message) to pass.
  */
 export const VALIDATION_RULE_TYPES = [
-  'required',
   'minLength',
   'maxLength',
   'minCount',
@@ -31,7 +30,8 @@ export const VALIDATION_RULE_TYPES = [
 
 export type ValidationRuleType = (typeof VALIDATION_RULE_TYPES)[number];
 
-const defaultValidation: readonly ValidationRuleType[] = ['required', 'custom'];
+/** "Required" is the question's own flag, not a rule. */
+const defaultValidation: readonly ValidationRuleType[] = ['custom'];
 const textValidation: readonly ValidationRuleType[] = [
   ...defaultValidation,
   'minLength',
