@@ -10,11 +10,9 @@ import { Repository } from './repository.js';
 const form: FormDefinition = {
   id: 'f1',
   name: 'Form',
-  version: 1,
   schemaVersion: FORM_SCHEMA_VERSION,
   createdAt: '',
   updatedAt: '',
-  settings: { navigation: 'auto' },
   pages: [createPage('Page')],
   elements: {},
 };
@@ -63,7 +61,6 @@ describe('Repository users and sessions', () => {
     await repository.addSubmission({
       id: 's1',
       formId: 'f1',
-      formVersion: 1,
       submittedAt: 'now',
       durationMs: 0,
       values: {},

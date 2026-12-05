@@ -31,7 +31,6 @@ import type {
   ElementDefinition,
   ElementType,
   FormDefinition,
-  FormSettings,
   PageDefinition,
 } from '@shared/model/form.model';
 import type { ElementId, PageId } from '@shared/model/ids';
@@ -133,19 +132,9 @@ function pick(target: object, fields: string[], nulls: boolean): Record<string, 
   );
 }
 
-/** Prefix of a changed form setting in `FieldEdits.fields`, e.g. `settings.navigation`. */
-const SETTING = 'settings.';
-
-/** The form's own `fields` as a request; settings are sent field by field. */
+/** The form's own `fields` as a request. */
 function formRequest(form: FormDefinition, fields: string[]): FormPatch {
-  const request = pick(
-    form,
-    fields.filter((field) => !field.startsWith(SETTING)),
-    false,
-  ) as FormPatch;
-  const settings = fields.filter((f) => f.startsWith(SETTING)).map((f) => f.slice(SETTING.length));
-  if (settings.length > 0) request.settings = pick(form.settings, settings, false);
-  return request;
+  return pick(form, fields, false) as FormPatch;
 }
 
 /**
@@ -391,22 +380,17 @@ export class DesignerStore {
     this.updateForm({ name });
   }
 
-  updateSettings(settings: Partial<FormSettings>): void {
-    this.updateForm({ settings });
-  }
-
   /**
    * Applies an edit of the form's own fields locally right away and sends it to the
-   * server shortly after, together with further edits of them (settings field by field).
+   * server shortly after, together with further edits of them.
    */
   private updateForm(patch: FormPatch): void {
     const formId = this.form().id;
     this.applyServerChange((f) => patchForm(f, patch));
-    const { settings, ...own } = patch;
     this.queueEdit(
       formKey(formId),
       formId,
-      [...Object.keys(own), ...Object.keys(settings ?? {}).map((field) => SETTING + field)],
+      Object.keys(patch),
       'builder.patchFormFailed',
       formRequest,
       patchForm,

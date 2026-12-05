@@ -11,7 +11,6 @@ export const submissionCreateSchema = z.strictObject({
 export const submissionSchema = z.object({
   ...submissionCreateSchema.shape,
   id: z.string().check(z.minLength(1), z.maxLength(128)),
-  formVersion: z.number().check(z.int(), z.positive()),
   submittedAt: z.iso.datetime(),
 }) satisfies z.ZodMiniType<Submission>;
 

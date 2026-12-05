@@ -84,7 +84,7 @@ export class FormsController {
     return toPortableForm(item.form);
   }
 
-  /** Patches the form's own fields: name, description and settings. */
+  /** Patches the form's own fields: its name. */
   @Patch(':id')
   @HttpCode(200)
   @UseGuards(AuthGuard)

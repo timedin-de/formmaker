@@ -9,11 +9,7 @@ const DRAFT_PREFIX = 'formmaker.draft.';
 /** Temporary localStorage autosave of a runner's in-progress answers. */
 export class RunnerDraft {
   save(form: FormDefinition, values: ValuesMap): void {
-    const data: SavedDraft = {
-      savedAt: Date.now(),
-      formVersion: form.version,
-      values,
-    };
+    const data: SavedDraft = { savedAt: Date.now(), values };
     catchFn(() => localStorage.setItem(RunnerDraft.key(form), JSON.stringify(data)));
   }
 
@@ -24,7 +20,7 @@ export class RunnerDraft {
 
       const { data } = catchFn(() => draftSchema.parse(JSON.parse(raw)));
 
-      if (data?.formVersion !== form.version || !data.values || typeof data.values !== 'object') {
+      if (!data) {
         localStorage.removeItem(RunnerDraft.key(form));
         return null;
       }

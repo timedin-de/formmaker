@@ -1,5 +1,4 @@
 import { BadRequestException, Inject, Injectable, NotFoundException } from '@nestjs/common';
-import { FORM_VERSION } from '@shared/consts';
 import { evalConditionGroup, validateElementValue } from '@shared/engine';
 import { compileRegex } from '@shared/engine/regex';
 import { isChoice, isQuestion, isQuestionOrGroup } from '@shared/helper';
@@ -23,11 +22,11 @@ import {
   moveElementTo,
   moveOptionTo,
   type PageClone,
+  type PageDefinition,
+  parentOf,
   patchElement,
   patchForm,
   patchPage,
-  type PageDefinition,
-  parentOf,
   type QuestionDefinition,
   removeElement,
   removePage,
@@ -157,17 +156,9 @@ export class FormService {
     const form: FormDefinition = {
       id: uuid(),
       owner: user,
-      description: '',
-      version: 1,
       schemaVersion: FORM_SCHEMA_VERSION,
       createdAt: now,
       updatedAt: now,
-      settings: {
-        showProgress: true,
-        allowBack: true,
-        navigation: 'auto',
-        enableAutoSave: true,
-      },
       pages: [createPage(pageTitle)],
       elements: {},
     };
@@ -442,7 +433,6 @@ export class FormService {
     const saved = {
       ...submission,
       id: elementId('submission'),
-      formVersion: FORM_VERSION,
       formName: form.form.name,
       submittedAt: new Date().toISOString(),
     };

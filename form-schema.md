@@ -11,26 +11,12 @@ references to element ids that don't exist. All ids are plain strings (any uniqu
 {
   "id": "string",          // required
   "name": "string",        // required
-  "description": "string", // optional, Markdown
-  "version": 1,            // number
   "schemaVersion": 1,      // literal, must be 1
   "createdAt": "…",        // optional ISO
   "updatedAt": "…",        // optional ISO
-  "settings": { … },       // required
   "pages": [ … ]           // required, ≥1
 }
 ```
-
-### `settings` (FormSettings)
-
-| key              | type                       | default      | notes                                                              |
-| ---------------- | -------------------------- | ------------ | ------------------------------------------------------------------ |
-| `name`           | string                     | –            | overrides form name                                                |
-| `submitLabel`    | string                     | –            | button text                                                        |
-| `showProgress`   | bool                       | –            | progress bar                                                       |
-| `allowBack`      | bool                       | –            | back-navigation                                                    |
-| `navigation`     | `'linear'\|'free'\|'auto'` | **required** | linear=strict order, free=jump via progress, auto=skip gated pages |
-| `enableAutoSave` | bool                       | –            | local autosave                                                     |
 
 ### `pages` (PageDefinition[])
 
@@ -178,17 +164,7 @@ dateDiff yearsBetween msg required`. Identifiers = field ids (null when empty).
 {
   "id": "form_order",
   "name": "Order registration",
-  "description": "### Setup\nFill **all** sections to complete the order.",
-  "version": 1,
   "schemaVersion": 1,
-  "settings": {
-    "name": "Order registration",
-    "submitLabel": "Send order",
-    "showProgress": true,
-    "allowBack": true,
-    "navigation": "auto",
-    "enableAutoSave": true
-  },
   "pages": [
     {
       "id": "p1",

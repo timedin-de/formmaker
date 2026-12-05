@@ -42,7 +42,6 @@ export async function submissionsToPdf(
   doc.setFontSize(10);
   doc.setTextColor(110, 110, 110);
   const meta = [
-    `v${form.version}`,
     ctx.t('pdf.pages', { n: form.pages.length }),
     ctx.t('pdf.questions', { n: countQuestions(form) }),
     ctx.t('results.submissions', { n: submissions.length }),
@@ -50,10 +49,6 @@ export async function submissionsToPdf(
   ].join(' · ');
   doc.text(meta, MARGIN, y);
   y += 22;
-  if (form.description) {
-    doc.text(wrap(doc, form.description, CONTENT_W), MARGIN, y);
-    y += 14;
-  }
 
   // --- summary table ---
   doc.setFontSize(13);

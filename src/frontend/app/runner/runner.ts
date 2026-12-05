@@ -62,9 +62,6 @@ export class Runner extends PendingActions {
   protected readonly submitted = signal(false);
 
   protected pageSignal = computed<RunnerPage | null>(() => this.store.currentPage());
-  protected submitLabel = computed(
-    () => this.store.form()?.settings?.submitLabel ?? this.i18n.t('runner.submit'),
-  );
 
   constructor() {
     super();

@@ -184,7 +184,7 @@ test.describe('accessibility', () => {
     test('validation errors', async ({ page }) => {
       await page.goto(`/runner/${formId}`);
       await page.getByLabel('Full name').fill('');
-      await page.getByRole('button', { name: 'Send order' }).click();
+      await page.getByRole('button', { name: 'Submit' }).click();
       await expect(page.getByText('This field is required').first()).toBeVisible();
       await expectNoViolations(page);
     });

@@ -53,18 +53,17 @@ describe('RunnerStore draft persistence', () => {
     expect(restoredAge?.value).toBe(36);
   });
 
-  it('discards a stale draft when the form version changed', () => {
+  it('restores a draft saved with the former form version', () => {
     const form = draftForm();
-    store.init(form);
     const [nameEl] = getElements(form.pages[0], form);
-    store.setAnswer(nameEl.id, 'Ada');
-    store.saveDraft();
+    localStorage.setItem(
+      `formmaker.draft.${form.id}`,
+      JSON.stringify({ savedAt: Date.now(), formVersion: 1, values: { [nameEl.id]: 'Ada' } }),
+    );
 
-    (form.version as number) += 1;
-    const reloaded = createStore();
-    reloaded.init(form);
-    expect(reloaded.restoredDraft()).toBe(false);
-    expect(reloaded.answers.get(nameEl.id)?.value).toBeNull();
+    store.init(form);
+    expect(store.restoredDraft()).toBe(true);
+    expect(store.answers.get(nameEl.id)?.value).toBe('Ada');
   });
 
   it('clears the draft on submit', () => {

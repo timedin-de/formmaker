@@ -93,9 +93,7 @@ function formOf(pages: PageNode[]): FormDefinition {
   return {
     id: 'form-1',
     name: 'Test form',
-    version: 1,
     schemaVersion: FORM_SCHEMA_VERSION,
-    settings: { navigation: 'auto' },
     ...documentFromTree(pages),
     createdAt: '',
     updatedAt: '',
@@ -395,21 +393,16 @@ describe('FormService moveOption', () => {
 });
 
 describe('FormService updateForm', () => {
-  it('patches name and description, merges settings and keeps the document', async () => {
+  it('patches the name and keeps the document', async () => {
     const saveForm = vi.fn();
     const service = new FormService({ saveForm } as unknown as Repository);
     const form = formOf([page('p1', [text('q1')])]);
-    form.settings = { navigation: 'auto', showProgress: true };
 
-    await service.updateForm(
-      { form, ownerId: 'owner-1' },
-      { name: 'Sign-up', description: 'For the event', settings: { navigation: 'linear' } },
-    );
+    await service.updateForm({ form, ownerId: 'owner-1' }, { name: 'Sign-up' });
 
     expect(saveForm).toHaveBeenCalledWith('owner-1', expect.anything(), undefined);
     const saved = saveForm.mock.calls[0][1] as FormDefinition;
-    expect(saved).toMatchObject({ name: 'Sign-up', description: 'For the event' });
-    expect(saved.settings).toEqual({ navigation: 'linear', showProgress: true });
+    expect(saved.name).toBe('Sign-up');
     expect(saved.pages).toBe(form.pages);
     expect(saved.elements).toBe(form.elements);
   });

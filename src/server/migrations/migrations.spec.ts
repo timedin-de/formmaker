@@ -4,6 +4,7 @@ import { DataSource } from 'typeorm';
 import { describe, expect, it } from 'vitest';
 import { FormEntity, SubmissionEntity } from '../entities/form.js';
 import { SessionEntity, UserEntity } from '../entities/user.js';
+import { RemoveUnusedFormFields1796432943004 } from './1796432943004-RemoveUnusedFormFields.js';
 import { migrations } from './index.js';
 
 function source(synchronize: boolean): DataSource {
@@ -122,6 +123,62 @@ describe('migrations', () => {
         { id: 'v2', rule: 'max', value: 50, message: 'This value is invalid' },
       ]);
       expect(scale).toMatchObject({ min: 1, max: 5, validations: [] });
+    } finally {
+      await ds.destroy();
+    }
+  });
+
+  it('removes unused form fields and restores the defaults on revert', async () => {
+    const stored = {
+      id: 'f1',
+      name: 'Unused fields',
+      description: 'Only on the list',
+      version: 1,
+      schemaVersion: 2,
+      createdAt: '2026-01-01',
+      updatedAt: '2026-01-01',
+      settings: { submitLabel: 'Send', showProgress: false, allowBack: false },
+      pages: [{ id: 'p1', title: 'Page', subtitle: '', children: [] }],
+      elements: {},
+    };
+    const submission = {
+      id: 's1',
+      formId: 'f1',
+      formVersion: 1,
+      submittedAt: '2026-01-01T00:00:00.000Z',
+      durationMs: 0,
+      values: {},
+    };
+    const ds = await source(true).initialize();
+    try {
+      await ds.query(`INSERT INTO users VALUES ('u1', 'a@b.c', 'hash', 'admin', 'now')`);
+      await ds.query(`INSERT INTO forms VALUES ('f1', 'u1', ?, 'now', 'now')`, [
+        JSON.stringify(stored),
+      ]);
+      await ds.query(
+        `INSERT INTO submissions (id, form_id, document, submitted_at) VALUES ('s1', 'f1', ?, 'now')`,
+        [JSON.stringify(submission)],
+      );
+      await ds.runMigrations();
+      const read = async (table: string, id: string): Promise<Record<string, unknown>> =>
+        JSON.parse(
+          (await ds.query(`SELECT document FROM ${table} WHERE id = ?`, [id]))[0].document,
+        );
+
+      const form = await read('forms', 'f1');
+      expect(form).not.toHaveProperty('settings');
+      expect(form).not.toHaveProperty('description');
+      expect(form).not.toHaveProperty('version');
+      expect(formDefinitionSchema.safeParse(form).success).toBe(true);
+      expect(await read('submissions', 's1')).not.toHaveProperty('formVersion');
+
+      await new RemoveUnusedFormFields1796432943004().down(ds.createQueryRunner());
+      expect(await read('forms', 'f1')).toMatchObject({
+        settings: { showProgress: true, allowBack: true, navigation: 'auto' },
+        description: '',
+        version: 1,
+      });
+      expect(await read('submissions', 's1')).toMatchObject({ formVersion: 1 });
     } finally {
       await ds.destroy();
     }

@@ -257,23 +257,11 @@ export interface PageDefinition {
   children: ElementId[];
 }
 
-export interface FormSettings {
-  name?: string;
-  submitLabel?: string;
-  showProgress?: boolean;
-  allowBack?: boolean;
-  /** linear = pages strictly follow order, free = jump via progress, auto = skip gated pages. */
-  navigation: 'linear' | 'free' | 'auto';
-  enableAutoSave?: boolean;
-}
-
 export interface SaveFormDefinition {
   id: FormId;
   name?: string;
   ownerId?: string;
   owner?: PublicUser | null;
-  description?: string;
-  settings: FormSettings;
   pages: PageDefinition[];
   /**
    * Every element of the form. Pages and groups list their children by id;
@@ -287,12 +275,9 @@ export interface FormDefinition extends SaveFormDefinition {
   name?: string;
   readonly ownerId?: string;
   readonly owner?: PublicUser | null;
-  description?: string;
-  readonly version: number;
   readonly schemaVersion: typeof FORM_SCHEMA_VERSION;
   readonly createdAt: string;
   readonly updatedAt: string;
-  settings: FormSettings;
   pages: PageDefinition[];
   elements: FormElements;
 }

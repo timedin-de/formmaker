@@ -1,3 +1,4 @@
+import { dict } from '@shared/helper';
 import {
   type ElementDefinition,
   FORM_SCHEMA_VERSION,
@@ -7,7 +8,6 @@ import {
   type PageDefinition,
   uuid,
 } from '@shared/model';
-import { dict } from '@shared/helper';
 import { createPage } from '@shared/model/form-factory';
 
 export function newForm(name = 'Untitled form'): FormDefinition {
@@ -15,18 +15,9 @@ export function newForm(name = 'Untitled form'): FormDefinition {
   return {
     id: uuid(),
     name,
-    description: '',
-    version: 1,
     schemaVersion: FORM_SCHEMA_VERSION,
     createdAt: now,
     updatedAt: now,
-    settings: {
-      submitLabel: 'Submit',
-      showProgress: true,
-      allowBack: true,
-      navigation: 'auto',
-      enableAutoSave: true,
-    },
     pages: [createPage()],
     elements: {},
   };

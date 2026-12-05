@@ -7,7 +7,6 @@ import {
   type FormDefinition,
   type FormDocument,
   type FormPatch,
-  type FormSettings,
   type FormWithOwner,
   type PageDefinition,
   type PagePatch,
@@ -33,15 +32,6 @@ function checkDocument(form: FormDocument, ctx: z.core.$RefinementCtx): void {
   }
 }
 
-export const formSettingsSchema = z.strictObject({
-  name: z.optional(z.string()),
-  submitLabel: z.optional(z.string()),
-  showProgress: z.optional(z.boolean()),
-  allowBack: z.optional(z.boolean()),
-  navigation: z.union([z.literal('linear'), z.literal('free'), z.literal('auto')]),
-  enableAutoSave: z.optional(z.boolean()),
-}) satisfies z.ZodMiniType<FormSettings>;
-
 const formOwnerSchema = z.strictObject({
   id: z.string(),
   email: z.string(),
@@ -54,12 +44,9 @@ const formDefinitionObject = z.strictObject({
   name: z.optional(z.string()),
   ownerId: z.optional(z.string().check(z.minLength(1), z.maxLength(128))),
   owner: z.optional(z.nullable(formOwnerSchema)),
-  description: z.optional(z.string()),
-  version: z.number(),
   schemaVersion: z.literal(FORM_SCHEMA_VERSION),
   createdAt: z.string(),
   updatedAt: z.string(),
-  settings: formSettingsSchema,
   pages: z.array(pageDefinitionSchema),
   elements: formElementsSchema,
 });
@@ -85,14 +72,9 @@ export const createPageSchema = z.strictObject({
 
 /** Max length of a form name sent to the form PATCH endpoint. */
 const FORM_NAME_MAX = 1000;
-/** Max length of a form description sent to the form PATCH endpoint. */
-const FORM_DESCRIPTION_MAX = 10_000;
-
-/** Body of `PATCH /api/forms/:formId`; `settings` is merged field by field. */
+/** Body of `PATCH /api/forms/:formId`. */
 export const updateFormSchema = z.strictObject({
   name: z.optional(z.string().check(z.maxLength(FORM_NAME_MAX))),
-  description: z.optional(z.string().check(z.maxLength(FORM_DESCRIPTION_MAX))),
-  settings: z.optional(z.partial(formSettingsSchema)),
 }) satisfies z.ZodMiniType<FormPatch>;
 
 export type UpdateFormRequest = z.infer<typeof updateFormSchema>;
