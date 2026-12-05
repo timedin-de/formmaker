@@ -193,11 +193,7 @@ function checkRule(
       if (!files) return null;
       const accepted = acceptedFileTypes(rule.accept);
       if (accepted.length === 0) return null;
-      const wrong = files.some(
-        (f) =>
-          'name' in f &&
-          !accepted.some((a) => a === f.mimeType || f.name.toLowerCase().endsWith(a)),
-      );
+      const wrong = files.some((f) => 'name' in f && !accepted.some((a) => acceptsFile(a, f)));
       return wrong ? fail(rule, accepted.join(', ')) : null;
     }
     case 'custom': {
@@ -218,6 +214,16 @@ export function acceptedFileTypes(accept: string | undefined): string[] {
     .split(',')
     .map((s) => s.trim().toLowerCase())
     .filter(Boolean);
+}
+
+/**
+ * Whether a file matches one accepted type: its MIME type exactly, a wildcard such as
+ * `image/*` by prefix, or its name's ending, as the file dialog's `accept` does.
+ */
+function acceptsFile(accepted: string, file: { name: string; mimeType: string }): boolean {
+  const mime = file.mimeType.toLowerCase();
+  if (accepted.endsWith('/*') && mime.startsWith(accepted.slice(0, -1))) return true;
+  return accepted === mime || file.name.toLowerCase().endsWith(accepted);
 }
 
 /**
