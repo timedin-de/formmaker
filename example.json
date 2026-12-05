@@ -1,17 +1,7 @@
 {
   "id": "form_order",
   "name": "Order registration",
-  "description": "",
-  "version": 1,
   "schemaVersion": 2,
-  "settings": {
-    "name": "Order registration",
-    "submitLabel": "Send order",
-    "showProgress": true,
-    "allowBack": true,
-    "navigation": "auto",
-    "enableAutoSave": true
-  },
   "pages": [
     {
       "id": "p1",

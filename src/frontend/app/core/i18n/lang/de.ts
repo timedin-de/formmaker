@@ -50,7 +50,6 @@ const de: typeof en = {
     'Erstelle dein erstes Formular oder importiere eine vorhandene JSON-Definition.',
   'landing.createForm': 'Formular erstellen',
   'landing.createFailed': 'Das Formular konnte nicht erstellt werden.',
-  'landing.noDescription': 'Keine Beschreibung',
   'landing.fill': 'Ausfüllen',
   'landing.edit': 'Bearbeiten',
   'landing.results': 'Ergebnisse',

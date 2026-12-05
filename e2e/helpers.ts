@@ -136,18 +136,9 @@ export function makeForm(
   return {
     id: uuid(),
     name,
-    description: '',
-    version: 1,
     schemaVersion: 2,
     createdAt: now,
     updatedAt: now,
-    settings: {
-      submitLabel: 'Submit',
-      showProgress: true,
-      allowBack: true,
-      navigation: 'auto',
-      enableAutoSave: true,
-    },
     pages: pages.map((page) => ({
       id: uuid(),
       title: page.title,

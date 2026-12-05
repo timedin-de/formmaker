@@ -46,7 +46,6 @@ const en = {
   'landing.empty.text': 'Create your first form or import an existing JSON definition.',
   'landing.createForm': 'Create form',
   'landing.createFailed': 'The form could not be created.',
-  'landing.noDescription': 'No description',
   'landing.fill': 'Fill',
   'landing.edit': 'Edit',
   'landing.results': 'Results',

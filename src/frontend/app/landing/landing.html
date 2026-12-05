@@ -73,7 +73,7 @@
           <div class="form-card-text">
             <mat-card-title [innerHTML]="formName(form, i18n) | markdown"></mat-card-title>
             <mat-card-subtitle>
-              v{{ form.version }} · {{ form.pages.length }}
+              {{ form.pages.length }}
               {{ i18n.t('landing.pages', { date: form.createdAt ?? '' }) }} ·
               {{ countQuestions(form) }} {{ i18n.t('landing.questions') }} ·
               <span [matTooltip]="updated(form).time">{{ updated(form).date }}</span>
@@ -87,13 +87,6 @@
             {{ ownerInitials(form) }}
           </mat-card-avatar>
         </mat-card-header>
-        <mat-card-content>
-          @if (form.description) {
-            <div class="desc" [innerHTML]="form.description | markdown: true"></div>
-          } @else {
-            <div class="desc">{{ i18n.t('landing.noDescription') }}</div>
-          }
-        </mat-card-content>
         <mat-card-actions align="end">
           <button class="form-action" mat-button [routerLink]="['/runner', form.id]">
             <mat-icon svgIcon="play_circle_outline"></mat-icon>

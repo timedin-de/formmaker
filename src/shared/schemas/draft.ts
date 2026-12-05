@@ -5,8 +5,8 @@ import { fieldValueSchema } from './fieldValue';
 
 export const valuesMapSchema = z.record(z.string(), fieldValueSchema);
 
-export const draftSchema = z.strictObject({
+/** Not strict: drafts saved before `formVersion` was dropped still load. */
+export const draftSchema = z.object({
   savedAt: z.number(),
-  formVersion: z.number(),
   values: valuesMapSchema,
 }) satisfies z.ZodMiniType<SavedDraft>;

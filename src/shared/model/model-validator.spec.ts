@@ -9,9 +9,7 @@ const formJson = (element: Record<string, unknown>): string =>
     name: 'Form',
     createdAt: '2026-01-02',
     updatedAt: '2026-01-02',
-    version: 1,
     schemaVersion: 2,
-    settings: { navigation: 'auto' },
     elements: { [element['id'] as string]: element },
     pages: [{ id: 'p1', title: 'Page', children: [element['id']] }],
   });

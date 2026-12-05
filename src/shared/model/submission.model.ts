@@ -1,4 +1,4 @@
-import { elementId, type ElementId, type FormId } from './ids';
+import type { ElementId, FormId } from './ids';
 import type { FieldValue } from './values.model';
 
 export interface SubmissionCreate {
@@ -10,23 +10,7 @@ export interface SubmissionCreate {
 export interface Submission {
   id: string;
   formId: FormId;
-  formVersion: number;
   submittedAt: string;
   durationMs: number;
   values: Record<ElementId, FieldValue>;
-}
-
-export function createSubmission(
-  form: { id: FormId; name: string; version: number },
-  values: Record<ElementId, FieldValue>,
-  submittedAt = new Date().toISOString(),
-): Submission {
-  return {
-    id: elementId('submission'),
-    formId: form.id,
-    formVersion: form.version,
-    submittedAt,
-    durationMs: 0,
-    values,
-  };
 }

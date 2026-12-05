@@ -9,7 +9,7 @@
   </button>
   <div class="info">
     <div class="name">{{ store.form()?.name }}</div>
-    @if (store.form()?.settings?.showProgress && store.activePages().length > 1) {
+    @if (store.activePages().length > 1) {
       <div class="pg muted">
         {{
           i18n.t('runner.for', {
@@ -79,7 +79,7 @@
           </button>
         } @else {
           <button mat-flat-button color="primary" [disabled]="isPending()" (click)="submit()">
-            <mat-icon svgIcon="send"></mat-icon> {{ submitLabel() }}
+            <mat-icon svgIcon="send"></mat-icon> {{ i18n.t('runner.submit') }}
           </button>
         }
       </div>

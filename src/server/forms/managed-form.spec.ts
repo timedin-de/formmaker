@@ -20,12 +20,9 @@ const owner: User = {
 const form: FormDefinition = {
   id: 'f1',
   name: 'Form',
-  description: '',
-  version: 1,
   schemaVersion: FORM_SCHEMA_VERSION,
   createdAt: '',
   updatedAt: '',
-  settings: { navigation: 'auto' },
   pages: [createPage('Page')],
   elements: {},
 };
@@ -64,15 +61,16 @@ describe('changeManagedForm', () => {
     const loaded: string[] = [];
 
     await changeManagedForm(repository, 'f1', owner, async (item) => {
-      loaded.push(item.form.description ?? '');
-      if (loaded.length === 1) await saveMeanwhile({ description: 'Other' });
+      loaded.push(item.form.pages[0].title);
+      if (loaded.length === 1) await saveMeanwhile({ pages: [createPage('Other')] });
       await rename(item, 'Mine');
     });
 
     // The second run saw the other write, and the result keeps both changes.
-    expect(loaded).toEqual(['', 'Other']);
+    expect(loaded).toEqual(['Page', 'Other']);
     const stored = await repository.form('f1');
-    expect(stored?.form).toMatchObject({ name: 'Mine', description: 'Other' });
+    expect(stored?.form.name).toBe('Mine');
+    expect(stored?.form.pages[0].title).toBe('Other');
   });
 
   it('gives up with 409 when every try loses the race', async () => {
@@ -80,7 +78,7 @@ describe('changeManagedForm', () => {
 
     const change = changeManagedForm(repository, 'f1', owner, async (item) => {
       runs++;
-      await saveMeanwhile({ description: `Other ${runs}` });
+      await saveMeanwhile({ pages: [createPage(`Other ${runs}`)] });
       await rename(item, 'Mine');
     });
 

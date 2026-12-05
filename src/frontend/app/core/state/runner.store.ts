@@ -52,7 +52,7 @@ export class RunnerStore {
     return { index: Math.max(0, idx), total: Math.max(1, active.length) };
   });
 
-  readonly canPrev = computed(() => this.pageIndex() > 0 && !!this.form()?.settings.allowBack);
+  readonly canPrev = computed(() => this.pageIndex() > 0);
   readonly isLast = computed(
     () =>
       this.pageIndex() >= this.pages().length - 1 ||

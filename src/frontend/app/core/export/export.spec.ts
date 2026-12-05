@@ -202,7 +202,6 @@ describe('submissionsToCsv', () => {
     const sub: Submission = {
       id: 's1',
       formId: form.id,
-      formVersion: 1,
       submittedAt: '2026-01-01T00:00:00Z',
       durationMs: 1000,
       values: { [nameEl]: 'Ada', [ageEl]: 36 },
@@ -223,7 +222,6 @@ describe('submissionsToCsv', () => {
     const sub: Submission = {
       id: 's1',
       formId: form.id,
-      formVersion: 1,
       submittedAt: '2026-01-01T00:00:00Z',
       durationMs: 1000,
       values: { [choice.id]: option.id },
@@ -263,7 +261,6 @@ describe('buildReceipt', () => {
       id: 's1',
       formId: form.id,
       formName: form.name,
-      formVersion: 1,
       submittedAt: '2026-01-01T00:00:00Z',
       values,
     } as unknown as Submission;
@@ -330,7 +327,6 @@ describe('submissionToPdf', () => {
     const sub: Submission = {
       id: 's1',
       formId: form.id,
-      formVersion: 1,
       submittedAt: '2026-01-01T00:00:00Z',
       durationMs: 1000,
       values: { [sign.id]: { dataUrl, width: 1, height: 1, mimeType: 'image/png' } },
@@ -358,7 +354,6 @@ describe('submissionsToPdf', () => {
     return {
       id: 's1',
       formId: form.id,
-      formVersion: 1,
       submittedAt: '2026-01-01T00:00:00Z',
       durationMs: 65_000,
       values: { [nameEl]: 'Ada' },
@@ -406,7 +401,6 @@ describe('EXPORT_CHANNELS', () => {
       {
         id: 's1',
         formId: form.id,
-        formVersion: 1,
         submittedAt: '2026-01-01T00:00:00Z',
         durationMs: 1000,
         values: { [nameEl]: 'Ada', [ageEl]: 36 },

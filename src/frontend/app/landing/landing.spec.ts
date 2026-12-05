@@ -14,18 +14,9 @@ function makeForm(updatedAt?: string): FormWithOwner {
   const base: FormWithOwner = {
     id: '1',
     name: 'Demo',
-    description: '',
-    version: 1,
     schemaVersion: 2,
     createdAt: updatedAt ?? '2026-01-01T00:00:00.000Z',
     updatedAt: undefined as never,
-    settings: {
-      submitLabel: 'Submit',
-      showProgress: true,
-      allowBack: true,
-      navigation: 'auto',
-      enableAutoSave: true,
-    },
     pages: [],
     elements: {},
     ownerId: '1',

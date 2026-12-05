@@ -1987,37 +1987,6 @@ describe('DesignerStore server-side creation', () => {
       );
     });
 
-    it('merges settings edits field by field', async () => {
-      loaded();
-
-      store.updateSettings({ showProgress: false });
-      store.updateSettings({ navigation: 'linear' });
-
-      expect(store.form().settings).toMatchObject({ showProgress: false, navigation: 'linear' });
-      await vi.advanceTimersByTimeAsync(PATCH_DELAY_MS);
-      expect(repo.updateForm).toHaveBeenCalledWith(
-        store.form().id,
-        { settings: { showProgress: false, navigation: 'linear' } },
-        { keepalive: false },
-      );
-    });
-
-    it('merges the settings of a failed edit field by field into a later one', async () => {
-      loaded();
-      repo.updateForm.mockRejectedValueOnce(new ApiError('invalid', 400));
-      store.updateSettings({ showProgress: false });
-      await vi.advanceTimersByTimeAsync(PATCH_DELAY_MS);
-
-      store.updateSettings({ navigation: 'linear' });
-      await vi.advanceTimersByTimeAsync(PATCH_DELAY_MS);
-
-      expect(repo.updateForm).toHaveBeenLastCalledWith(
-        store.form().id,
-        { settings: { showProgress: false, navigation: 'linear' } },
-        { keepalive: false },
-      );
-    });
-
     it('sends a rename to the form it was made in after another form is loaded', async () => {
       loaded();
       const first = store.form().id;
