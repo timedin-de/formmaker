@@ -46,42 +46,47 @@ export default async function globalTeardown(_config: FullConfig): Promise<void>
   const outDir = path.join(process.cwd(), 'coverage/e2e');
   if (!existsSync(rawDir)) return;
 
-  const rawFiles = readdirSync(rawDir)
-    .filter((file) => file.endsWith('.json'))
-    .map((file) => ({ name: file, content: readFileSync(path.join(rawDir, file), 'utf8') }));
-  rmSync(rawDir, { recursive: true, force: true });
+  // One file at a time, each deleted once read: all of them at once can exceed the heap, and a
+  // teardown that crashes keeps them around for the next run and leaves the web servers running.
+  const rawFiles = readdirSync(rawDir).filter((file) => file.endsWith('.json'));
   const tmpDir = mkdtempSync(path.join(os.tmpdir(), 'formmaker-e2e-cov-'));
   const map = libCoverage.createCoverageMap({});
 
-  for (const { name: file, content } of rawFiles) {
-    const entries = JSON.parse(content) as V8Entry[];
-    for (let i = 0; i < entries.length; i++) {
-      const raw = entries[i];
-      if (!raw?.source || !Array.isArray(raw.functions)) continue;
-      try {
-        const tmp = path.join(tmpDir, `${file}-entry-${i}.js`);
-        writeFileSync(tmp, raw.source);
-        const converter = v8toIstanbul(tmp);
-        await converter.load();
-        converter.applyCoverage(raw.functions);
-        for (const [filePath, fileCoverage] of Object.entries(converter.toIstanbul())) {
-          const normalized = normalizePath(filePath);
-          if (!normalized) continue;
-          fileCoverage.path = normalized;
-          map.addFileCoverage(fileCoverage);
+  try {
+    for (const file of rawFiles) {
+      const rawPath = path.join(rawDir, file);
+      const content = readFileSync(rawPath, 'utf8');
+      rmSync(rawPath, { force: true });
+      const entries = JSON.parse(content) as V8Entry[];
+      for (let i = 0; i < entries.length; i++) {
+        const raw = entries[i];
+        if (!raw?.source || !Array.isArray(raw.functions)) continue;
+        try {
+          const tmp = path.join(tmpDir, `${file}-entry-${i}.js`);
+          writeFileSync(tmp, raw.source);
+          const converter = v8toIstanbul(tmp);
+          await converter.load();
+          converter.applyCoverage(raw.functions);
+          for (const [filePath, fileCoverage] of Object.entries(converter.toIstanbul())) {
+            const normalized = normalizePath(filePath);
+            if (!normalized) continue;
+            fileCoverage.path = normalized;
+            map.addFileCoverage(fileCoverage);
+          }
+        } catch (error) {
+          console.warn(`[e2e coverage] skipped ${raw.url}:`, error);
         }
-      } catch (error) {
-        console.warn(`[e2e coverage] skipped ${raw.url}:`, error);
       }
     }
+  } finally {
+    rmSync(tmpDir, { recursive: true, force: true });
+    rmSync(rawDir, { recursive: true, force: true });
   }
-  rmSync(tmpDir, { recursive: true, force: true });
 
   const context = libReport.createContext({ dir: outDir, coverageMap: map });
   reports.create('text').execute(context);
   reports.create('lcov').execute(context);
   reports.create('html').execute(context);
 
-  rmSync(rawDir, { recursive: true, force: true });
   console.log(`E2E coverage report written to ${outDir}/index.html`);
 }
