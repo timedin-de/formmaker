@@ -11,6 +11,7 @@ import { type FormDefinition, type FormWithOwner } from '@shared/model/form.mode
 import { ConfirmDialog, FormImportModal } from '../core/components';
 import { downloadFormJson } from '../core/export/file';
 import { FormImportService } from '../core/export/import';
+import { FORM_STATUS_ICONS } from '../core/form-status';
 import { formName, I18nService } from '../core/i18n';
 import { MarkdownPipe } from '../core/markdown';
 import { Notifier } from '../core/notifier';
@@ -60,6 +61,7 @@ export class LandingComponent {
   protected readonly creating = signal(false);
 
   readonly formName = formName;
+  readonly STATUS_ICONS = FORM_STATUS_ICONS;
 
   constructor() {
     void this.repo.init().then(() => this.refresh());

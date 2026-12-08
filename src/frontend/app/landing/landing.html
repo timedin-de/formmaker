@@ -71,7 +71,13 @@
       <mat-card class="card">
         <mat-card-header>
           <div class="form-card-text">
-            <mat-card-title [innerHTML]="formName(form, i18n) | markdown"></mat-card-title>
+            <div class="title-row">
+              <mat-card-title [innerHTML]="formName(form, i18n) | markdown"></mat-card-title>
+              <span class="status" [class.published]="form.status === 'published'">
+                <mat-icon [svgIcon]="STATUS_ICONS[form.status]" aria-hidden="true"></mat-icon>
+                {{ i18n.t(`builder.status.${form.status}`) }}
+              </span>
+            </div>
             <mat-card-subtitle>
               {{ form.pages.length }}
               {{ i18n.t('landing.pages', { date: form.createdAt ?? '' }) }} ·
