@@ -42,8 +42,15 @@ function editorHeaders(session: ApiSession): Record<string, string> {
   return { Authorization: `Bearer ${session.token}` };
 }
 
-/** Imports `form` and publishes it (imports start as drafts), so the public runner can open it. */
-export async function createForm(session: ApiSession, form: unknown): Promise<string> {
+/**
+ * Imports `form` and publishes it (imports start as drafts), so the public runner can open it.
+ * With `publish: false` it stays a draft.
+ */
+export async function createForm(
+  session: ApiSession,
+  form: unknown,
+  { publish = true } = {},
+): Promise<string> {
   const res = await session.request.post('/api/forms/import', {
     headers: editorHeaders(session),
     data: form,
@@ -52,6 +59,7 @@ export async function createForm(session: ApiSession, form: unknown): Promise<st
   const body = (await res.json()) as { id?: string };
   expect(body.id).toBeTruthy();
   const id = body.id as string;
+  if (!publish) return id;
   const published = await session.request.patch(`/api/forms/${id}`, {
     headers: editorHeaders(session),
     data: { status: 'published' },

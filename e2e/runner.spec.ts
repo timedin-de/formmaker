@@ -1,7 +1,9 @@
 import { expect, test } from './fixtures';
 import {
+  countSubmissions,
   createForm,
   deleteForm,
+  login,
   loginApi,
   makeForm,
   seedField,
@@ -57,6 +59,50 @@ test('fills a multi-page form from its public share link and stores the submissi
   expect(subs[0].values).toMatchObject({ [nameId]: 'Grace Hopper', [ageId]: 42 });
 
   await deleteForm(session, formId);
+});
+
+test('a draft is only previewed, never run, even by its owner', async ({ page, request }) => {
+  const formName = uniqueName('draft');
+  const nameId = uuid();
+  const session = await loginApi(request);
+  const formId = await createForm(
+    session,
+    makeForm(
+      formName,
+      [{ title: 'About you', children: [nameId] }],
+      [seedField('text', nameId, 'Name')],
+    ),
+    { publish: false },
+  );
+  try {
+    await login(page);
+
+    // The landing card says it's a draft and offers the preview instead of filling it in.
+    const card = page.locator('.card', { hasText: formName });
+    await expect(card.locator('.status')).toHaveText('Draft');
+    await expect(card.getByRole('button', { name: 'Fill' })).toHaveCount(0);
+    await card.getByRole('button', { name: 'Preview' }).click();
+
+    // The preview says up front, and again after submitting, that nothing is sent.
+    await page.waitForURL(`/builder/preview/${formId}`);
+    await expect(page.getByRole('note')).toHaveText(/will not be saved or sent/);
+    await page.getByLabel('Name').fill('Preview only');
+    await page.getByRole('button', { name: 'Submit' }).click();
+    await expect(page.getByText('This was only a preview. Nothing was sent.')).toBeVisible();
+
+    // The share link doesn't run the draft for its owner either, but points to the preview.
+    await page.goto(`/runner/${formId}`);
+    await expect(
+      page.getByRole('heading', { name: 'This form is not published yet' }),
+    ).toBeVisible();
+    await expect(page.getByLabel('Name')).toHaveCount(0);
+    await page.getByRole('link', { name: 'Open preview' }).click();
+    await page.waitForURL(`/builder/preview/${formId}`);
+
+    expect(await countSubmissions(session, formId)).toBe(0);
+  } finally {
+    await deleteForm(session, formId);
+  }
 });
 
 test('submits when a required field is hidden by a condition', async ({ page, request }) => {

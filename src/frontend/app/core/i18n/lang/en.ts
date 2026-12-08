@@ -57,6 +57,8 @@ const en = {
   'landing.deleteConfirm': 'Delete form',
   'landing.share': 'Copy share link',
   'landing.linkCopied': 'Share link copied',
+  'landing.linkCopiedDraft': 'Share link copied. The form is not public yet.',
+  'landing.preview': 'Preview',
   'landing.pages': 'pages',
   'landing.questions': 'questions',
   'landing.imported': 'Imported "{name}"',
@@ -129,6 +131,14 @@ const en = {
   'runner.fillAgain': 'Fill in again',
   'runner.home': 'Home',
   'runner.draftRestored': 'Draft restored from an earlier session.',
+  'runner.preview.note': 'This is a preview. Your answers will not be saved or sent.',
+  'runner.preview.thanks': 'This was only a preview. Nothing was sent.',
+  'runner.preview.done': 'Preview finished. Nothing was sent.',
+  'runner.unpublished.title': 'This form is not published yet',
+  'runner.unpublished.text':
+    'This form is still a draft. Others cannot open it yet. Try it in the preview or publish it.',
+  'runner.unpublished.edit': 'Edit form',
+  'runner.unpublished.preview': 'Open preview',
   'runner.downloadPdf': 'Download PDF',
   'runner.progress': 'Progress',
 

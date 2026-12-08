@@ -103,7 +103,8 @@ export class LandingComponent {
     const url = `${location.origin}/runner/${form.id}`;
     try {
       await navigator.clipboard.writeText(url);
-      this.notifier.ok('landing.linkCopied');
+      // Drafts are copied too, to share once published, but nobody can open them yet.
+      this.notifier.ok(form.status === 'draft' ? 'landing.linkCopiedDraft' : 'landing.linkCopied');
     } catch {
       this.notifier.errorText(url);
     }

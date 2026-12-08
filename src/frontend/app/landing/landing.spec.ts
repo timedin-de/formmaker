@@ -177,6 +177,19 @@ describe('LandingComponent actions', () => {
     expect(chips.map((chip) => chip.classList.contains('published'))).toEqual([false, true]);
   });
 
+  it('offers the preview for drafts and the runner only for published forms', async () => {
+    const published = { ...makeForm(), id: '2', status: 'published' as const };
+    listForms.mockResolvedValue([makeForm(), published]);
+    const fixture = TestBed.createComponent(LandingComponent);
+    await vi.waitFor(() => expect(fixture.componentInstance.forms()).toHaveLength(2));
+    await fixture.whenStable();
+
+    const links = [...(fixture.nativeElement as HTMLElement).querySelectorAll('.card')].map(
+      (card) => card.querySelector('.form-action')?.textContent?.trim(),
+    );
+    expect(links).toEqual([i18n.t('landing.preview'), i18n.t('landing.fill')]);
+  });
+
   it('refresh loads forms from the repository', async () => {
     const forms = [makeForm('2026-01-01T00:00:00.000Z')];
     listForms.mockResolvedValue(forms);
@@ -209,9 +222,17 @@ describe('LandingComponent actions', () => {
   it('copies the share link and confirms', async () => {
     const writeText = vi.fn().mockResolvedValue(undefined);
     Object.defineProperty(navigator, 'clipboard', { value: { writeText }, configurable: true });
-    await component.copyShareLink(makeForm());
+    await component.copyShareLink({ ...makeForm(), status: 'published' });
     expect(writeText).toHaveBeenCalledWith(`${location.origin}/runner/1`);
     expect(open.mock.calls[0][0]).toBe(i18n.t('landing.linkCopied'));
+  });
+
+  it('copies the share link of a draft with a warning that nobody can open it yet', async () => {
+    const writeText = vi.fn().mockResolvedValue(undefined);
+    Object.defineProperty(navigator, 'clipboard', { value: { writeText }, configurable: true });
+    await component.copyShareLink(makeForm());
+    expect(writeText).toHaveBeenCalledWith(`${location.origin}/runner/1`);
+    expect(open.mock.calls[0][0]).toBe(i18n.t('landing.linkCopiedDraft'));
   });
 
   it('shows the link when the clipboard is unavailable', async () => {
