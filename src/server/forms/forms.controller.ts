@@ -12,7 +12,7 @@ import {
   UnprocessableEntityException,
   UseGuards,
 } from '@nestjs/common';
-import { type SubmissionCreate, toPortableForm, uuid } from '@shared/model';
+import { type SubmissionCreate, uuid } from '@shared/model';
 import {
   formDefinitionSchema,
   type NewFormRequest,
@@ -22,8 +22,8 @@ import {
   type UpdateFormRequest,
   updateFormSchema,
 } from '@shared/schemas';
-import { AuthGuard } from '../auth/auth.guard';
-import { CurrentUser } from '../auth/current-user.decorator';
+import { AuthGuard, OptionalAuthGuard } from '../auth/auth.guard';
+import { CurrentUser, OptionalUser } from '../auth/current-user.decorator';
 import { ZodValidationPipe } from '../common/zod-validation.pipe';
 import { Repository, type User } from '../repository';
 import { FormService } from './form.service';
@@ -64,7 +64,7 @@ export class FormsController {
     return this.formService.newForm(user, body.pageTitle);
   }
 
-  /** Imports a full form definition as a new form owned by the user. */
+  /** Imports a full form definition as a new draft owned by the user, whatever status it had. */
   @Post('import')
   @HttpCode(201)
   @UseGuards(AuthGuard)
@@ -73,15 +73,16 @@ export class FormsController {
     @Body(new ImportFormBodyPipe()) body: FormDefinition,
   ) {
     body.id = uuid();
+    body.status = 'draft';
     return this.repository.saveForm(user.id, body);
   }
 
   // Public by id: existing share links stay usable without revealing the form catalogue.
+  // Those who may manage the form also get its owner, and drafts only reach them.
   @Get(':id')
-  async getFormById(@Param('id') id: string) {
-    const item = await this.repository.form(id);
-    if (!item) throw new NotFoundException({ error: 'not found' });
-    return toPortableForm(item.form);
+  @UseGuards(OptionalAuthGuard)
+  getFormById(@OptionalUser() user: User | undefined, @Param('id') id: string) {
+    return this.formService.viewableForm(id, user);
   }
 
   /** Patches the form's own fields: its name. */

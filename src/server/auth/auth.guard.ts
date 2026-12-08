@@ -16,8 +16,21 @@ export class AuthGuard implements CanActivate {
   constructor(@Inject(Repository) private readonly repository: Repository) {}
 
   async canActivate(context: ExecutionContext): Promise<boolean> {
-    if (!(await hasAuth(context, this.repository)))
-      throw new UnauthorizedException({ error: 'authentication required' });
+    await requireUser(context, this.repository);
+    return true;
+  }
+}
+
+/**
+ * Admits every request; with a valid session token the user is still exposed as `req.user`.
+ * Read it with `@OptionalUser()`.
+ */
+@Injectable()
+export class OptionalAuthGuard implements CanActivate {
+  constructor(@Inject(Repository) private readonly repository: Repository) {}
+
+  async canActivate(context: ExecutionContext): Promise<boolean> {
+    await sessionUser(context, this.repository);
     return true;
   }
 }
@@ -26,17 +39,24 @@ export class AuthGuard implements CanActivate {
 export class AdminGuard implements CanActivate {
   constructor(@Inject(Repository) private readonly repository: Repository) {}
   async canActivate(context: ExecutionContext): Promise<boolean> {
-    const user = await hasAuth(context, this.repository);
+    const user = await requireUser(context, this.repository);
     if (user.role !== 'admin') throw new ForbiddenException({ error: 'insufficient permission' });
     return true;
   }
 }
 
-async function hasAuth(context: ExecutionContext, repository: Repository) {
+/** Like `sessionUser`, but throws 401 without a valid session. */
+async function requireUser(context: ExecutionContext, repository: Repository) {
+  const user = await sessionUser(context, repository);
+  if (!user) throw new UnauthorizedException({ error: 'authentication required' });
+  return user;
+}
+
+/** The user of the request's session token, also set as `req.user`; null without one. */
+async function sessionUser(context: ExecutionContext, repository: Repository) {
   const req = context.switchToHttp().getRequest<Request>();
   const token = bearerToken(req.headers.authorization);
   const user = token ? await repository.userBySession(tokenHash(token)) : null;
-  if (!user) throw new UnauthorizedException({ error: 'authentication required' });
-  req.user = user;
+  if (user) req.user = user;
   return user;
 }

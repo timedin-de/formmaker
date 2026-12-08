@@ -5,11 +5,17 @@ import {
   type FormDocument,
   getElement,
   getParent,
-  parentOf,
   pageElementIds,
+  parentOf,
   subtreeIds,
 } from './form-tree';
-import type { ElementDefinition, FormDefinition, FormElements, PageDefinition } from './form.model';
+import type {
+  ElementDefinition,
+  FormDefinition,
+  FormElements,
+  FormStatus,
+  PageDefinition,
+} from './form.model';
 import { type ElementId, elementId, type PageId, uuid } from './ids';
 
 /*
@@ -217,12 +223,14 @@ export function patchElement<T extends FormDocument>(
 /** A change to the form's own fields, as sent to the form PATCH endpoint. */
 export interface FormPatch {
   name?: string;
+  status?: FormStatus;
 }
 
 /** Applies `patch` to the form's own fields; the pages and elements stay as they are. */
 export function patchForm<T extends FormDefinition>(form: T, patch: FormPatch): T {
   const next: T = { ...form };
   if (patch.name !== undefined) next.name = patch.name;
+  if (patch.status !== undefined) next.status = patch.status;
   return next;
 }
 

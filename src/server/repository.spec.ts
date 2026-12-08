@@ -10,6 +10,7 @@ import { Repository } from './repository.js';
 const form: FormDefinition = {
   id: 'f1',
   name: 'Form',
+  status: 'draft',
   schemaVersion: FORM_SCHEMA_VERSION,
   createdAt: '',
   updatedAt: '',
@@ -73,6 +74,42 @@ describe('Repository users and sessions', () => {
     expect(await repository.form('f1')).toBeNull();
     expect(await ds.getRepository(SubmissionEntity).count()).toBe(0);
     expect(await ds.getRepository(SessionEntity).count()).toBe(0);
+  });
+});
+
+describe('Repository form loading', () => {
+  let ds: DataSource;
+  let repository: Repository;
+
+  beforeEach(async () => {
+    ds = await openDb();
+    repository = new Repository(ds);
+  });
+
+  afterEach(async () => {
+    await ds.destroy();
+  });
+
+  it('loads a stored form with its owner id on both load paths', async () => {
+    await repository.saveForm('u1', { ...form, status: 'published' });
+
+    expect((await repository.form('f1'))?.ownerId).toBe('u1');
+    expect(await repository.ownedForm('f1')).toMatchObject({ ownerId: 'u1', owner: { id: 'u1' } });
+  });
+
+  it('loads a stored document without status as a draft on both load paths', async () => {
+    const legacy: Partial<FormDefinition> = { ...form };
+    delete legacy.status;
+    await ds.getRepository(FormEntity).insert({
+      id: 'f1',
+      ownerId: 'u1',
+      document: JSON.stringify(legacy),
+      createdAt: 'now',
+      updatedAt: 'now',
+    });
+
+    expect((await repository.form('f1'))?.form.status).toBe('draft');
+    expect((await repository.ownedForm('f1'))?.status).toBe('draft');
   });
 });
 

@@ -38,12 +38,23 @@ test('builds a form in the designer, fills it out in the runner and exports resu
   await rows.nth(1).click();
   await page.getByLabel('Label').fill('Age');
 
-  // Preview saves and opens the public runner.
-  await Promise.all([
-    page.waitForURL(/\/runner\//),
-    page.getByRole('button', { name: 'Preview' }).click(),
-  ]);
+  // New forms are drafts; publish so the public runner can open the form.
+  await page.getByRole('button', { name: 'Draft' }).click();
+  await page.getByRole('menuitemradio', { name: 'Published' }).click();
 
+  // Preview saves and opens the builder's preview, which stores no submission.
+  await page.getByRole('button', { name: 'Preview' }).click();
+  await page.waitForURL(/\/builder\/preview\//);
+  const formId = page.url().split('/').pop() ?? '';
+  await page.getByLabel('Your name').fill('Preview only');
+  await page.getByRole('button', { name: 'Submit' }).click();
+  await expect(page.getByRole('heading', { name: 'Thank you!' })).toBeVisible();
+  await expect(page.getByRole('button', { name: 'Download PDF' })).toHaveCount(0);
+  await page.locator('.thanks').getByRole('button', { name: 'Back' }).click();
+  await page.waitForURL(/\/builder\?id=/);
+
+  // The public runner stores the submission.
+  await page.goto(`/runner/${formId}`);
   await page.getByLabel('Your name').fill('Ada Lovelace');
   await page.getByLabel('Age').fill('36');
   await page.getByRole('button', { name: 'Submit' }).click();
@@ -67,8 +78,7 @@ test('builds a form in the designer, fills it out in the runner and exports resu
   await page.waitForURL(/\/results\//);
   await expect(page.getByText('Ada Lovelace')).toBeVisible();
   await expect(page.getByText('36', { exact: true })).toBeVisible();
-
-  const formId = page.url().split('/').pop() ?? '';
+  await expect(page.getByText('Preview only')).toHaveCount(0);
 
   // Pluggable export channels: CSV + PDF downloads.
   const [csv] = await Promise.all([

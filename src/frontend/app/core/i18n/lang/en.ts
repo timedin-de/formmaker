@@ -188,6 +188,9 @@ const en = {
   'builder.scaleMax': 'High',
   'builder.pageN': 'Page {n}',
   'builder.clonePageFailed': 'The page could not be duplicated.',
+  'builder.status': 'Status',
+  'builder.status.draft': 'Draft',
+  'builder.status.published': 'Published',
 
   // import
   'import.failed': 'Import failed: {message}',

@@ -4,6 +4,7 @@ import {
   documentIssues,
   ELEMENT_TYPES,
   FORM_SCHEMA_VERSION,
+  FORM_STATUSES,
   type FormDefinition,
   type FormDocument,
   type FormPatch,
@@ -42,6 +43,7 @@ const formOwnerSchema = z.strictObject({
 const formDefinitionObject = z.strictObject({
   id: z.string(),
   name: z.optional(z.string()),
+  status: z._default(z.enum(FORM_STATUSES), 'draft'),
   ownerId: z.optional(z.string().check(z.minLength(1), z.maxLength(128))),
   owner: z.optional(z.nullable(formOwnerSchema)),
   schemaVersion: z.literal(FORM_SCHEMA_VERSION),
@@ -75,6 +77,7 @@ const FORM_NAME_MAX = 1000;
 /** Body of `PATCH /api/forms/:formId`. */
 export const updateFormSchema = z.strictObject({
   name: z.optional(z.string().check(z.maxLength(FORM_NAME_MAX))),
+  status: z.optional(z.enum(FORM_STATUSES)),
 }) satisfies z.ZodMiniType<FormPatch>;
 
 export type UpdateFormRequest = z.infer<typeof updateFormSchema>;

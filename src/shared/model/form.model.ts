@@ -26,6 +26,10 @@ export const ELEMENT_TYPES = [...QUESTION_TYPES, 'group', 'section', 'textdispla
 export type QuestionType = (typeof QUESTION_TYPES)[number];
 export type ElementType = (typeof ELEMENT_TYPES)[number];
 
+/** Only published forms can be opened and submitted by everyone; drafts by those managing them. */
+export const FORM_STATUSES = ['draft', 'published'] as const;
+export type FormStatus = (typeof FORM_STATUSES)[number];
+
 // ---------------------------------------------------------------------------
 // Default / predefined values
 // ---------------------------------------------------------------------------
@@ -271,6 +275,7 @@ export interface SaveFormDefinition {
 export interface FormDefinition extends SaveFormDefinition {
   readonly id: FormId;
   name?: string;
+  status: FormStatus;
   readonly ownerId?: string;
   readonly owner?: PublicUser | null;
   readonly schemaVersion: typeof FORM_SCHEMA_VERSION;

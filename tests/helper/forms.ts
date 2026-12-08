@@ -15,6 +15,7 @@ export function newForm(name = 'Untitled form'): FormDefinition {
   return {
     id: uuid(),
     name,
+    status: 'draft',
     schemaVersion: FORM_SCHEMA_VERSION,
     createdAt: now,
     updatedAt: now,
