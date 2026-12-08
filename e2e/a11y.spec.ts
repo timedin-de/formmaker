@@ -256,6 +256,37 @@ test.describe('accessibility', () => {
         await deleteForm(session, multiPageId);
       }
     });
+
+    test('builder preview with its note', async ({ page }) => {
+      await login(page);
+      await page.goto(`/builder/preview/${formId}`);
+      await expect(page.getByRole('note')).toBeVisible();
+      await expectNoViolations(page);
+    });
+
+    test('draft: landing card and the not-published notice', async ({ page }) => {
+      const name = uniqueName('a11y-draft');
+      const draftId = await createForm(
+        session,
+        makeForm(name, [{ title: 'Draft', children: [] }]),
+        {
+          publish: false,
+        },
+      );
+      try {
+        await login(page);
+        await expect(page.locator('.card', { hasText: name }).locator('.status')).toBeVisible();
+        await expectNoViolations(page);
+
+        await page.goto(`/runner/${draftId}`);
+        await expect(
+          page.getByRole('heading', { name: 'This form is not published yet' }),
+        ).toBeVisible();
+        await expectNoViolations(page);
+      } finally {
+        await deleteForm(session, draftId);
+      }
+    });
   });
 
   test.describe('builder', () => {

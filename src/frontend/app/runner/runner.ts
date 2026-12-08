@@ -12,7 +12,7 @@ import { MatRadioModule } from '@angular/material/radio';
 import { MatSelectModule } from '@angular/material/select';
 import { MatToolbarModule } from '@angular/material/toolbar';
 import { MatTooltip } from '@angular/material/tooltip';
-import { ActivatedRoute, Router } from '@angular/router';
+import { ActivatedRoute, Router, RouterLink } from '@angular/router';
 import type { Submission } from '@shared/model/submission.model';
 import { first, switchMap, tap } from 'rxjs';
 import { downloadBlob, submissionToPdf, toSlug } from '../core/export';
@@ -42,6 +42,7 @@ import { QuestionList } from './questionList/question-list';
     QuestionList,
     MarkdownPipe,
     MatTooltip,
+    RouterLink,
   ],
   providers: [RunnerStore],
   selector: 'fm-runner',
@@ -64,6 +65,11 @@ export class Runner extends PendingActions {
   protected pageSignal = computed<RunnerPage | null>(() => this.store.currentPage());
 
   protected readonly isPreview = this.route.snapshot.data['preview'] === true;
+  /**
+   * Set when the form at `/runner/:id` is still a draft. Only its managers get a draft at all;
+   * it takes no submissions, so they are pointed at the preview instead of filling it in.
+   */
+  protected readonly unpublishedId = signal<string | null>(null);
 
   constructor() {
     super();
@@ -86,7 +92,10 @@ export class Runner extends PendingActions {
           }
         }),
         tap((form) => {
-          if (form) {
+          this.unpublishedId.set(null);
+          if (form?.status === 'draft' && !this.isPreview) {
+            this.unpublishedId.set(form.id);
+          } else if (form) {
             this.store.init(form, undefined, { drafts: !this.isPreview });
             this.submitted.set(false);
             this.formLoaded.set(true);
@@ -159,7 +168,7 @@ export class Runner extends PendingActions {
       }
       this.store.clearDraft();
       this.submitted.set(true);
-      this.notifier.ok('runner.submitted');
+      this.notifier.ok(this.isPreview ? 'runner.preview.done' : 'runner.submitted');
     }, 'errors.unknown');
   }
 

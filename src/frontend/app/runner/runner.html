@@ -31,11 +31,32 @@
   }
 </mat-toolbar>
 
-@if (submitted()) {
+@if (isPreview) {
+  <div class="preview-note" role="note">
+    <mat-icon svgIcon="visibility" aria-hidden="true"></mat-icon>
+    {{ i18n.t('runner.preview.note') }}
+  </div>
+}
+
+@if (unpublishedId(); as id) {
+  <div class="thanks">
+    <mat-icon svgIcon="lock" class="tick"></mat-icon>
+    <h1>{{ i18n.t('runner.unpublished.title') }}</h1>
+    <p>{{ i18n.t('runner.unpublished.text') }}</p>
+    <div class="thanks-actions">
+      <a mat-stroked-button routerLink="/builder" [queryParams]="{ id }">
+        <mat-icon svgIcon="edit"></mat-icon> {{ i18n.t('runner.unpublished.edit') }}
+      </a>
+      <a mat-flat-button color="primary" [routerLink]="['/builder/preview', id]">
+        <mat-icon svgIcon="play_arrow"></mat-icon> {{ i18n.t('runner.unpublished.preview') }}
+      </a>
+    </div>
+  </div>
+} @else if (submitted()) {
   <div class="thanks">
     <mat-icon svgIcon="check" class="tick"></mat-icon>
     <h1>{{ i18n.t('runner.thanks.title') }}</h1>
-    <p>{{ i18n.t('runner.thanks.text') }}</p>
+    <p>{{ i18n.t(isPreview ? 'runner.preview.thanks' : 'runner.thanks.text') }}</p>
     <div class="thanks-actions">
       @if (lastSubmission()) {
         <button mat-stroked-button (click)="downloadReceipt()">

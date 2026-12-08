@@ -94,10 +94,17 @@
           </mat-card-avatar>
         </mat-card-header>
         <mat-card-actions align="end">
-          <button class="form-action" mat-button [routerLink]="['/runner', form.id]">
-            <mat-icon svgIcon="play_circle_outline"></mat-icon>
-            <span class="btn-label">{{ i18n.t('landing.fill') }}</span>
-          </button>
+          @if (form.status === 'published') {
+            <button class="form-action" mat-button [routerLink]="['/runner', form.id]">
+              <mat-icon svgIcon="play_circle_outline"></mat-icon>
+              <span class="btn-label">{{ i18n.t('landing.fill') }}</span>
+            </button>
+          } @else {
+            <button class="form-action" mat-button [routerLink]="['/builder/preview', form.id]">
+              <mat-icon svgIcon="play_arrow"></mat-icon>
+              <span class="btn-label">{{ i18n.t('landing.preview') }}</span>
+            </button>
+          }
           <button
             class="form-action"
             mat-button

@@ -61,6 +61,8 @@ const de: typeof en = {
   'landing.deleteConfirm': 'Formular löschen',
   'landing.share': 'Teilen-Link kopieren',
   'landing.linkCopied': 'Teilen-Link kopiert',
+  'landing.linkCopiedDraft': 'Teilen-Link kopiert. Das Formular ist noch nicht öffentlich.',
+  'landing.preview': 'Vorschau',
   'landing.pages': 'Seiten',
   'landing.questions': 'Fragen',
   'landing.imported': '"{name}" importiert',
@@ -134,6 +136,15 @@ const de: typeof en = {
   'runner.fillAgain': 'Erneut ausfüllen',
   'runner.home': 'Start',
   'runner.draftRestored': 'Entwurf aus einer früheren Sitzung wiederhergestellt.',
+  'runner.preview.note':
+    'Das ist eine Vorschau. Deine Antworten werden nicht gespeichert oder gesendet.',
+  'runner.preview.thanks': 'Das war nur eine Vorschau. Es wurde nichts gesendet.',
+  'runner.preview.done': 'Vorschau beendet. Es wurde nichts gesendet.',
+  'runner.unpublished.title': 'Dieses Formular ist noch nicht veröffentlicht',
+  'runner.unpublished.text':
+    'Dieses Formular ist noch ein Entwurf. Andere können es noch nicht öffnen. Teste es in der Vorschau oder veröffentliche es.',
+  'runner.unpublished.edit': 'Formular bearbeiten',
+  'runner.unpublished.preview': 'Vorschau öffnen',
   'runner.downloadPdf': 'PDF herunterladen',
   'runner.progress': 'Fortschritt',
 
