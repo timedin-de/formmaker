@@ -1,4 +1,5 @@
 import { type ComponentFixture, TestBed } from '@angular/core/testing';
+import { MatIconTestingModule } from '@angular/material/icon/testing';
 import { dict } from '@shared/helper';
 import type { FormDocument } from '@shared/model';
 import type { Condition, ConditionGroup } from '@shared/model/conditions.model';
@@ -145,7 +146,7 @@ describe('ConditionEditor', () => {
 
   beforeEach(async () => {
     await TestBed.configureTestingModule({
-      imports: [ConditionEditor],
+      imports: [ConditionEditor, MatIconTestingModule],
       providers: [I18nService],
     }).compileComponents();
     fixture = TestBed.createComponent(ConditionEditor);
