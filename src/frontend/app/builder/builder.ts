@@ -21,11 +21,11 @@ import { MatTabsModule } from '@angular/material/tabs';
 import { MatToolbarModule } from '@angular/material/toolbar';
 import { MatTooltipModule } from '@angular/material/tooltip';
 import { ActivatedRoute, NavigationCancel, NavigationError, Router } from '@angular/router';
-import { FORM_STATUSES, type FormDefinition, type FormStatus } from '@shared/model/form.model';
+import { FORM_STATUSES, type FormDefinition } from '@shared/model/form.model';
 import { pairwise, startWith } from 'rxjs';
 import { downloadFormJson } from '../core/export/file';
 import { formName, I18nService } from '../core/i18n';
-import { type IconName } from '../core/icon-names';
+import { FORM_STATUS_ICONS } from '../core/form-status';
 import { Notifier } from '../core/notifier';
 import { DesignerStore } from '../core/state/designer.store';
 import { FormsRepository } from '../core/state/forms.repository';
@@ -83,10 +83,7 @@ export class BuilderComponent {
 
   readonly formName = formName;
   readonly FORM_STATUSES = FORM_STATUSES;
-  readonly STATUS_ICONS: Record<FormStatus, IconName> = {
-    draft: 'edit_note',
-    published: 'check_circle',
-  };
+  readonly STATUS_ICONS = FORM_STATUS_ICONS;
 
   constructor() {
     inject(DestroyRef).onDestroy(() => (this.destroyed = true));

@@ -162,6 +162,21 @@ describe('LandingComponent actions', () => {
     expect(component.countQuestions(form)).toBe(4);
   });
 
+  it('shows each form card with its status', async () => {
+    const published = { ...makeForm(), id: '2', status: 'published' as const };
+    listForms.mockResolvedValue([makeForm(), published]);
+    const fixture = TestBed.createComponent(LandingComponent);
+    await vi.waitFor(() => expect(fixture.componentInstance.forms()).toHaveLength(2));
+    await fixture.whenStable();
+
+    const chips = [...(fixture.nativeElement as HTMLElement).querySelectorAll('.status')];
+    expect(chips.map((chip) => chip.textContent?.trim())).toEqual([
+      i18n.t('builder.status.draft'),
+      i18n.t('builder.status.published'),
+    ]);
+    expect(chips.map((chip) => chip.classList.contains('published'))).toEqual([false, true]);
+  });
+
   it('refresh loads forms from the repository', async () => {
     const forms = [makeForm('2026-01-01T00:00:00.000Z')];
     listForms.mockResolvedValue(forms);

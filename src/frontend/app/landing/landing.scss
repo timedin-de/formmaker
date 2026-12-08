@@ -18,6 +18,7 @@
   font-size: 14px;
   width: 32px;
   height: 32px;
+  flex-shrink: 0;
 }
 
 .head h1 {
@@ -77,41 +78,81 @@
     transform 0.15s ease,
     box-shadow 0.15s ease,
     border-color 0.15s ease;
-}
 
-.card:hover {
-  transform: translateY(-3px);
-  box-shadow: 0 8px 24px rgba(0, 0, 0, 0.07);
-  border-color: var(--mat-sys-outline);
-}
+  &:hover {
+    transform: translateY(-3px);
+    box-shadow: 0 8px 24px rgba(0, 0, 0, 0.07);
+    border-color: var(--mat-sys-outline);
+  }
 
-.card mat-card-header {
-  min-width: 0;
-  padding-top: 16px;
-}
+  mat-card-header {
+    min-width: 0;
+    padding-top: 16px;
+  }
 
-.card .form-card-text {
-  width: calc(100% - 32px);
-  overflow: hidden;
-}
+  .form-card-text {
+    flex: 1;
+    min-width: 0;
+    margin-inline-end: 12px;
+    overflow: hidden;
+  }
 
-.card mat-card-title {
-  text-wrap: nowrap;
-  text-overflow: ellipsis;
-  overflow: hidden;
-  font-size: 16px;
-  font-weight: 600;
-}
+  .title-row {
+    display: flex;
+    align-items: center;
+    gap: 8px;
+    min-width: 0;
 
-.card mat-card-subtitle {
-  margin-top: 4px;
-}
+    mat-card-title {
+      min-width: 0;
+    }
 
-.card mat-card-actions {
-  padding: 12px 12px 14px;
-  display: flex;
-  gap: 4px;
-  justify-content: flex-end;
+    .status {
+      display: inline-flex;
+      flex-shrink: 0;
+      align-items: center;
+      gap: 4px;
+      padding: 2px 8px 2px 6px;
+      border-radius: 999px;
+      border: 1px solid var(--mat-sys-outline-variant);
+      background: var(--mat-sys-surface-container);
+      color: var(--mat-sys-on-surface-variant);
+      font-size: 12px;
+      font-weight: 500;
+      line-height: 18px;
+
+      mat-icon {
+        width: 14px;
+        height: 14px;
+        font-size: 14px;
+      }
+
+      &.published {
+        border-color: transparent;
+        background: var(--mat-sys-primary-container);
+        color: var(--mat-sys-on-primary-container);
+      }
+    }
+  }
+
+  mat-card-title {
+    text-wrap: nowrap;
+    text-overflow: ellipsis;
+    overflow: hidden;
+    font-size: 16px;
+    font-weight: 600;
+  }
+
+  mat-card-subtitle {
+    margin-top: 4px;
+  }
+
+  mat-card-actions {
+    padding: 12px 12px 14px;
+    display: flex;
+    gap: 4px;
+    justify-content: flex-end;
+  }
 }
 
 .form-action,
