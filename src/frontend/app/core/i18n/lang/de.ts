@@ -194,6 +194,9 @@ const de: typeof en = {
   'builder.scaleMax': 'Hoch',
   'builder.pageN': 'Seite {n}',
   'builder.clonePageFailed': 'Die Seite konnte nicht dupliziert werden.',
+  'builder.status': 'Status',
+  'builder.status.draft': 'Entwurf',
+  'builder.status.published': 'Veröffentlicht',
 
   // Import
   'import.failed': 'Import fehlgeschlagen: {message}',

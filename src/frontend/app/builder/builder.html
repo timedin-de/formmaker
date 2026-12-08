@@ -1,21 +1,48 @@
 <div class="main">
   <h1 class="visually-hidden">{{ i18n.t('builder.title') }}</h1>
   <!-- Nothing to show until the form from ?id= (or a new one) is loaded. -->
-  @if (store._form() && !loading()) {
+  @if (!loading() && store._form(); as form) {
     <mat-toolbar color="surface" class="sub">
       <div class="title-group">
         <mat-form-field appearance="outline" class="title-field" subscriptSizing="dynamic">
           <input
             matInput
-            [ngModel]="formName(store.form(), i18n)"
+            [ngModel]="formName(form, i18n)"
             (ngModelChange)="store.rename($event)"
             [placeholder]="i18n.t('builder.formName')"
             [attr.aria-label]="i18n.t('builder.formName')"
           />
         </mat-form-field>
-        <span class="muted">{{ i18n.t('builder.pages', { n: store.form().pages.length }) }}</span>
+        <span class="muted">{{ i18n.t('builder.pages', { n: form.pages.length }) }}</span>
       </div>
       <div class="actions">
+        <button mat-button [matTooltip]="i18n.t('builder.status')" [matMenuTriggerFor]="statusMenu">
+          <mat-icon [svgIcon]="STATUS_ICONS[form.status]"></mat-icon>
+          <span class="btn-label">{{ i18n.t(`builder.status.${form.status}`) }}</span>
+        </button>
+        <mat-menu #statusMenu="matMenu">
+          @for (status of FORM_STATUSES; track status) {
+            <button
+              mat-menu-item
+              role="menuitemradio"
+              [attr.aria-checked]="form.status === status"
+              (click)="store.setStatus(status)"
+            >
+              <mat-icon [svgIcon]="STATUS_ICONS[status]"></mat-icon>
+              <!-- The check sits inside the label: mat-menu-item moves direct mat-icon children
+                   in front of the text. Hidden, it still keeps the menu as wide. -->
+              <span class="status-option">
+                {{ i18n.t(`builder.status.${status}`) }}
+                <mat-icon
+                  svgIcon="check"
+                  class="current-status"
+                  [class.hidden]="form.status !== status"
+                  aria-hidden="true"
+                ></mat-icon>
+              </span>
+            </button>
+          }
+        </mat-menu>
         <button mat-button (click)="export()">
           <mat-icon svgIcon="download"></mat-icon>
           <span class="btn-label">{{ i18n.t('builder.export') }}</span>

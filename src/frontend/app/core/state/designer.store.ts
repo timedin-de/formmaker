@@ -31,6 +31,7 @@ import type {
   ElementDefinition,
   ElementType,
   FormDefinition,
+  FormStatus,
   PageDefinition,
 } from '@shared/model/form.model';
 import type { ElementId, PageId } from '@shared/model/ids';
@@ -378,6 +379,10 @@ export class DesignerStore {
 
   rename(name: string): void {
     this.updateForm({ name });
+  }
+
+  setStatus(status: FormStatus) {
+    this.updateForm({ status });
   }
 
   /**

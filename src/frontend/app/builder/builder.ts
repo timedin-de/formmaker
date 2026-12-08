@@ -3,11 +3,11 @@ import {
   computed,
   DestroyRef,
   effect,
-  type ElementRef,
   inject,
   signal,
   untracked,
   viewChild,
+  type ElementRef,
 } from '@angular/core';
 import { takeUntilDestroyed } from '@angular/core/rxjs-interop';
 import { FormsModule } from '@angular/forms';
@@ -15,15 +15,17 @@ import { MatButtonModule } from '@angular/material/button';
 import { MatButtonToggleModule } from '@angular/material/button-toggle';
 import { MatIconModule } from '@angular/material/icon';
 import { MatInputModule } from '@angular/material/input';
+import { MatMenuModule } from '@angular/material/menu';
 import { MatSidenavModule } from '@angular/material/sidenav';
 import { MatTabsModule } from '@angular/material/tabs';
 import { MatToolbarModule } from '@angular/material/toolbar';
 import { MatTooltipModule } from '@angular/material/tooltip';
 import { ActivatedRoute, NavigationCancel, NavigationError, Router } from '@angular/router';
-import { type FormDefinition } from '@shared/model/form.model';
+import { FORM_STATUSES, type FormDefinition, type FormStatus } from '@shared/model/form.model';
 import { pairwise, startWith } from 'rxjs';
 import { downloadFormJson } from '../core/export/file';
 import { formName, I18nService } from '../core/i18n';
+import { type IconName } from '../core/icon-names';
 import { Notifier } from '../core/notifier';
 import { DesignerStore } from '../core/state/designer.store';
 import { FormsRepository } from '../core/state/forms.repository';
@@ -46,6 +48,7 @@ import { PropertyPanel } from './property-panel';
     BuilderCanvas,
     BuilderPalette,
     PropertyPanel,
+    MatMenuModule,
   ],
   providers: [DesignerStore, PropertiesModal],
   selector: 'fm-builder',
@@ -79,6 +82,11 @@ export class BuilderComponent {
   protected readonly loading = signal(false);
 
   readonly formName = formName;
+  readonly FORM_STATUSES = FORM_STATUSES;
+  readonly STATUS_ICONS: Record<FormStatus, IconName> = {
+    draft: 'edit_note',
+    published: 'check_circle',
+  };
 
   constructor() {
     inject(DestroyRef).onDestroy(() => (this.destroyed = true));

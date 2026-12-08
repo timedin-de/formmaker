@@ -1,7 +1,7 @@
 import { BadRequestException, Inject, Injectable, NotFoundException } from '@nestjs/common';
 import { evalConditionGroup, validateElementValue } from '@shared/engine';
 import { compileRegex } from '@shared/engine/regex';
-import { isChoice, isQuestion, isQuestionOrGroup } from '@shared/helper';
+import { canManage, isChoice, isQuestion, isQuestionOrGroup } from '@shared/helper';
 import {
   addPage,
   childrenOf,
@@ -33,6 +33,7 @@ import {
   REPEATABLE_RULES,
   type SubmissionCreate,
   subtreeIds,
+  toPortableForm,
   updateElement,
   uuid,
   type ValidationRule,
@@ -150,11 +151,25 @@ export class FormService {
     return await this.repository.form(id);
   }
 
+  /**
+   * The form as `user` sees it: whole, with its owner, for those who may manage it; for
+   * everyone else without ownership and only once published. Throws 404 otherwise.
+   */
+  async viewableForm(id: string, user?: User): Promise<FormDefinition> {
+    // Only signed-in users can manage a form, so anonymous loads skip the owner join.
+    const form = user ? await this.repository.ownedForm(id) : (await this.getForm(id))?.form;
+    if (!form) throw new NotFoundException({ error: 'not found' });
+    if (user && canManage(form, user)) return form;
+    if (form.status === 'draft') throw new NotFoundException({ error: 'not found' });
+    return toPortableForm(form);
+  }
+
   /** Creates an empty form with one page titled `pageTitle` (localized by the client). */
   async newForm(user: User, pageTitle?: string) {
     const now = new Date().toISOString();
     const form: FormDefinition = {
       id: uuid(),
+      status: 'draft',
       owner: user,
       schemaVersion: FORM_SCHEMA_VERSION,
       createdAt: now,
@@ -426,14 +441,15 @@ export class FormService {
     );
   }
 
+  /** Validates and stores a submission; 404 for unknown forms and drafts (the preview sends none). */
   async addSubmission(submission: SubmissionCreate) {
-    const form = await this.getForm(submission.formId);
-    if (!form?.form) throw new NotFoundException({ error: 'not found' });
+    // Submitting is public, so only forms everyone may view take submissions (no drafts).
+    const form = await this.viewableForm(submission.formId);
 
     const saved = {
       ...submission,
       id: elementId('submission'),
-      formName: form.form.name,
+      formName: form.name,
       submittedAt: new Date().toISOString(),
     };
 
@@ -445,7 +461,7 @@ export class FormService {
 
       const visible = parentVisible && evalConditionGroup(e.enabledWhen, values);
       if (e.type === 'group') {
-        for (const child of childrenOf(form.form, e)) validateIfVisible(child, visible);
+        for (const child of childrenOf(form, e)) validateIfVisible(child, visible);
         return;
       }
       const value = values[e.id];
@@ -470,9 +486,9 @@ export class FormService {
           error: `submission contains value for invisible element: ${e.id}`,
         });
     };
-    for (const page of form.form.pages) {
+    for (const page of form.pages) {
       const visible = evalConditionGroup(page.enabledWhen, values);
-      for (const el of childrenOf(form.form, page)) validateIfVisible(el, visible);
+      for (const el of childrenOf(form, page)) validateIfVisible(el, visible);
     }
     const unknown = Object.keys(values).find((valueId) => !seen.includes(valueId));
 

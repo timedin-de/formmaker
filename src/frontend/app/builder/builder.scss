@@ -47,6 +47,19 @@
   gap: 6px;
   align-items: center;
 }
+.status-option {
+  display: inline-flex;
+  align-items: center;
+  gap: 12px;
+
+  .current-status {
+    margin: 0;
+
+    &.hidden {
+      visibility: hidden;
+    }
+  }
+}
 .mode-toggle {
   margin-right: 8px;
 }

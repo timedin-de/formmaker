@@ -9,6 +9,7 @@ import { FormImportService } from './import';
 const validForm: FormDefinition = {
   id: 'f1',
   name: 'imported',
+  status: 'draft',
   schemaVersion: 2,
   pages: [],
   updatedAt: '2026-01-01',

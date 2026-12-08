@@ -12,6 +12,7 @@ plain strings (any unique value). A complete, valid example is [`example.json`](
 {
   "id": "string",           // required
   "name": "string",         // optional; the list shows "Untitled form (date)" without one
+  "status": "draft",        // optional, not exported; ignored on import (imports are always drafts)
   "schemaVersion": 2,       // literal, must be 2
   "createdAt": "…",         // required ISO date-time
   "updatedAt": "…",         // required ISO date-time

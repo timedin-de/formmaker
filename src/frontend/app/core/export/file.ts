@@ -24,9 +24,13 @@ export function downloadJSON(data: unknown, filename: string): void {
   downloadBlob(blob, filename);
 }
 
-/** Download a form as a portable JSON file named after it. */
+/**
+ * Download a form as a portable JSON file named after it. Its status stays out: every
+ * import starts as a draft.
+ */
 export function downloadFormJson(form: FormDefinition, name: string): void {
-  downloadJSON(toPortableForm(form), toSlug(name) + '.json');
+  const { status: _status, ...exported } = toPortableForm(form);
+  downloadJSON(exported, toSlug(name) + '.json');
 }
 
 export function readFileAsDataUrl(file: File): Promise<string> {

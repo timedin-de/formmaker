@@ -1,6 +1,5 @@
 import { inject, Injectable, signal } from '@angular/core';
 import {
-  toPortableForm,
   type ChoiceOption,
   type ElementDefinition,
   type FormDefinition,
@@ -108,20 +107,20 @@ export class FormsRepository {
   }
 
   /**
-   * Public share links may load a form without an editor session.
+   * Public share links may load a form without an editor session. Those who may manage
+   * the form get it with its owner.
    * `fresh` skips the cache, e.g. for access checks, which must see access granted or revoked since; the answer still refreshes the cache.
    */
   async getForm(id: string, { fresh = false } = {}): Promise<FormDefinition | undefined> {
     const key = FORM_CACHE_PREFIX + id;
     const cached = fresh ? undefined : readCache(formDefinitionSchema, key, FORMS_CACHE_TTL_MS);
-    if (cached) return toPortableForm(cached);
+    if (cached) return cached;
     const form = await this.api.request(
       formDefinitionSchema,
       `/api/forms/${encodeURIComponent(id)}`,
     );
-    const portable = toPortableForm(form);
-    writeCache(key, portable);
-    return portable;
+    writeCache(key, form);
+    return form;
   }
 
   /** Creates an empty form on the server whose first page is titled `pageTitle`. */
@@ -132,7 +131,7 @@ export class FormsRepository {
       body: JSON.stringify({ pageTitle } satisfies NewFormRequest),
     });
     this.upsert([saved]);
-    writeCache(FORM_CACHE_PREFIX + saved.id, toPortableForm(saved));
+    writeCache(FORM_CACHE_PREFIX + saved.id, saved);
     writeCache(FORMS_CACHE_KEY, this.forms());
     return saved;
   }
@@ -146,7 +145,7 @@ export class FormsRepository {
       signal: AbortSignal.timeout(IMPORT_TIMEOUT_MS),
     });
     this.upsert([saved]);
-    writeCache(FORM_CACHE_PREFIX + saved.id, toPortableForm(saved));
+    writeCache(FORM_CACHE_PREFIX + saved.id, saved);
     writeCache(FORMS_CACHE_KEY, this.forms());
     return saved;
   }

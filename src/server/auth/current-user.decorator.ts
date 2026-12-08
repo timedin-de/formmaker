@@ -10,3 +10,9 @@ export const CurrentUser = createParamDecorator(
     return user;
   },
 );
+
+/** The signed-in user on routes behind `OptionalAuthGuard`; undefined for anonymous requests. */
+export const OptionalUser = createParamDecorator(
+  (_data: unknown, context: ExecutionContext): User | undefined =>
+    context.switchToHttp().getRequest<Request>().user,
+);

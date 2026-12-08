@@ -93,6 +93,7 @@ function formOf(pages: PageNode[]): FormDefinition {
   return {
     id: 'form-1',
     name: 'Test form',
+    status: 'published',
     schemaVersion: FORM_SCHEMA_VERSION,
     ...documentFromTree(pages),
     createdAt: '',
@@ -973,6 +974,48 @@ describe('FormService validation rule edits', () => {
   });
 });
 
+describe('FormService.viewableForm', () => {
+  const owner = { id: 'owner-1', email: 'o@b.c', role: 'editor' } as unknown as User;
+  const stranger = { id: 'other', email: 's@b.c', role: 'editor' } as unknown as User;
+  const admin = { id: 'admin', email: 'a@b.c', role: 'admin' } as unknown as User;
+  let form: FormDefinition;
+  let service: FormService;
+
+  beforeEach(() => {
+    form = formOf([page('p1', [text('q1')])]);
+    const repository = {
+      form: vi.fn(async () => ({ form, ownerId: 'owner-1' })),
+      ownedForm: vi.fn(async () => ({ ...form, ownerId: 'owner-1', owner: null })),
+    };
+    service = new FormService(repository as unknown as Repository);
+  });
+
+  it('gives those managing the form all of it, drafts included', async () => {
+    form = { ...form, status: 'draft' };
+    await expect(service.viewableForm('form-1', owner)).resolves.toMatchObject({
+      ownerId: 'owner-1',
+    });
+    await expect(service.viewableForm('form-1', admin)).resolves.toMatchObject({
+      ownerId: 'owner-1',
+    });
+  });
+
+  it('gives everyone else a published form without its ownership', async () => {
+    for (const user of [undefined, stranger]) {
+      const viewed = await service.viewableForm('form-1', user);
+      expect(viewed).not.toHaveProperty('ownerId');
+      expect(viewed).not.toHaveProperty('owner');
+    }
+  });
+
+  it('hides drafts from everyone else', async () => {
+    form = { ...form, status: 'draft' };
+    for (const user of [undefined, stranger]) {
+      await expect(service.viewableForm('form-1', user)).rejects.toBeInstanceOf(NotFoundException);
+    }
+  });
+});
+
 describe('FormService.addSubmission', () => {
   let form: FormDefinition | null;
   let addSubmission: ReturnType<typeof vi.fn>;
@@ -999,6 +1042,12 @@ describe('FormService.addSubmission', () => {
 
   it('throws 404 for an unknown form', async () => {
     await expect(submit({})).rejects.toBeInstanceOf(NotFoundException);
+  });
+
+  it('throws 404 for a draft', async () => {
+    form = { ...formOf([page('p1', [text('q1')])]), status: 'draft' };
+    await expect(submit({ q1: 'hello' })).rejects.toBeInstanceOf(NotFoundException);
+    expect(addSubmission).not.toHaveBeenCalled();
   });
 
   it('reports the offending field in the error body', async () => {

@@ -63,6 +63,8 @@ const icons = [
   'text_snippet',
   'visibility',
   'visibility_off',
+  'edit_note',
+  'check_circle',
 ];
 
 mkdirSync(outDir, { recursive: true });
