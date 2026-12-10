@@ -2,6 +2,7 @@ import { parseFormData } from '@shared/schemas';
 import { describe, expect, it } from 'vitest';
 import type { ElementDefinition, FormDefinition } from './form.model';
 import { DEFAULT_TIME_INTERVAL } from './form.model';
+import { elementId } from './ids';
 
 const formJson = (element: Record<string, unknown>): string =>
   JSON.stringify({
@@ -28,6 +29,20 @@ const timeElement = (overrides: Record<string, unknown> = {}): Record<string, un
 
 const firstElement = (form: FormDefinition | null): ElementDefinition | undefined =>
   form?.elements[form?.pages[0]?.children[0]];
+
+describe('element ids', () => {
+  it('accepts ids expressions read as one name', () => {
+    for (const id of ['q1', elementId('q'), 'first_Name2']) {
+      expect(parse(timeElement({ id })).error).toBeNull();
+    }
+  });
+
+  it('rejects ids an expression would split or not read', () => {
+    for (const id of ['first-name', 'address.street', 'q_0a1b2c3d-4e5f', '_q', '1q', 'a b', '']) {
+      expect(parse(timeElement({ id })).error).not.toBeNull();
+    }
+  });
+});
 
 describe('time element schema', () => {
   it('applies the default interval to legacy elements without one', () => {

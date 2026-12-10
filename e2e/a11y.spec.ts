@@ -5,6 +5,7 @@ import {
   addSubmission,
   createForm,
   deleteForm,
+  elementId,
   login,
   loginApi,
   makeForm,
@@ -191,7 +192,7 @@ test.describe('accessibility', () => {
 
     test('scale of eleven values, in a row and stacked', async ({ page }) => {
       const scale = {
-        ...seedField('scale', uuid(), 'How likely are you to recommend us?'),
+        ...seedField('scale', elementId(), 'How likely are you to recommend us?'),
         min: 0,
         max: 10,
         step: 1,
@@ -227,8 +228,8 @@ test.describe('accessibility', () => {
     });
 
     test('later page and thank-you screen', async ({ page }) => {
-      const name = seedField('text', uuid(), 'Name');
-      const age = seedField('number', uuid(), 'Age');
+      const name = seedField('text', elementId(), 'Name');
+      const age = seedField('number', elementId(), 'Age');
       const multiPageId = await createForm(
         session,
         makeForm(
@@ -336,7 +337,7 @@ test.describe('accessibility', () => {
 
     test('property panel with a mismatched static default', async ({ page }) => {
       const age = {
-        ...seedField('number', uuid(), 'Age'),
+        ...seedField('number', elementId(), 'Age'),
         defaultValue: { kind: 'static', value: 'twelve' },
       };
       const typedId = await createForm(

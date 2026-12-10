@@ -7,6 +7,7 @@ import { SessionEntity, UserEntity } from '../entities/user.js';
 import { RemoveUnusedFormFields1796432943004 } from './1796432943004-RemoveUnusedFormFields.js';
 import { RemoveUnusedElementFields1796432943005 } from './1796432943005-RemoveUnusedElementFields.js';
 import { RemoveMultipleFiles1796432943008 } from './1796432943008-RemoveMultipleFiles.js';
+import { UnderscoreElementIds1796432943009 } from './1796432943009-UnderscoreElementIds.js';
 import { migrations } from './index.js';
 
 function source(synchronize: boolean): DataSource {
@@ -34,11 +35,13 @@ const textQuestion = { ...question, type: 'text', inputType: 'text', placeholder
 
 /**
  * Stores a schema version 2 form with `elements` on one page in a database created by the
- * old synchronize, runs every migration and then `check`, which reads the form back.
+ * old synchronize, with a submission `s1` of `values` if given, runs every migration and
+ * then `check`, which reads the form back.
  */
 async function withMigratedForm(
   elements: Record<string, object>,
   check: (read: () => Promise<FormDefinition>, ds: DataSource) => Promise<void>,
+  values?: Record<string, unknown>,
 ): Promise<void> {
   const stored = {
     id: 'f1',
@@ -55,6 +58,12 @@ async function withMigratedForm(
     await ds.query(`INSERT INTO forms VALUES ('f1', 'u1', ?, 'now', 'now')`, [
       JSON.stringify(stored),
     ]);
+    if (values) {
+      await ds.query(
+        `INSERT INTO submissions (id, form_id, document, submitted_at) VALUES ('s1', 'f1', ?, 'now')`,
+        [JSON.stringify({ id: 's1', formId: 'f1', values })],
+      );
+    }
     await ds.runMigrations();
     const read = async (): Promise<FormDefinition> =>
       JSON.parse((await ds.query(`SELECT document FROM forms WHERE id = 'f1'`))[0].document);
@@ -352,5 +361,205 @@ describe('migrations', () => {
       );
       expect(multiple).toEqual([false, false, false, true, true]);
     });
+  });
+
+  it('joins the uuid parts of question and page ids with underscores', async () => {
+    const uuid = '0a1b2c3d-4e5f-4a6b-8c7d-9e0f1a2b3c4d';
+    const underscored = uuid.replaceAll('-', '_');
+    const [price, tax, page] = [`q_${uuid}`, `q_${uuid.replace('0a', 'ff')}`, `page_${uuid}`];
+    const total = {
+      ...question,
+      id: 'total',
+      type: 'calculation',
+      label: `Total of {{${price}}}`,
+      expression: `${price}-${tax}`,
+    };
+    const stored = {
+      id: 'f1',
+      name: 'Form',
+      schemaVersion: 2,
+      createdAt: '2026-01-01',
+      updatedAt: '2026-01-01',
+      pages: [{ id: page, title: 'Page', subtitle: '', children: [price, tax, 'total'] }],
+      elements: {
+        [price]: { ...textQuestion, id: price, validations: [] },
+        [tax]: { ...textQuestion, id: tax, validations: [] },
+        total,
+      },
+    };
+    const submission = { id: `submission_${uuid}`, formId: 'f1', values: { [price]: '5' } };
+    const ds = await source(true).initialize();
+    try {
+      await ds.query(`INSERT INTO users VALUES ('u1', 'a@b.c', 'hash', 'admin', 'now')`);
+      await ds.query(`INSERT INTO forms VALUES ('f1', 'u1', ?, 'now', 'now')`, [
+        JSON.stringify(stored),
+      ]);
+      await ds.query(
+        `INSERT INTO submissions (id, form_id, document, submitted_at) VALUES ('s1', 'f1', ?, 'now')`,
+        [JSON.stringify(submission)],
+      );
+      await ds.runMigrations();
+      const read = async (table: string, id: string): Promise<string> =>
+        (await ds.query(`SELECT document FROM ${table} WHERE id = ?`, [id]))[0].document;
+
+      const priceId = `q_${underscored}`;
+      const taxId = `q_${underscored.replace('0a', 'ff')}`;
+      const form = JSON.parse(await read('forms', 'f1'));
+      expect(form.pages[0]).toMatchObject({
+        id: `page_${underscored}`,
+        children: [priceId, taxId, 'total'],
+      });
+      expect(Object.keys(form.elements)).toEqual([priceId, taxId, 'total']);
+      expect(form.elements[priceId].id).toBe(priceId);
+      expect(form.elements.total).toMatchObject({
+        label: `Total of {{${priceId}}}`,
+        expression: `${priceId}-${taxId}`,
+      });
+      // The submission's own id is no element id and stays.
+      expect(JSON.parse(await read('submissions', 's1'))).toEqual({
+        ...submission,
+        values: { [priceId]: '5' },
+      });
+
+      await new UnderscoreElementIds1796432943009().down(ds.createQueryRunner());
+      expect(JSON.parse(await read('forms', 'f1'))).toEqual(stored);
+      expect(JSON.parse(await read('submissions', 's1'))).toEqual(submission);
+    } finally {
+      await ds.destroy();
+    }
+  });
+
+  it('gives ids from older versions a name expressions can read', async () => {
+    const bare = '5917a620-1417-4e7f-b6cd-5552332b4d1a';
+    const lettered = 'abcdef01-1417-4e7f-b6cd-5552332b4d1a';
+    const option = { id: 'aaaaaaaa-1417-4e7f-b6cd-5552332b4d1a', label: 'Yes' };
+    const text = (id: string) => ({ ...textQuestion, id, validations: [] });
+    const elements = {
+      [bare]: text(bare),
+      [lettered]: text(lettered),
+      'first-name': text('first-name'),
+      first_name: text('first_name'),
+      address: text('address'),
+      'address.street': text('address.street'),
+      pick: { ...question, id: 'pick', type: 'choice', options: [option], validations: [] },
+      shown: {
+        ...textQuestion,
+        id: 'shown',
+        label: `Hi {{first-name}}, {{${bare}}} of {{address.street}}`,
+        validations: [
+          { id: 'c', rule: 'custom', expression: `length(${bare}) > length(address.street)` },
+        ],
+      },
+    };
+    await withMigratedForm(elements, async (read) => {
+      const form = formDefinitionSchema.parse(await read());
+      const fixed = `q_${bare.replaceAll('-', '_')}`;
+      // Bare uuids get the prefix whatever they start with.
+      const letteredFixed = `q_${lettered.replaceAll('-', '_')}`;
+      expect(form.pages[0].children).toEqual([
+        fixed,
+        letteredFixed,
+        'first_name_2',
+        'first_name',
+        'address',
+        'address_street',
+        'pick',
+        'shown',
+      ]);
+      expect(form.elements[fixed].id).toBe(fixed);
+      expect(form.elements['first_name_2'].id).toBe('first_name_2');
+      expect(form.elements['address_street'].id).toBe('address_street');
+      expect(form.elements['shown']).toMatchObject({
+        label: `Hi {{first_name_2}}, {{${fixed}}} of {{address_street}}`,
+        validations: [{ expression: `length(${fixed}) > length(address_street)` }],
+      });
+      // Option ids are no element ids and stay.
+      expect(form.elements['pick']).toMatchObject({ options: [option] });
+    });
+  });
+
+  it('renames references only, not values or text that look like ids', async () => {
+    const text = (id: string) => ({ ...textQuestion, id, validations: [] });
+    const elements = {
+      '1': text('1'),
+      '-1': text('-1'),
+      '': text(''),
+      'first-name': { ...text('first-name'), label: 'first-name' },
+      shown: {
+        ...textQuestion,
+        id: 'shown',
+        defaultValue: { kind: 'static', value: 'first-name' },
+        enabledWhen: {
+          logic: 'all',
+          conditions: [
+            {
+              fieldId: '1',
+              operator: 'eq',
+              operand: { kind: 'literal', value: 'first-name' },
+            },
+            // An unset condition, no reference to the element with the empty id.
+            { fieldId: '', operator: 'isEmpty' },
+          ],
+          groups: [],
+        },
+        validations: [
+          {
+            id: 'c',
+            rule: 'custom',
+            expression: "concat('first-name',\n\tfirst-name) == 1 || 1 == -1",
+          },
+        ],
+      },
+    };
+    const values = { 'first-name': 'first-name', '1': 1, '-1': -1, '': '' };
+    await withMigratedForm(
+      elements,
+      async (read, ds) => {
+        const form = await read();
+        expect(Object.keys(form.elements).sort()).toEqual([
+          'first_name',
+          'q_',
+          'q_1',
+          'q__1',
+          'shown',
+        ]);
+        expect(form.elements['q_1']).toMatchObject({ id: 'q_1', width: 1 });
+        expect(form.elements['first_name']).toMatchObject({ label: 'first-name' });
+        expect(form.elements['shown']).toMatchObject({
+          defaultValue: { kind: 'static', value: 'first-name' },
+          enabledWhen: {
+            conditions: [
+              { fieldId: 'q_1', operand: { kind: 'literal', value: 'first-name' } },
+              { fieldId: '' },
+            ],
+          },
+          // The signed number stays a number.
+          validations: [{ expression: "concat('first-name',\n\tfirst_name) == 1 || 1 == -1" }],
+        });
+        const [row] = await ds.query(`SELECT document FROM submissions WHERE id = 's1'`);
+        expect(JSON.parse(row.document).values).toEqual({
+          first_name: 'first-name',
+          q_1: 1,
+          q__1: -1,
+          q_: '',
+        });
+      },
+      values,
+    );
+  });
+
+  it('keeps the answers of deleted elements apart from renamed ones', async () => {
+    // `first_name` was deleted; its answers stay in the submissions.
+    const elements = { 'first-name': { ...textQuestion, id: 'first-name', validations: [] } };
+    const values = { first_name: 'old', 'first-name': 'new' };
+    await withMigratedForm(
+      elements,
+      async (read, ds) => {
+        expect(Object.keys((await read()).elements)).toEqual(['first_name_2']);
+        const [row] = await ds.query(`SELECT document FROM submissions WHERE id = 's1'`);
+        expect(JSON.parse(row.document).values).toEqual({ first_name: 'old', first_name_2: 'new' });
+      },
+      values,
+    );
   });
 });

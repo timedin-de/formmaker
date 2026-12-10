@@ -2,8 +2,10 @@
 
 Authoritative validator: `formDefinitionSchema` in `src/shared/schemas/form.ts`; imports go
 through `parseFormData(json)`. Every object is strict: an unknown key is an error. Missing
-optional keys get their defaults. `ownerId` / `owner` are dropped on import. All ids are
-plain strings (any unique value). A complete, valid example is [`example.json`](example.json)
+optional keys get their defaults. `ownerId` / `owner` are dropped on import. Element ids
+must read as one name in expressions: a letter, then letters, digits and `_`
+(`first_name`); ids like `first-name` or `address.street` are rejected. Page, option and
+validation rule ids are plain strings (any unique value). A complete, valid example is [`example.json`](example.json)
 (a server test imports it).
 
 ## Top level
@@ -171,7 +173,10 @@ Which rules a question type offers: `ValidationsByQuestionType` in
 Operators: `+ - * / % ^` , comparisons `== != ~= < <= > >=`, logic `&& || !`.
 Functions: `sum avg min max count round floor ceil abs concat length lower upper trim
 replace toText contains startsWith endsWith matches isEmpty isNotEmpty if coalesce now
-dateDiff yearsBetween msg required`. Identifiers = field ids (null when empty).
+dateDiff yearsBetween msg required`. Identifiers = field ids (null when empty); they
+start with a letter and consist of letters, digits and `_`, so `a-b` is a subtraction
+(`.` is reserved). Generated ids look like
+`q_0a1b2c3d_4e5f_4a6b_8c7d_9e0f1a2b3c4d`.
 `~=` = loose case-insensitive equality.
 
 ## Example

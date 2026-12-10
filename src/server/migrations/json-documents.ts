@@ -12,7 +12,7 @@ export function isObject(value: unknown): value is JsonObject {
   return !!value && typeof value === 'object' && !Array.isArray(value);
 }
 
-function parse(document: string): JsonObject | null {
+export function parse(document: string): JsonObject | null {
   try {
     const parsed: unknown = JSON.parse(document);
     return isObject(parsed) ? parsed : null;
@@ -30,9 +30,32 @@ export async function rewrite(
   table: 'forms' | 'submissions',
   change: (document: JsonObject) => boolean,
 ): Promise<void> {
-  const rows: { id: string; document: string }[] = await queryRunner.query(
-    `SELECT id, document FROM ${table}`,
+  await rewriteRows(queryRunner, table, `SELECT id, document FROM ${table}`, [], change);
+}
+
+/** Like `rewrite`, for the stored submissions of one form only. */
+export async function rewriteSubmissions(
+  queryRunner: QueryRunner,
+  formId: string,
+  change: (document: JsonObject) => boolean,
+): Promise<void> {
+  await rewriteRows(
+    queryRunner,
+    'submissions',
+    'SELECT id, document FROM submissions WHERE form_id = ?',
+    [formId],
+    change,
   );
+}
+
+async function rewriteRows(
+  queryRunner: QueryRunner,
+  table: 'forms' | 'submissions',
+  select: string,
+  params: unknown[],
+  change: (document: JsonObject) => boolean,
+): Promise<void> {
+  const rows: { id: string; document: string }[] = await queryRunner.query(select, params);
   for (const row of rows) {
     const document = parse(row.document);
     if (!document || !change(document)) continue;

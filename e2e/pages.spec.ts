@@ -2,6 +2,7 @@ import { expect, test, type Page } from './fixtures';
 import {
   createForm,
   deleteForm,
+  elementId,
   getForm,
   login,
   loginApi,
@@ -33,8 +34,8 @@ function colorWithNotes(): {
   greenId: string;
   elements: SeedElement[];
 } {
-  const colorId = uuid();
-  const notesId = uuid();
+  const colorId = elementId();
+  const notesId = elementId();
   const blueId = uuid();
   const greenId = uuid();
   return {
@@ -92,8 +93,8 @@ async function duplicateElement(page: Page, label: string): Promise<void> {
 
 test('duplicates a group and only marks the copied group itself', async ({ page, request }) => {
   const session = await loginApi(request);
-  const groupId = uuid();
-  const child = seedField('text', uuid(), 'Street');
+  const groupId = elementId();
+  const child = seedField('text', elementId(), 'Street');
   const formId = await createForm(
     session,
     makeForm(
@@ -120,7 +121,7 @@ test('duplicates a group and only marks the copied group itself', async ({ page,
 
 test('duplicates a page and switches to the copy', async ({ page, request }) => {
   const session = await loginApi(request);
-  const name = seedField('text', uuid(), 'Name');
+  const name = seedField('text', elementId(), 'Name');
   const formId = await createForm(
     session,
     makeForm(uniqueName('duplicate-page'), [{ title: 'Details', children: [name.id] }], [name]),
@@ -192,8 +193,8 @@ test('duplicates a group whose choice question sits in a nested group', async ({
 }) => {
   const session = await loginApi(request);
   const seed = colorWithNotes();
-  const outerId = uuid();
-  const innerId = uuid();
+  const outerId = elementId();
+  const innerId = elementId();
   const formId = await createForm(
     session,
     makeForm(
@@ -227,7 +228,7 @@ test('duplicates a group whose choice question sits in a nested group', async ({
 test('duplicates a page with condition and preset references', async ({ page, request }) => {
   const session = await loginApi(request);
   const seed = colorWithNotes();
-  const groupId = uuid();
+  const groupId = elementId();
   const formId = await createForm(
     session,
     makeForm(

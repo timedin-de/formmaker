@@ -2,6 +2,7 @@ import { expect, test, type Page } from './fixtures';
 import {
   createForm,
   deleteForm,
+  elementId,
   getForm,
   login,
   loginApi,
@@ -22,8 +23,8 @@ test('picks choice options by label for conditions and static defaults', async (
   page,
   request,
 }) => {
-  const colorId = uuid();
-  const detailsId = uuid();
+  const colorId = elementId();
+  const detailsId = elementId();
   const blueId = uuid();
   const greenId = uuid();
   const session = await loginApi(request);

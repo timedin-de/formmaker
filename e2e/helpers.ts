@@ -12,6 +12,11 @@ export function uuid(): string {
   return crypto.randomUUID();
 }
 
+/** A question id the form schema accepts, built like `elementId('q')` in src/shared/model/ids.ts. */
+export function elementId(): string {
+  return `q_${uuid().replaceAll('-', '_')}`;
+}
+
 /** Sign in through the UI (also covers the guard > login redirect). */
 export async function login(page: Page, password = PASSWORD): Promise<void> {
   await page.goto('/login');
