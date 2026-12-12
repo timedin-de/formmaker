@@ -1,4 +1,5 @@
 import { expect, type APIRequestContext, type Page } from '@playwright/test';
+import { dict } from '@shared/helper';
 
 /** Editor password; matches `DEFAULT_PASSWORD` in src/server/auth.ts. */
 export const USERNAME = 'admin@formmaker.local';
@@ -42,30 +43,71 @@ function editorHeaders(session: ApiSession): Record<string, string> {
   return { Authorization: `Bearer ${session.token}` };
 }
 
+/** A seeded form as stored: its id and the stored id of each seeded page and element id. */
+export interface ImportedForm {
+  id: string;
+  ids: Record<string, string>;
+}
+
 /**
  * Imports `form` and publishes it (imports start as drafts), so the public runner can open it.
- * With `publish: false` it stays a draft.
+ * With `publish: false` it stays a draft. The import gives pages and elements fresh ids, so
+ * tests that address them later look the stored id up in `ids` by the seeded one.
  */
-export async function createForm(
+export async function importForm(
   session: ApiSession,
   form: unknown,
   { publish = true } = {},
-): Promise<string> {
+): Promise<ImportedForm> {
   const res = await session.request.post('/api/forms/import', {
     headers: editorHeaders(session),
     data: form,
   });
-  expect(res.ok()).toBeTruthy();
-  const body = (await res.json()) as { id?: string };
-  expect(body.id).toBeTruthy();
-  const id = body.id as string;
-  if (!publish) return id;
-  const published = await session.request.patch(`/api/forms/${id}`, {
-    headers: editorHeaders(session),
-    data: { status: 'published' },
+  expect(res.ok(), await res.text()).toBeTruthy();
+  const stored = (await res.json()) as StoredForm & { id: string };
+  const ids = storedIds(form as StoredForm, stored);
+  if (publish) {
+    const published = await session.request.patch(`/api/forms/${stored.id}`, {
+      headers: editorHeaders(session),
+      data: { status: 'published' },
+    });
+    expect(published.ok(), await published.text()).toBeTruthy();
+  }
+  return { id: stored.id, ids };
+}
+
+/** Like `importForm`, for tests that only need the id of the form. */
+export async function createForm(
+  session: ApiSession,
+  form: unknown,
+  options: { publish?: boolean } = {},
+): Promise<string> {
+  return (await importForm(session, form, options)).id;
+}
+
+/** `values` keyed by seeded element ids, re-keyed by the stored ids (see `importForm`). */
+export function storedValues(
+  values: Record<string, unknown>,
+  ids: Record<string, string>,
+): Record<string, unknown> {
+  return Object.fromEntries(Object.entries(values).map(([id, value]) => [ids[id] ?? id, value]));
+}
+
+/** Pairs each seeded page and element id with the stored one, by their place in the tree. */
+function storedIds(seeded: StoredForm, stored: StoredForm): Record<string, string> {
+  const ids = dict<string>();
+  const pair = (from: string[], to: string[]): void => {
+    from.forEach((id, index) => {
+      ids[id] = to[index];
+      const children = seeded.elements[id]?.children;
+      if (children) pair(children, stored.elements[to[index]].children ?? []);
+    });
+  };
+  seeded.pages.forEach((page, index) => {
+    ids[page.id] = stored.pages[index].id;
+    pair(page.children, stored.pages[index].children);
   });
-  expect(published.ok(), await published.text()).toBeTruthy();
-  return id;
+  return ids;
 }
 
 export async function addSubmission(

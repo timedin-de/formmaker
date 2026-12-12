@@ -3,6 +3,7 @@ import {
   createForm,
   deleteForm,
   getForm,
+  importForm,
   login,
   loginApi,
   makeForm,
@@ -148,7 +149,7 @@ test('duplicates a page and switches to the copy', async ({ page, request }) => 
 test('duplicates a choice question with its static preset', async ({ page, request }) => {
   const session = await loginApi(request);
   const seed = colorWithNotes();
-  const formId = await createForm(
+  const { id: formId, ids } = await importForm(
     session,
     makeForm(
       uniqueName('duplicate-preset'),
@@ -156,6 +157,7 @@ test('duplicates a choice question with its static preset', async ({ page, reque
       seed.elements,
     ),
   );
+  const colorId = ids[seed.colorId];
 
   await login(page);
   await page.goto(`/builder?id=${formId}`);
@@ -166,17 +168,17 @@ test('duplicates a choice question with its static preset', async ({ page, reque
     .toBe(3);
   const { elements } = await getForm(session, formId);
   const copy = Object.values(elements).find((el) => el.label === 'Color (copy)')!;
-  expect(copy.id).not.toBe(seed.colorId);
+  expect(copy.id).not.toBe(colorId);
   const green = optionId(copy, 'Green');
   expect(green).not.toBe(seed.greenId);
   expect(copy.defaultValue).toEqual({ kind: 'static', value: green });
 
   // Notes was not copied, so it still depends on the original question.
-  expect(elements[seed.notesId].enabledWhen).toEqual(
+  expect(elements[ids[seed.notesId]].enabledWhen).toEqual(
     expect.objectContaining({
       conditions: [
         expect.objectContaining({
-          fieldId: seed.colorId,
+          fieldId: colorId,
           operand: { kind: 'literal', value: seed.blueId },
         }),
       ],
@@ -194,7 +196,7 @@ test('duplicates a group whose choice question sits in a nested group', async ({
   const seed = colorWithNotes();
   const outerId = uuid();
   const innerId = uuid();
-  const formId = await createForm(
+  const { id: formId, ids } = await importForm(
     session,
     makeForm(
       uniqueName('duplicate-group-refs'),
@@ -219,7 +221,10 @@ test('duplicates a group whose choice question sits in a nested group', async ({
   const outer = Object.values(elements).find((el) => el.label === 'Outer (copy)')!;
   const [innerCopyId, notesCopyId] = outer.children!;
   const colorCopyId = elements[innerCopyId].children![0];
-  expectCopyReferencesItself(elements[colorCopyId], elements[notesCopyId], seed);
+  expectCopyReferencesItself(elements[colorCopyId], elements[notesCopyId], {
+    ...seed,
+    colorId: ids[seed.colorId],
+  });
 
   await deleteForm(session, formId);
 });
@@ -228,7 +233,7 @@ test('duplicates a page with condition and preset references', async ({ page, re
   const session = await loginApi(request);
   const seed = colorWithNotes();
   const groupId = uuid();
-  const formId = await createForm(
+  const { id: formId, ids } = await importForm(
     session,
     makeForm(
       uniqueName('duplicate-page-refs'),
@@ -245,7 +250,10 @@ test('duplicates a page with condition and preset references', async ({ page, re
   const { pages, elements } = await getForm(session, formId);
   const [colorCopyId, groupCopyId] = pages[1].children;
   const notesCopyId = elements[groupCopyId].children![0];
-  expectCopyReferencesItself(elements[colorCopyId], elements[notesCopyId], seed);
+  expectCopyReferencesItself(elements[colorCopyId], elements[notesCopyId], {
+    ...seed,
+    colorId: ids[seed.colorId],
+  });
 
   // The runner applies them on the copied page: Green is preset, and Notes follows the
   // copied question rather than the original one on the first page.

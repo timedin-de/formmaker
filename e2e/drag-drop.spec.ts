@@ -1,9 +1,9 @@
 import type { APIRequestContext, Locator } from '@playwright/test';
 import { expect, test, type Page } from './fixtures';
 import {
-  createForm,
   deleteForm,
   getForm,
+  importForm,
   login,
   loginApi,
   makeForm,
@@ -11,6 +11,8 @@ import {
   seedGroup,
   uniqueName,
   uuid,
+  type ApiSession,
+  type ImportedForm,
   type SeedElement,
   type StoredForm,
 } from './helpers';
@@ -74,20 +76,23 @@ async function dragInto(page: Page, label: Locator, target: Locator): Promise<vo
   await page.mouse.up();
 }
 
-/** Single page with the given root ids and elements; the group id is passed in. */
+/**
+ * Single page with the given root ids and elements; the group id is passed in. Returns the
+ * stored id of that group and of every other seeded element (`ids`).
+ */
 async function seedCanvas(
   prefix: string,
   request: APIRequestContext,
   canvas: (groupId: string) => { children: string[]; elements: SeedElement[] },
-): Promise<{ session: Awaited<ReturnType<typeof loginApi>>; formId: string; groupId: string }> {
+): Promise<{ session: ApiSession; formId: string; groupId: string; ids: ImportedForm['ids'] }> {
   const session = await loginApi(request);
-  const groupId = uuid();
-  const { children, elements } = canvas(groupId);
-  const formId = await createForm(
+  const seededGroupId = uuid();
+  const { children, elements } = canvas(seededGroupId);
+  const { id: formId, ids } = await importForm(
     session,
     makeForm(uniqueName(prefix), [{ title: 'Canvas', children }], elements),
   );
-  return { session, formId, groupId };
+  return { session, formId, groupId: ids[seededGroupId], ids };
 }
 
 /** `First`, a group holding `Inner`, then `Last`. */
@@ -211,22 +216,23 @@ test('reorders questions on the page by dragging', async ({ page, request }) => 
 test('sorts the questions inside a nested group', async ({ page, request }) => {
   // The outer group zone and the page list both enclose the nested zone, so either would
   // take the drag over if it only checked its own bounds (see drop-sort.ts).
-  const innerId = uuid();
+  const seededInnerId = uuid();
   const before = seedField('text', uuid(), 'Before');
   const fields = ['A', 'B', 'C'].map((label) => seedField('text', uuid(), label));
-  const { session, formId } = await seedCanvas('drag-sort-nested', request, (id) => ({
+  const { session, formId, ids } = await seedCanvas('drag-sort-nested', request, (id) => ({
     children: [id],
     elements: [
-      seedGroup(id, 'Outer', [before.id, innerId]),
+      seedGroup(id, 'Outer', [before.id, seededInnerId]),
       before,
       seedGroup(
-        innerId,
+        seededInnerId,
         'Inner',
         fields.map((f) => f.id),
       ),
       ...fields,
     ],
   }));
+  const innerId = ids[seededInnerId];
   await openBuilder(page, formId, ['Outer']);
   await expect(groupLabels(page, innerId)).toHaveText(['A', 'B', 'C']);
 

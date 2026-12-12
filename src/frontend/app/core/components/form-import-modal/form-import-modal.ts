@@ -8,7 +8,7 @@ import {
 import { MatButton, MatIconButton } from '@angular/material/button';
 import { MatIcon } from '@angular/material/icon';
 import { catchFn } from '@shared/helper';
-import { formDefinitionSchema, stripFormOwnership } from '@shared/schemas';
+import { importFormSchema, stripFormOwnership } from '@shared/schemas';
 import { I18nService } from '../../i18n';
 
 @Component({
@@ -88,7 +88,7 @@ function jsonValidatorAsync(): AsyncValidatorFn {
         }
 
         const { error: parseError } = catchFn(() =>
-          formDefinitionSchema.parse(stripFormOwnership(data)),
+          importFormSchema.parse(stripFormOwnership(data)),
         );
         if (parseError) {
           return resolve({

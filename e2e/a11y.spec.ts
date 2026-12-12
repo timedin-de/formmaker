@@ -5,10 +5,12 @@ import {
   addSubmission,
   createForm,
   deleteForm,
+  importForm,
   login,
   loginApi,
   makeForm,
   seedField,
+  storedValues,
   uniqueName,
   uuid,
   type ApiSession,
@@ -93,10 +95,12 @@ test.describe('accessibility', () => {
   );
   let session: ApiSession;
   let formId: string;
+  /** Stored element ids by the ids in example.json. */
+  let ids: Record<string, string>;
 
   test.beforeEach(async ({ request }) => {
     session = await loginApi(request);
-    formId = await createForm(session, mockForm(uniqueName('a11y')));
+    ({ id: formId, ids } = await importForm(session, mockForm(uniqueName('a11y'))));
   });
 
   test.afterEach(async () => {
@@ -399,13 +403,13 @@ test.describe('accessibility', () => {
     });
 
     test('with real submissions', async ({ page }) => {
-      await addSubmission(session, formId, exampleValues('Jane Doe'));
+      await addSubmission(session, formId, storedValues(exampleValues('Jane Doe'), ids));
       // A minimal one: only required fields, so empty cells render too.
       const minimal = exampleValues('John Roe');
       for (const key of ['q_phone', 'q_website', 'q_time', 'q_street', 'q_city', 'q_rating']) {
         delete minimal[key];
       }
-      await addSubmission(session, formId, minimal);
+      await addSubmission(session, formId, storedValues(minimal, ids));
 
       await login(page);
       await page.goto(`/results/${formId}`);
@@ -414,7 +418,7 @@ test.describe('accessibility', () => {
     });
 
     test('delete-submission and clear-all confirmations', async ({ page }) => {
-      await addSubmission(session, formId, exampleValues('Jane Doe'));
+      await addSubmission(session, formId, storedValues(exampleValues('Jane Doe'), ids));
       await login(page);
       await page.goto(`/results/${formId}`);
 

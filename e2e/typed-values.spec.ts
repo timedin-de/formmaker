@@ -1,8 +1,8 @@
 import { expect, test, type Page } from './fixtures';
 import {
-  createForm,
   deleteForm,
   getForm,
+  importForm,
   login,
   loginApi,
   makeForm,
@@ -31,7 +31,7 @@ test('enters defaults and condition values with the control of the question type
   const signId = uuid();
   const noteId = uuid();
   const session = await loginApi(request);
-  const formId = await createForm(
+  const { id: formId, ids } = await importForm(
     session,
     makeForm(
       uniqueName('typed-values'),
@@ -95,10 +95,10 @@ test('enters defaults and condition values with the control of the question type
     .poll(async () => {
       const { elements } = await getForm(session, formId);
       return [
-        elements[ageId].defaultValue,
-        elements[startId].defaultValue,
-        elements[agreeId].defaultValue,
-        elements[noteId].enabledWhen?.conditions?.[0]?.operand,
+        elements[ids[ageId]].defaultValue,
+        elements[ids[startId]].defaultValue,
+        elements[ids[agreeId]].defaultValue,
+        elements[ids[noteId]].enabledWhen?.conditions?.[0]?.operand,
       ];
     })
     .toEqual([

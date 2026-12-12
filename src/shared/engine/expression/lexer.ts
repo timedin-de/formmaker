@@ -1,4 +1,4 @@
-export type Token =
+type TokenKind =
   | { type: 'num'; value: number }
   | { type: 'str'; value: string }
   | { type: 'ident'; value: string }
@@ -7,6 +7,9 @@ export type Token =
   | { type: 'rparen' }
   | { type: 'comma' }
   | { type: 'eof' };
+
+/** A token and where it stands in the source: `src.slice(start, end)` is its text. */
+export type Token = TokenKind & { start: number; end: number };
 
 const TWO_CHAR_OPS = ['==', '!=', '~=', '<=', '>=', '&&', '||'] as const;
 
@@ -34,6 +37,10 @@ export function tokenize(src: string): Token[] {
   const fail = (msg: string, pos = i): never => {
     throw new ExpressionSyntaxError(msg, pos);
   };
+  // A token is emitted before `i` moves past it, so `i` is still its start.
+  const emit = (kind: TokenKind, end: number): void => {
+    tokens.push({ ...kind, start: i, end });
+  };
 
   while (i < n) {
     const ch = src[i];
@@ -58,7 +65,7 @@ export function tokenize(src: string): Token[] {
       if (text.endsWith('.')) fail('Malformed number', i);
       const value = Number(text);
       if (!Number.isFinite(value)) fail('Number overflow', i);
-      tokens.push({ type: 'num', value });
+      emit({ type: 'num', value }, j);
       i = j;
       continue;
     }
@@ -95,7 +102,7 @@ export function tokenize(src: string): Token[] {
         }
       }
       if (!closed) fail('Unterminated string literal', i);
-      tokens.push({ type: 'str', value });
+      emit({ type: 'str', value }, j);
       i = j;
       continue;
     }
@@ -108,15 +115,11 @@ export function tokenize(src: string): Token[] {
       const lower = word.toLowerCase();
       const kw = Object.hasOwn(KEYWORD_OPS, lower) ? KEYWORD_OPS[lower] : undefined;
       if (kw) {
-        tokens.push({ type: 'op', value: kw });
-      } else if (word === 'true') {
-        tokens.push({ type: 'op', value: 'true' });
-      } else if (word === 'false') {
-        tokens.push({ type: 'op', value: 'false' });
-      } else if (word === 'null') {
-        tokens.push({ type: 'op', value: 'null' });
+        emit({ type: 'op', value: kw }, j);
+      } else if (word === 'true' || word === 'false' || word === 'null') {
+        emit({ type: 'op', value: word }, j);
       } else {
-        tokens.push({ type: 'ident', value: word });
+        emit({ type: 'ident', value: word }, j);
       }
       i = j;
       continue;
@@ -125,28 +128,28 @@ export function tokenize(src: string): Token[] {
     // two-char operators
     const two = src.slice(i, i + 2);
     if ((TWO_CHAR_OPS as readonly string[]).includes(two)) {
-      tokens.push({ type: 'op', value: two });
+      emit({ type: 'op', value: two }, i + 2);
       i += 2;
       continue;
     }
 
     if (ch === '(') {
-      tokens.push({ type: 'lparen' });
+      emit({ type: 'lparen' }, i + 1);
       i += 1;
       continue;
     }
     if (ch === ')') {
-      tokens.push({ type: 'rparen' });
+      emit({ type: 'rparen' }, i + 1);
       i += 1;
       continue;
     }
     if (ch === ',') {
-      tokens.push({ type: 'comma' });
+      emit({ type: 'comma' }, i + 1);
       i += 1;
       continue;
     }
     if ('+-*/%^<>=!~&|'.includes(ch)) {
-      tokens.push({ type: 'op', value: ch });
+      emit({ type: 'op', value: ch }, i + 1);
       i += 1;
       continue;
     }
@@ -154,6 +157,25 @@ export function tokenize(src: string): Token[] {
     fail(`Unexpected character '${ch}'`);
   }
 
-  tokens.push({ type: 'eof' });
+  tokens.push({ type: 'eof', start: n, end: n });
   return tokens;
+}
+
+/**
+ * Replaces the field references of `src` found in `names` (old → new) and keeps
+ * everything else as written. Only names the expression reads as a field are
+ * replaced: not strings, keywords or the names of called functions.
+ * Throws an `ExpressionSyntaxError` when `src` cannot be tokenized.
+ */
+export function renameReferences(src: string, names: Readonly<Record<string, string>>): string {
+  const tokens = tokenize(src);
+  let out = '';
+  let last = 0;
+  tokens.forEach((token, index) => {
+    if (token.type !== 'ident' || !Object.hasOwn(names, token.value)) return;
+    if (tokens[index + 1].type === 'lparen') return;
+    out += src.slice(last, token.start) + names[token.value];
+    last = token.end;
+  });
+  return out + src.slice(last);
 }

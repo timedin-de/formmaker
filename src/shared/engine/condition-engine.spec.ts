@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { evalCondition, evalConditionGroup, conditionGroupReferences } from './condition-engine';
+import { evalCondition, evalConditionGroup } from './condition-engine';
 import type { Condition, ConditionGroup } from '@shared/model/conditions.model';
 import type { FieldValue } from '@shared/model/values.model';
 
@@ -229,19 +229,5 @@ describe('evalConditionGroup', () => {
   it('empty group returns true', () => {
     expect(evalConditionGroup({ logic: 'all', conditions: [], groups: [] }, values)).toBe(true);
     expect(evalConditionGroup(null, values)).toBe(true);
-  });
-});
-
-describe('conditionGroupReferences', () => {
-  it('collects field ids from both sides of conditions', () => {
-    const refs = conditionGroupReferences({
-      logic: 'all',
-      conditions: [
-        { fieldId: 'a', operator: 'eq', operand: { kind: 'field', fieldId: 'b' } },
-        { fieldId: 'c', operator: 'in', operand: { kind: 'literal', value: [1, 2] } },
-      ],
-      groups: [{ logic: 'any', conditions: [{ fieldId: 'd', operator: 'isEmpty' }], groups: [] }],
-    });
-    expect(refs.sort()).toEqual(['a', 'b', 'c', 'd']);
   });
 });

@@ -12,9 +12,10 @@ import {
   UnprocessableEntityException,
   UseGuards,
 } from '@nestjs/common';
+import { regenerateIds } from '@shared/engine';
 import { type SubmissionCreate, uuid } from '@shared/model';
 import {
-  formDefinitionSchema,
+  importFormSchema,
   type NewFormRequest,
   newFormSchema,
   stripFormOwnership,
@@ -32,7 +33,7 @@ import { managedForm } from './managed-form';
 
 class ImportFormBodyPipe extends ZodValidationPipe<FormDefinition> {
   constructor() {
-    super(formDefinitionSchema);
+    super(importFormSchema);
   }
 
   override transform(value: unknown) {
@@ -64,7 +65,10 @@ export class FormsController {
     return this.formService.newForm(user, body.pageTitle);
   }
 
-  /** Imports a full form definition as a new draft owned by the user, whatever status it had. */
+  /**
+   * Imports a full form definition as a new draft owned by the user, whatever status it had.
+   * The form, its pages and its elements get fresh ids.
+   */
   @Post('import')
   @HttpCode(201)
   @UseGuards(AuthGuard)
@@ -72,9 +76,10 @@ export class FormsController {
     @CurrentUser() user: User,
     @Body(new ImportFormBodyPipe()) body: FormDefinition,
   ) {
-    body.id = uuid();
-    body.status = 'draft';
-    return this.repository.saveForm(user.id, body);
+    const form = regenerateIds(body);
+    form.id = uuid();
+    form.status = 'draft';
+    return this.repository.saveForm(user.id, form);
   }
 
   // Public by id: existing share links stay usable without revealing the form catalogue.

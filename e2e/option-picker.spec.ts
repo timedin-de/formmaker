@@ -1,8 +1,8 @@
 import { expect, test, type Page } from './fixtures';
 import {
-  createForm,
   deleteForm,
   getForm,
+  importForm,
   login,
   loginApi,
   makeForm,
@@ -22,28 +22,33 @@ test('picks choice options by label for conditions and static defaults', async (
   page,
   request,
 }) => {
-  const colorId = uuid();
-  const detailsId = uuid();
+  const seededColorId = uuid();
+  const seededDetailsId = uuid();
   const blueId = uuid();
   const greenId = uuid();
   const session = await loginApi(request);
-  const formId = await createForm(
+  const { id: formId, ids } = await importForm(
     session,
     makeForm(
       uniqueName('option-picker'),
-      [{ title: 'Details', children: [colorId, detailsId] }],
+      [{ title: 'Details', children: [seededColorId, seededDetailsId] }],
       [
         {
-          ...seedField('choice', colorId, 'Color'),
+          ...seedField('choice', seededColorId, 'Color'),
           options: [
             { id: blueId, label: 'Blue' },
             { id: greenId, label: 'Green' },
           ],
         },
-        { ...seedField('text', detailsId, 'Details'), enabledWhen: showWhen(colorId, blueId) },
+        {
+          ...seedField('text', seededDetailsId, 'Details'),
+          enabledWhen: showWhen(seededColorId, blueId),
+        },
       ],
     ),
   );
+  const colorId = ids[seededColorId];
+  const detailsId = ids[seededDetailsId];
 
   await login(page);
   await page.goto(`/builder?id=${formId}`);

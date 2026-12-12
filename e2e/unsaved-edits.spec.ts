@@ -1,9 +1,9 @@
 import { readFileSync } from 'node:fs';
 import { expect, test, type Page } from './fixtures';
 import {
-  createForm,
   deleteForm,
   getForm,
+  importForm,
   login,
   loginApi,
   makeForm,
@@ -22,16 +22,17 @@ test('keeps a failed edit, offers a backup and sends it again on request', async
   page,
   request,
 }) => {
-  const nameId = uuid();
+  const seededNameId = uuid();
   const session = await loginApi(request);
-  const formId = await createForm(
+  const { id: formId, ids } = await importForm(
     session,
     makeForm(
       uniqueName('unsaved-edits'),
-      [{ title: 'Details', children: [nameId] }],
-      [seedField('text', nameId, 'Name')],
+      [{ title: 'Details', children: [seededNameId] }],
+      [seedField('text', seededNameId, 'Name')],
     ),
   );
+  const nameId = ids[seededNameId];
   try {
     await login(page);
     await page.goto(`/builder?id=${formId}`);
@@ -89,16 +90,17 @@ test('sends a waiting edit when leaving right after it and asks once it fails', 
   page,
   request,
 }) => {
-  const nameId = uuid();
+  const seededNameId = uuid();
   const session = await loginApi(request);
-  const formId = await createForm(
+  const { id: formId, ids } = await importForm(
     session,
     makeForm(
       uniqueName('unsaved-leave'),
-      [{ title: 'Details', children: [nameId] }],
-      [seedField('text', nameId, 'Name')],
+      [{ title: 'Details', children: [seededNameId] }],
+      [seedField('text', seededNameId, 'Name')],
     ),
   );
+  const nameId = ids[seededNameId];
   try {
     // The page's clock runs as usual until it is paused below.
     await page.clock.install();
