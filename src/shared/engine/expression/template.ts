@@ -1,8 +1,10 @@
 import { isChoice } from '@shared/helper';
 import { type ElementDefinition, type FieldValue } from '@shared/model';
 
+// Each quantifier stops where the next part starts, and none runs past a brace, so matching
+// stays linear even on long malformed text. A filter argument is trimmed by `parseTemplate`.
 const TEMPLATE_PATTERN =
-  /\{\{\s*([A-Za-z][A-Za-z0-9_.-]*)\s*(?:\|\s*([A-Za-z]+)(?:\s*:\s*([^}]*))?)?\s*\}\}/g;
+  /\{\{\s*([A-Za-z][A-Za-z0-9_.-]*)\s*(?:\|\s*([A-Za-z]+)\s*(?::([^{}]*))?)?\}\}/g;
 
 type TemplateFilter = (value: FieldValue, arg: string | undefined) => string;
 
@@ -61,7 +63,7 @@ export function parseTemplate(template: string): TemplateSegment[] {
   while ((m = TEMPLATE_PATTERN.exec(template))) {
     const index = m.index;
     if (index > last) segments.push({ kind: 'text', value: template.slice(last, index) });
-    segments.push({ kind: 'ref', value: m[1], filter: m[2], arg: m[3] });
+    segments.push({ kind: 'ref', value: m[1], filter: m[2], arg: m[3]?.trim() });
     last = index + m[0].length;
   }
   if (last < template.length) segments.push({ kind: 'text', value: template.slice(last) });
@@ -120,6 +122,17 @@ export function choiceValueFromLabels(
     .filter((id): id is string => id !== undefined);
   if (el.type === 'multiChoice') return ids;
   return ids[0] ?? null;
+}
+
+/** Replaces the `{{fieldId}}` references found in `names` (old → new); the rest stays as written. */
+export function renameTemplateReferences(
+  template: string,
+  names: Readonly<Record<string, string>>,
+): string {
+  // The id is the first name after `{{`, so replacing its first occurrence leaves filters alone.
+  return template.replace(TEMPLATE_PATTERN, (match, id: string) =>
+    Object.hasOwn(names, id) ? match.replace(id, names[id]) : match,
+  );
 }
 
 /** Field ids referenced by a piped template. */

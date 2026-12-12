@@ -6,6 +6,13 @@ optional keys get their defaults. `ownerId` / `owner` are dropped on import. All
 plain strings (any unique value). A complete, valid example is [`example.json`](example.json)
 (a server test imports it).
 
+Import gives the form, every page and every element a fresh generated id, so the ids in the
+file only have to be unique and consistent within it. Every reference to an element moves
+along: `children`, conditions, `defaultValue.fromField`, field names in expressions and
+`{{…}}` pipes. Option and validation rule ids are kept. An element id that cannot be a name in
+an expression (e.g. `1` or `true`) is still accepted, but expressions cannot refer to it. An
+expression that cannot be parsed rejects the import (422).
+
 ## Top level
 
 ```jsonc

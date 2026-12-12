@@ -130,19 +130,3 @@ function asList(a: Side): readonly unknown[] {
   if (Array.isArray(a)) return a;
   return a === null || a === undefined ? [] : [a];
 }
-
-/** Field ids referenced by a condition group (both sides of operands). */
-export function conditionGroupReferences(group: ConditionGroup | undefined | null): string[] {
-  if (!group) return [];
-  const refs = new Set<string>();
-  const visit = (g: ConditionGroup) => {
-    for (const c of g.conditions) {
-      if (c.fieldId) refs.add(c.fieldId);
-      if (c.operand?.kind === 'field') refs.add(c.operand.fieldId);
-      if (c.operandTo?.kind === 'field') refs.add(c.operandTo.fieldId);
-    }
-    g.groups.forEach(visit);
-  };
-  visit(group);
-  return [...refs];
-}

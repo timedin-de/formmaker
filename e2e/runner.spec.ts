@@ -3,12 +3,14 @@ import {
   countSubmissions,
   createForm,
   deleteForm,
+  importForm,
   login,
   loginApi,
   makeForm,
   seedField,
   seedGroup,
   showWhen,
+  storedValues,
   uniqueName,
   uuid,
   type SeedElement,
@@ -22,7 +24,7 @@ test('fills a multi-page form from its public share link and stores the submissi
   const nameId = uuid();
   const ageId = uuid();
   const session = await loginApi(request);
-  const formId = await createForm(
+  const { id: formId, ids } = await importForm(
     session,
     makeForm(
       formName,
@@ -56,7 +58,9 @@ test('fills a multi-page form from its public share link and stores the submissi
   expect(res.ok()).toBeTruthy();
   const subs = (await res.json()) as { values: Record<string, unknown> }[];
   expect(subs).toHaveLength(1);
-  expect(subs[0].values).toMatchObject({ [nameId]: 'Grace Hopper', [ageId]: 42 });
+  expect(subs[0].values).toMatchObject(
+    storedValues({ [nameId]: 'Grace Hopper', [ageId]: 42 }, ids),
+  );
 
   await deleteForm(session, formId);
 });
@@ -110,7 +114,7 @@ test('submits when a required field is hidden by a condition', async ({ page, re
   const nameId = uuid();
   const conditionalId = uuid();
   const session = await loginApi(request);
-  const formId = await createForm(
+  const { id: formId, ids } = await importForm(
     session,
     makeForm(
       formName,
@@ -142,8 +146,8 @@ test('submits when a required field is hidden by a condition', async ({ page, re
   );
   const subs = await res.json();
   expect(subs).toHaveLength(1);
-  expect(subs[0].values).toMatchObject({ [nameId]: 'Ada Lovelace' });
-  expect(subs[0].values).not.toHaveProperty(conditionalId);
+  expect(subs[0].values).toMatchObject({ [ids[nameId]]: 'Ada Lovelace' });
+  expect(subs[0].values).not.toHaveProperty(ids[conditionalId]);
 
   await deleteForm(session, formId);
 });
@@ -308,7 +312,7 @@ test('submits a form mixing display-only elements with every question type', asy
   );
   const groupId = uuid();
   const session = await loginApi(request);
-  const formId = await createForm(
+  const { id: formId, ids } = await importForm(
     session,
     makeForm(
       formName,
@@ -348,10 +352,10 @@ test('submits a form mixing display-only elements with every question type', asy
   );
   const subs = await res.json();
   expect(subs).toHaveLength(1);
-  expect(subs[0].values).toMatchObject({ [nameId]: 'Ada Lovelace' });
-  for (const id of displayIds) expect(subs[0].values).not.toHaveProperty(id);
+  expect(subs[0].values).toMatchObject({ [ids[nameId]]: 'Ada Lovelace' });
+  for (const id of displayIds) expect(subs[0].values).not.toHaveProperty(ids[id]);
   for (const id of Object.keys(subs[0].values)) {
-    expect([nameId, ...optionalIds.values()]).toContain(id);
+    expect([nameId, ...optionalIds.values()].map((seeded) => ids[seeded])).toContain(id);
   }
 
   await deleteForm(session, formId);
@@ -396,7 +400,7 @@ test('enforces required fields nested inside groups', async ({ page, request }) 
 test('picks a scale value from its radio group', async ({ page, request }) => {
   const scaleId = uuid();
   const session = await loginApi(request);
-  const formId = await createForm(
+  const { id: formId, ids } = await importForm(
     session,
     makeForm(
       uniqueName('runner-scale'),
@@ -428,7 +432,7 @@ test('picks a scale value from its radio group', async ({ page, request }) => {
     headers: { Authorization: `Bearer ${session.token}` },
   });
   const subs = (await res.json()) as { values: Record<string, unknown> }[];
-  expect(subs[0].values).toMatchObject({ [scaleId]: 8 });
+  expect(subs[0].values).toMatchObject({ [ids[scaleId]]: 8 });
 
   await deleteForm(session, formId);
 });

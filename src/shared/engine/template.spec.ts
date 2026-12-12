@@ -5,6 +5,7 @@ import {
   choiceValueFromLabels,
   interpolateTemplate,
   parseTemplate,
+  renameTemplateReferences,
   templateReferences,
   templateValues,
 } from './expression/template';
@@ -28,6 +29,7 @@ describe('interpolateTemplate', () => {
     expect(interpolateTemplate('{{first_name | upper}}', values)).toBe('ALICE');
     expect(interpolateTemplate('{{first_name | lower}}', values)).toBe('alice');
     expect(interpolateTemplate('{{amount | number:1}}', values)).toBe('50.0');
+    expect(interpolateTemplate('{{ amount | currency: eur }}', values)).toBe('€49.99');
   });
 
   it('handles multiple interpolations', () => {
@@ -96,5 +98,27 @@ describe('parseTemplate', () => {
       { kind: 'ref', value: 'name' },
       { kind: 'text', value: '!' },
     ]);
+  });
+});
+
+describe('renameTemplateReferences', () => {
+  it('renames known references and keeps filters, spacing and other text', () => {
+    expect(
+      renameTemplateReferences('Hi {{ name | upper }}, {{price|currency:EUR}} {{other}}', {
+        name: 'q_1',
+        price: 'q_2',
+      }),
+    ).toBe('Hi {{ q_1 | upper }}, {{q_2|currency:EUR}} {{other}}');
+  });
+
+  it('leaves the same word outside a pipe alone', () => {
+    expect(renameTemplateReferences('name: {{ name }}', { name: 'q_1' })).toBe('name: {{ q_1 }}');
+  });
+
+  it('leaves long malformed text unchanged without backtracking', () => {
+    const text = '{{name|number:' + ' '.repeat(50_000) + '{{name|number:'.repeat(5_000);
+    const started = performance.now();
+    expect(renameTemplateReferences(text, { name: 'q_1' })).toBe(text);
+    expect(performance.now() - started).toBeLessThan(500);
   });
 });

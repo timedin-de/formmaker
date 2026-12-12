@@ -1,5 +1,6 @@
 import { describe, expect, it } from 'vitest';
 import { evalExpression, type EvalContext } from './expression/evaluator';
+import { ExpressionSyntaxError, renameReferences } from './expression/lexer';
 import { parse } from './expression/parser';
 import { collectReferences } from './expression/parser';
 
@@ -157,5 +158,31 @@ describe('ExpressionEvaluator', () => {
   it('evaluates nested expression', () => {
     const ctx: EvalContext = { x: 2, y: 3 };
     expect(evalExpression('(x + y) * (x - 1)', ctx)).toBe(5);
+  });
+});
+
+describe('renameReferences', () => {
+  const names = { age: 'q_1', sum: 'q_2', limit: 'q_3' };
+
+  it('renames field references and keeps spacing and everything else as written', () => {
+    expect(renameReferences('age  >=18 and (limit* age)', names)).toBe('q_1  >=18 and (q_3* q_1)');
+  });
+
+  it('leaves strings, keywords, numbers and called functions alone', () => {
+    expect(renameReferences('sum(age, \'age\') == true or "limit" != null', names)).toBe(
+      'sum(q_1, \'age\') == true or "limit" != null',
+    );
+  });
+
+  it('renames a field named like a function where it is not called', () => {
+    expect(renameReferences('sum + sum(1)', names)).toBe('q_2 + sum(1)');
+  });
+
+  it('does not treat names that only start with a known name as references', () => {
+    expect(renameReferences('ages + age_limit', names)).toBe('ages + age_limit');
+  });
+
+  it('throws for an expression it cannot tokenize', () => {
+    expect(() => renameReferences("age == 'open", names)).toThrow(ExpressionSyntaxError);
   });
 });

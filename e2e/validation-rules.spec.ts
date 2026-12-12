@@ -1,9 +1,9 @@
 import { expect, test, type Page } from './fixtures';
 import {
   type ApiSession,
-  createForm,
   deleteForm,
   getForm,
+  importForm,
   login,
   loginApi,
   makeForm,
@@ -39,16 +39,17 @@ async function storedRules(session: ApiSession, formId: string, id: string) {
 }
 
 test('creates, edits and removes validation rules on the server', async ({ page, request }) => {
-  const nameId = uuid();
+  const seededNameId = uuid();
   const session = await loginApi(request);
-  const formId = await createForm(
+  const { id: formId, ids } = await importForm(
     session,
     makeForm(
       uniqueName('validation-rules'),
-      [{ title: 'Details', children: [nameId] }],
-      [seedField('text', nameId, 'Name')],
+      [{ title: 'Details', children: [seededNameId] }],
+      [seedField('text', seededNameId, 'Name')],
     ),
   );
+  const nameId = ids[seededNameId];
 
   // The messages of errors logged to the console, read from the error objects: Firefox
   // logs `ERROR Error` without the message. Only the one checked below matters: other

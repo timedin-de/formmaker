@@ -1,4 +1,7 @@
 import * as z from 'zod/mini';
+import { ExpressionSyntaxError } from '../engine/expression/lexer';
+import { parse } from '../engine/expression/parser';
+import { elementReferenceSites } from '../engine/references';
 import { catchFn, type CatchFnResult } from '../helper';
 import {
   documentIssues,
@@ -191,6 +194,31 @@ export function stripFormOwnership(value: unknown): unknown {
   return form;
 }
 
+/** Reports every expression of `form` that cannot be parsed, at its path. */
+function checkExpressions(form: FormDocument, ctx: z.core.$RefinementCtx): void {
+  for (const el of Object.values(form.elements)) {
+    for (const site of elementReferenceSites(el)) {
+      if (site.kind !== 'expression' || !site.value.trim()) continue;
+      const { error } = catchFn(() => parse(site.value));
+      if (error instanceof ExpressionSyntaxError) {
+        ctx.addIssue({
+          code: 'custom',
+          message: error.message,
+          path: ['elements', el.id, ...site.path],
+        });
+      } else if (error) {
+        throw error;
+      }
+    }
+  }
+}
+
+/**
+ * A form file to import. Its expressions must parse, because import renames the
+ * references in them (see `regenerateIds`); stored forms are not held to that.
+ */
+export const importFormSchema = formDefinitionSchema.check(z.superRefine(checkExpressions));
+
 export function parseFormData(json: string): CatchFnResult<FormDefinition> {
-  return catchFn(() => formDefinitionSchema.parse(stripFormOwnership(JSON.parse(json))));
+  return catchFn(() => importFormSchema.parse(stripFormOwnership(JSON.parse(json))));
 }
