@@ -3,13 +3,13 @@ import {
   type ApiSession,
   createForm,
   deleteForm,
+  elementId,
   getForm,
   login,
   loginApi,
   makeForm,
   seedField,
   uniqueName,
-  uuid,
 } from './helpers';
 
 interface StoredRule {
@@ -39,7 +39,7 @@ async function storedRules(session: ApiSession, formId: string, id: string) {
 }
 
 test('creates, edits and removes validation rules on the server', async ({ page, request }) => {
-  const nameId = uuid();
+  const nameId = elementId();
   const session = await loginApi(request);
   const formId = await createForm(
     session,

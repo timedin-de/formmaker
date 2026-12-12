@@ -1,3 +1,5 @@
+import { NAME_PART_RE } from '@shared/model';
+
 export type Token =
   | { type: 'num'; value: number }
   | { type: 'str'; value: string }
@@ -103,7 +105,7 @@ export function tokenize(src: string): Token[] {
     // identifiers / keywords
     if (/[A-Za-z_]/.test(ch)) {
       let j = i + 1;
-      while (j < n && /[A-Za-z0-9_.-]/.test(src[j])) j += 1;
+      while (j < n && NAME_PART_RE.test(src[j])) j += 1;
       const word = src.slice(i, j);
       const lower = word.toLowerCase();
       const kw = Object.hasOwn(KEYWORD_OPS, lower) ? KEYWORD_OPS[lower] : undefined;

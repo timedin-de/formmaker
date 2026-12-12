@@ -5,6 +5,7 @@ import {
   type ChoiceOption,
   type DateElement,
   DEFAULT_TIME_INTERVAL,
+  ELEMENT_ID_RE,
   ELEMENT_TYPES,
   type ElementBase,
   type ElementDefinition,
@@ -33,7 +34,14 @@ import { defaultValueableSchema, defaultValueDefSchema } from './defaultValue';
 import { validationRuleSchema } from './validations';
 
 const elementBaseSchema = z.strictObject({
-  id: z.string(),
+  id: z
+    .string()
+    .check(
+      z.regex(
+        ELEMENT_ID_RE,
+        'Element ids start with a letter and contain only letters, digits and _',
+      ),
+    ),
   type: z.enum(ELEMENT_TYPES),
   label: z.string(),
   description: z._default(z.string(), ''),

@@ -3,6 +3,7 @@ import {
   countSubmissions,
   createForm,
   deleteForm,
+  elementId,
   login,
   loginApi,
   makeForm,
@@ -19,8 +20,8 @@ test('fills a multi-page form from its public share link and stores the submissi
   request,
 }) => {
   const formName = uniqueName('runner');
-  const nameId = uuid();
-  const ageId = uuid();
+  const nameId = elementId();
+  const ageId = elementId();
   const session = await loginApi(request);
   const formId = await createForm(
     session,
@@ -63,7 +64,7 @@ test('fills a multi-page form from its public share link and stores the submissi
 
 test('a draft is only previewed, never run, even by its owner', async ({ page, request }) => {
   const formName = uniqueName('draft');
-  const nameId = uuid();
+  const nameId = elementId();
   const session = await loginApi(request);
   const formId = await createForm(
     session,
@@ -107,8 +108,8 @@ test('a draft is only previewed, never run, even by its owner', async ({ page, r
 
 test('submits when a required field is hidden by a condition', async ({ page, request }) => {
   const formName = uniqueName('runner-hidden');
-  const nameId = uuid();
-  const conditionalId = uuid();
+  const nameId = elementId();
+  const conditionalId = elementId();
   const session = await loginApi(request);
   const formId = await createForm(
     session,
@@ -153,8 +154,8 @@ test('blocks submission while a revealed required field is still empty', async (
   request,
 }) => {
   const formName = uniqueName('runner-revealed');
-  const triggerId = uuid();
-  const conditionalId = uuid();
+  const triggerId = elementId();
+  const conditionalId = elementId();
   const session = await loginApi(request);
   const formId = await createForm(
     session,
@@ -189,7 +190,7 @@ test('blocks submission while a revealed required field is still empty', async (
 });
 
 test('clears a picked single-choice answer', async ({ page, request }) => {
-  const choiceId = uuid();
+  const choiceId = elementId();
   const session = await loginApi(request);
   const formId = await createForm(
     session,
@@ -223,8 +224,8 @@ test('shows a question when a multi-choice answer is exactly the listed options'
   page,
   request,
 }) => {
-  const multiId = uuid();
-  const dependentId = uuid();
+  const multiId = elementId();
+  const dependentId = elementId();
   const [a, b, c] = [uuid(), uuid(), uuid()];
   const session = await loginApi(request);
   const formId = await createForm(
@@ -288,8 +289,8 @@ test('submits a form mixing display-only elements with every question type', asy
   request,
 }) => {
   const formName = uniqueName('runner-mixed');
-  const nameId = uuid();
-  const displayIds = [uuid(), uuid(), uuid(), uuid(), uuid()];
+  const nameId = elementId();
+  const displayIds = [elementId(), elementId(), elementId(), elementId(), elementId()];
   const optionalIds = new Map(
     [
       'longText',
@@ -304,9 +305,9 @@ test('submits a form mixing display-only elements with every question type', asy
       'scale',
       'file',
       'signature',
-    ].map((type) => [type, uuid()]),
+    ].map((type) => [type, elementId()]),
   );
-  const groupId = uuid();
+  const groupId = elementId();
   const session = await loginApi(request);
   const formId = await createForm(
     session,
@@ -359,8 +360,8 @@ test('submits a form mixing display-only elements with every question type', asy
 
 test('enforces required fields nested inside groups', async ({ page, request }) => {
   const formName = uniqueName('runner-group');
-  const groupId = uuid();
-  const memberId = uuid();
+  const groupId = elementId();
+  const memberId = elementId();
   const session = await loginApi(request);
   const formId = await createForm(
     session,
@@ -394,7 +395,7 @@ test('enforces required fields nested inside groups', async ({ page, request }) 
 });
 
 test('picks a scale value from its radio group', async ({ page, request }) => {
-  const scaleId = uuid();
+  const scaleId = elementId();
   const session = await loginApi(request);
   const formId = await createForm(
     session,

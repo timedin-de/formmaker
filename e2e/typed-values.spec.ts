@@ -2,13 +2,13 @@ import { expect, test, type Page } from './fixtures';
 import {
   createForm,
   deleteForm,
+  elementId,
   getForm,
   login,
   loginApi,
   makeForm,
   seedField,
   uniqueName,
-  uuid,
 } from './helpers';
 
 async function selectRow(page: Page, label: string): Promise<void> {
@@ -25,11 +25,11 @@ test('enters defaults and condition values with the control of the question type
   page,
   request,
 }) => {
-  const ageId = uuid();
-  const startId = uuid();
-  const agreeId = uuid();
-  const signId = uuid();
-  const noteId = uuid();
+  const ageId = elementId();
+  const startId = elementId();
+  const agreeId = elementId();
+  const signId = elementId();
+  const noteId = elementId();
   const session = await loginApi(request);
   const formId = await createForm(
     session,

@@ -3,13 +3,13 @@ import { expect, test, type Page } from './fixtures';
 import {
   createForm,
   deleteForm,
+  elementId,
   getForm,
   login,
   loginApi,
   makeForm,
   seedField,
   uniqueName,
-  uuid,
 } from './helpers';
 
 async function selectRow(page: Page, label: string): Promise<void> {
@@ -22,7 +22,7 @@ test('keeps a failed edit, offers a backup and sends it again on request', async
   page,
   request,
 }) => {
-  const nameId = uuid();
+  const nameId = elementId();
   const session = await loginApi(request);
   const formId = await createForm(
     session,
@@ -89,7 +89,7 @@ test('sends a waiting edit when leaving right after it and asks once it fails', 
   page,
   request,
 }) => {
-  const nameId = uuid();
+  const nameId = elementId();
   const session = await loginApi(request);
   const formId = await createForm(
     session,

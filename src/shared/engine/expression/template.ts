@@ -1,8 +1,10 @@
 import { isChoice } from '@shared/helper';
-import { type ElementDefinition, type FieldValue } from '@shared/model';
+import { ELEMENT_ID_PATTERN, type ElementDefinition, type FieldValue } from '@shared/model';
 
-const TEMPLATE_PATTERN =
-  /\{\{\s*([A-Za-z][A-Za-z0-9_.-]*)\s*(?:\|\s*([A-Za-z]+)(?:\s*:\s*([^}]*))?)?\s*\}\}/g;
+const TEMPLATE_PATTERN = new RegExp(
+  String.raw`\{\{\s*(${ELEMENT_ID_PATTERN})\s*(?:\|\s*([A-Za-z]+)(?:\s*:\s*([^}]*))?)?\s*\}\}`,
+  'g',
+);
 
 type TemplateFilter = (value: FieldValue, arg: string | undefined) => string;
 
