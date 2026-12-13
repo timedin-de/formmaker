@@ -36,6 +36,11 @@
   text-decoration: none;
   cursor: pointer;
 
+  .brand-mark {
+    width: 26px;
+    height: 26px;
+  }
+
   .wordmark {
     font-weight: 650;
     font-size: 16px;
@@ -45,6 +50,14 @@
   .wordmark-accent {
     color: var(--fm-text-muted);
     font-weight: 500;
+  }
+
+  @media (max-width: 550px) {
+    margin-right: 4px;
+
+    .wordmark {
+      @include mixins.visually-hidden;
+    }
   }
 }
 
@@ -100,9 +113,6 @@ nav {
 }
 
 @media (max-width: 550px) {
-  .brand {
-    display: none;
-  }
   .btn-label {
     @include mixins.visually-hidden;
   }
