@@ -26,10 +26,13 @@
       <button mat-menu-item (click)="showTextModal.set(true)">
         <mat-icon svgIcon="text_snippet"></mat-icon> {{ i18n.t('landing.import.text') }}
       </button>
+      <button mat-menu-item (click)="showGoogleModal.set(true)">
+        <mat-icon svgIcon="text_snippet"></mat-icon> {{ i18n.t('landing.import.gforms') }}
+      </button>
     </mat-menu>
     @if (showTextModal()) {
       <fm-form-import-modal (formSubmit)="importText($event)"></fm-form-import-modal>
-    }
+    } @else if (showGoogleModal()) {}
     <input
       #fileInput
       type="file"

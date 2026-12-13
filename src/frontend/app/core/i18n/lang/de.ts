@@ -39,6 +39,7 @@ const de: typeof en = {
   'landing.import.more': 'Weitere Importoptionen',
   'landing.import.file': 'Von Datei importieren',
   'landing.import.text': 'Aus Text importieren',
+  'landing.import.gforms': 'Aus Google Forms importieren',
   'landing.import.title': 'Formular aus Text importieren',
   'landing.import.placeholder': 'FormDefinition-JSON hier einfügen',
   'landing.import.cancel': 'Abbrechen',

@@ -49,6 +49,8 @@ export class LandingComponent {
   private readonly importService = inject(FormImportService);
 
   protected showTextModal = signal(false);
+  protected showGoogleModal = signal(false);
+
   /** The form whose deletion the confirm dialog asks about. */
   protected readonly pendingDelete = signal<PendingDelete | null>(null);
   /**

@@ -36,6 +36,8 @@ const en = {
   'landing.import.more': 'More import options',
   'landing.import.file': 'Import from File',
   'landing.import.text': 'Import from text',
+  'landing.import.gforms': 'Import from Google Forms',
+
   'landing.import.title': 'Import form from text',
   'landing.import.placeholder': 'Paste a FormDefinition JSON here',
   'landing.import.cancel': 'Cancel',
