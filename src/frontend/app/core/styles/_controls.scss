@@ -1,0 +1,50 @@
+// Inline SVGs sit on the text baseline and ride a few pixels high; block centers them.
+.mat-icon {
+  > svg {
+    display: block;
+  }
+}
+
+// Same in icon buttons (inline-block): Firefox and WebKit set the icon 2px below center.
+.mat-mdc-icon-button {
+  > .mat-icon {
+    display: block;
+  }
+}
+
+// ─── Split button ───────────────────────────────────────────────────────────────────────
+// `<div class="fm-split-button">` + main button + `.fm-split-toggle` (menu trigger): one
+// key-cap with a hairline divider, main action left, a chevron for more options right.
+.fm-split-button {
+  display: inline-flex;
+  border-radius: 8px;
+  box-shadow: 0 1px 2px light-dark(rgb(16 24 40 / 5%), rgb(0 0 0 / 40%));
+
+  > .mat-mdc-button-base {
+    box-shadow: none !important;
+
+    // When the split button is stretched, the main part takes the room, not the chevron.
+    &:first-child {
+      flex: 1;
+      border-start-end-radius: 0;
+      border-end-end-radius: 0;
+    }
+  }
+
+  > .fm-split-toggle {
+    min-width: 0;
+    margin-inline-start: -1px;
+    padding-inline: 8px;
+    border-start-start-radius: 0;
+    border-end-start-radius: 0;
+
+    .mat-icon {
+      margin: 0;
+    }
+  }
+}
+
+// ─── Cards ──────────────────────────────────────────────────────────────────────────────
+.mat-mdc-card-title {
+  line-height: 1.35 !important;
+}

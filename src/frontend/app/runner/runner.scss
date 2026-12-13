@@ -11,11 +11,12 @@
 .info {
   display: flex;
   flex-direction: column;
-  gap: 2px;
+  gap: 1px;
   min-width: 0;
 }
 .name {
-  font-weight: 500;
+  font-weight: 600;
+  font-size: 14px;
   overflow: hidden;
   text-overflow: ellipsis;
   white-space: nowrap;
@@ -54,7 +55,7 @@
   }
 }
 .waiting {
-  padding: 48px;
+  padding: 64px 48px;
   text-align: center;
   color: var(--mat-sys-on-surface-variant);
 }
@@ -64,8 +65,8 @@
   flex-direction: column;
   align-items: center;
   justify-content: center;
-  gap: 8px;
-  padding: 40px 20px;
+  gap: 6px;
+  padding: 48px 20px;
   text-align: center;
 
   h1 {
@@ -73,8 +74,8 @@
   }
 
   p {
-    margin: 0 0 16px;
-    color: var(--mat-sys-on-surface-variant);
+    margin: 0 0 20px;
+    max-width: 46ch;
   }
 }
 .tick {
@@ -85,7 +86,7 @@
 }
 .thanks-actions {
   display: flex;
-  gap: 12px;
+  gap: 8px;
 
   @media (max-width: 600px) {
     flex-wrap: wrap;
@@ -98,7 +99,7 @@
   max-width: 760px;
   width: 100%;
   margin: 0 auto;
-  padding: 28px 20px 40px;
+  padding: 32px 20px 56px;
   box-sizing: border-box;
   display: flex;
   flex-direction: column;
@@ -116,6 +117,7 @@
   .subtitle {
     color: var(--mat-sys-on-surface-variant);
     margin: 0;
+    font-size: 14.5px;
 
     // Markdown arrives via [innerHTML] and carries no encapsulation attribute.
     ::ng-deep p {
@@ -125,7 +127,7 @@
 }
 .nav {
   display: flex;
-  gap: 12px;
+  gap: 8px;
   padding: 20px 0 0;
 
   @media (max-width: 600px) {

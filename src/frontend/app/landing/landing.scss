@@ -1,5 +1,3 @@
-@use '../core/styles/mixins.scss';
-
 .head {
   display: flex;
   justify-content: space-between;
@@ -65,29 +63,34 @@
 
 .cards {
   display: grid;
-  grid-template-columns: repeat(auto-fill, minmax(340px, 1fr));
-  gap: 16px;
-  padding: 16px 32px 48px;
+  grid-template-columns: repeat(auto-fill, minmax(min(100%, 340px), 1fr));
+  gap: 18px;
+  padding: 20px 32px 56px;
+
+  @media (max-width: 560px) {
+    padding: 12px 16px 32px;
+    grid-template-columns: minmax(0, 1fr);
+  }
 }
 
 .card {
   border-radius: 16px;
+  position: relative;
+  overflow: hidden;
   border: 1px solid var(--mat-sys-outline-variant);
   background: var(--mat-sys-surface);
   transition:
-    transform 0.15s ease,
     box-shadow 0.15s ease,
     border-color 0.15s ease;
 
   &:hover {
-    transform: translateY(-3px);
     box-shadow: 0 8px 24px rgba(0, 0, 0, 0.07);
     border-color: var(--mat-sys-outline);
   }
 
   mat-card-header {
     min-width: 0;
-    padding-top: 16px;
+    padding: 20px 20px 0;
   }
 
   .form-card-text {
@@ -139,32 +142,69 @@
     text-wrap: nowrap;
     text-overflow: ellipsis;
     overflow: hidden;
-    font-size: 16px;
-    font-weight: 600;
   }
 
   mat-card-subtitle {
     margin-top: 4px;
   }
 
+  // Side by side the actions sit at the end (`align="end"`), the Material card convention.
+  // Narrow cards spread them instead (container query below). Never centered.
   mat-card-actions {
-    padding: 12px 12px 14px;
     display: flex;
-    gap: 4px;
+    container-type: inline-size;
     justify-content: flex-end;
+    margin-top: 16px;
+    padding: 6px 8px;
+
+    .mat-mdc-button-base {
+      margin: 0;
+    }
+  }
+
+  // Actions appear only on the card being hovered or tabbed into, so a grid of cards doesn't
+  // repeat the same row of buttons. Opacity (not display/visibility) keeps them focusable.
+  // Touch screens have no hover, so they always show the actions.
+  @media (hover: hover) {
+    // Also stays while its "More actions" menu is open (focus then sits in the overlay).
+    &:not(:hover, :focus-within, :has([aria-expanded='true'])) {
+      mat-card-actions {
+        opacity: 0;
+      }
+    }
   }
 }
 
-.form-action,
-.actions {
-  flex-wrap: wrap;
+// Delete in a card's "More actions" menu (the menu template is this component's).
+.danger {
+  --mat-menu-item-label-text-color: var(--mat-sys-error);
+  --mat-menu-item-icon-color: var(--mat-sys-error);
+}
+
+// Narrow cards put each label under its icon (by the card's own width, any language, any
+// grid). The widest set side by side (German: Bearbeiten, Ergebnisse, Teilen + the menu
+// button) needs ~387px; below that the buttons would shrink and clip their labels.
+@container (max-width: 400px) {
+  .form-action {
+    --mat-button-text-container-height: auto;
+    --mat-button-text-with-icon-horizontal-padding: 10px;
+    --mat-button-text-icon-spacing: 0;
+    --mat-button-text-icon-offset: 0;
+    --mat-button-text-label-text-size: 12px;
+    // Stacked like a toolbar or navigation bar, the actions share the row evenly.
+    flex: 1;
+    flex-direction: column;
+    gap: 2px;
+    padding-block: 8px;
+    line-height: 16px;
+  }
 }
 
 .loading {
   display: flex;
   flex-direction: column;
   align-items: center;
-  gap: 16px;
+  gap: 14px;
   margin: 32px;
   padding: 56px 32px;
   color: var(--mat-sys-on-surface-variant);
@@ -173,21 +213,21 @@
   .spinners {
     display: flex;
     justify-content: center;
-    gap: 12px;
+    gap: 6px;
 
     div {
       border-radius: 50%;
-      height: 30px;
-      width: 30px;
+      height: 8px;
+      width: 8px;
       background: var(--mat-sys-primary);
-      animation: spinner 2.2s ease-in-out infinite;
+      animation: spinner 1.2s ease-in-out infinite;
 
       &:nth-child(2) {
-        animation-delay: 0.2s;
+        animation-delay: 0.15s;
       }
 
       &:nth-child(3) {
-        animation-delay: 0.4s;
+        animation-delay: 0.3s;
       }
 
       @media (prefers-reduced-motion: reduce) {
@@ -201,12 +241,10 @@
   0%,
   80%,
   100% {
-    transform: scale(0.3);
-    opacity: 0.4;
+    opacity: 0.25;
   }
 
   40% {
-    transform: scale(1);
     opacity: 1;
   }
 }
@@ -230,11 +268,5 @@
   .empty {
     margin: 16px;
     padding: 40px 20px;
-  }
-}
-
-@media (max-width: 450px) {
-  .form-action .btn-label {
-    @include mixins.visually-hidden;
   }
 }

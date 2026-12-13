@@ -184,9 +184,16 @@ describe('LandingComponent actions', () => {
     await vi.waitFor(() => expect(fixture.componentInstance.forms()).toHaveLength(2));
     await fixture.whenStable();
 
-    const links = [...(fixture.nativeElement as HTMLElement).querySelectorAll('.card')].map(
-      (card) => card.querySelector('.form-action')?.textContent?.trim(),
-    );
+    // Both live first in each card's "More actions" menu.
+    const links: (string | undefined)[] = [];
+    for (const card of (fixture.nativeElement as HTMLElement).querySelectorAll('.card')) {
+      card.querySelector<HTMLButtonElement>('[aria-haspopup="menu"]')?.click();
+      await fixture.whenStable();
+      const panels = document.querySelectorAll('.mat-mdc-menu-panel');
+      links.push(panels[panels.length - 1]?.querySelector('[mat-menu-item]')?.textContent?.trim());
+      document.dispatchEvent(new KeyboardEvent('keydown', { key: 'Escape' }));
+      await fixture.whenStable();
+    }
     expect(links).toEqual([i18n.t('landing.preview'), i18n.t('landing.fill')]);
   });
 
@@ -360,21 +367,5 @@ describe('LandingComponent actions', () => {
     expect(component['pendingDelete']()).toBeNull();
     expect(deleteForm).toHaveBeenCalledWith('1');
     expect(listForms).toHaveBeenCalledTimes(1);
-  });
-
-  it('opens the menu on hover and closes it shortly after leaving', () => {
-    vi.useFakeTimers();
-    const trigger = { openMenu: vi.fn(), closeMenu: vi.fn() };
-    component.mouseEnter(trigger);
-    expect(trigger.openMenu).toHaveBeenCalled();
-
-    component.mouseLeave(trigger);
-    component.mouseEnter(trigger); // cancels the pending close
-    vi.advanceTimersByTime(100);
-    expect(trigger.closeMenu).not.toHaveBeenCalled();
-
-    component.mouseLeave(trigger);
-    vi.advanceTimersByTime(100);
-    expect(trigger.closeMenu).toHaveBeenCalledTimes(1);
   });
 });
