@@ -82,11 +82,12 @@ test('a draft is only previewed, never run, even by its owner', async ({ page, r
   try {
     await login(page);
 
-    // The landing card says it's a draft and offers the preview instead of filling it in.
+    // The landing card says it's a draft; its menu offers the preview instead of filling it in.
     const card = page.locator('.card', { hasText: formName });
     await expect(card.locator('.status')).toHaveText('Draft');
-    await expect(card.getByRole('button', { name: 'Fill' })).toHaveCount(0);
-    await card.getByRole('button', { name: 'Preview' }).click();
+    await card.getByRole('button', { name: 'More actions' }).click();
+    await expect(page.getByRole('menuitem', { name: 'Open form' })).toHaveCount(0);
+    await page.getByRole('menuitem', { name: 'Preview' }).click();
 
     // The preview says up front, and again after submitting, that nothing is sent.
     await page.waitForURL(`/builder/preview/${formId}`);

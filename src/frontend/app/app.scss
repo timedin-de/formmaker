@@ -10,16 +10,12 @@
   position: sticky;
   top: 0;
   z-index: 20;
-  background: var(--mat-sys-surface);
-  border-bottom: 1px solid var(--mat-sys-outline-variant);
-  box-shadow: 0 1px 3px rgba(0, 0, 0, 0.04);
-
+  gap: 4px;
+  height: 56px;
+  padding-inline: 20px;
   @media (max-width: 700px) {
-    flex-wrap: wrap;
-    height: auto;
-    min-height: 64px;
-    row-gap: 2px;
-    padding-inline: 12px;
+    gap: 0;
+    padding-inline: 8px;
   }
 }
 
@@ -30,11 +26,15 @@
   margin-right: 28px;
   color: var(--mat-sys-primary);
   cursor: pointer;
+
+  .wordmark-accent {
+    color: var(--mat-sys-on-surface-variant);
+  }
 }
 
 nav {
   display: flex;
-  gap: 4px;
+  gap: 2px;
   min-width: 0;
 
   a {
@@ -42,9 +42,25 @@ nav {
     font-weight: 500;
     font-size: 13px;
 
+    @media (max-width: 550px) {
+      min-width: 0;
+      padding-inline: 8px;
+    }
+
+    // Active page: an Ink rule on the header's bottom edge, like a tab.
     &.active {
-      background: var(--mat-sys-secondary-container);
-      color: var(--mat-sys-on-secondary-container);
+      --mat-button-text-label-text-color: var(--mat-sys-on-surface);
+
+      &::after {
+        content: '';
+        position: absolute;
+        left: 10px;
+        right: 10px;
+        bottom: -10px;
+        height: 2px;
+        border-radius: 2px 2px 0 0;
+        background: var(--mat-sys-primary);
+      }
     }
   }
 }
@@ -55,14 +71,15 @@ nav {
   flex-direction: column;
 }
 
-:host {
-  display: block;
-}
-
 .buttons {
   margin-inline-start: auto;
   display: inline-flex;
   align-items: center;
+  gap: 2px;
+
+  .top-button {
+    --mat-button-text-label-text-color: var(--mat-sys-on-surface-variant);
+  }
 }
 
 @media (max-width: 550px) {
@@ -71,5 +88,15 @@ nav {
   }
   .btn-label {
     @include mixins.visually-hidden;
+  }
+
+  // Icon-only now: drop Material's 64px minimum so they're as compact as icon buttons.
+  .top-button {
+    min-width: 0;
+    padding-inline: 8px;
+
+    .mat-icon {
+      margin: 0;
+    }
   }
 }
