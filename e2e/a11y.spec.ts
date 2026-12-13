@@ -89,6 +89,17 @@ async function selectRow(page: Page, label: string): Promise<void> {
     .click();
 }
 
+/**
+ * Opens the example form for filling in and waits for its signature pad. The pad is deferred, and
+ * its button is in the DOM shortly before its text is, which axe reports as a nameless button.
+ */
+async function openExampleForm(page: Page, url: string): Promise<void> {
+  await page.goto(url);
+  await expect(
+    page.locator('fm-signature-pad').getByRole('button', { name: 'Clear' }),
+  ).toBeVisible();
+}
+
 test.describe('accessibility', () => {
   test.skip(
     ({ browserName }) => browserName !== 'chromium',
@@ -174,20 +185,27 @@ test.describe('accessibility', () => {
 
   test.describe('runner', () => {
     test('first page of the example form', async ({ page }) => {
-      await page.goto(`/runner/${formId}`);
+      await openExampleForm(page, `/runner/${formId}`);
       await expect(page.locator('input, textarea').first()).toBeVisible();
       await expectNoViolations(page);
     });
 
     test('example form with every conditional field revealed', async ({ page }) => {
-      await page.goto(`/runner/${formId}`);
+      await openExampleForm(page, `/runner/${formId}`);
       await page.getByLabel('Quantity (text, numeric input)').fill('12');
       await expect(page.getByLabel('Bio')).toBeVisible();
       await expectNoViolations(page);
     });
 
+    test('start-over confirmation', async ({ page }) => {
+      await openExampleForm(page, `/runner/${formId}`);
+      await page.getByRole('button', { name: 'Start over' }).click();
+      await expect(page.getByRole('alertdialog', { name: 'Start over?' })).toBeVisible();
+      await expectNoViolations(page);
+    });
+
     test('validation errors', async ({ page }) => {
-      await page.goto(`/runner/${formId}`);
+      await openExampleForm(page, `/runner/${formId}`);
       await page.getByLabel('Full name').fill('');
       await page.getByRole('button', { name: 'Submit' }).click();
       await expect(page.getByText('This field is required').first()).toBeVisible();
@@ -264,7 +282,7 @@ test.describe('accessibility', () => {
 
     test('builder preview with its note', async ({ page }) => {
       await login(page);
-      await page.goto(`/builder/preview/${formId}`);
+      await openExampleForm(page, `/builder/preview/${formId}`);
       await expect(page.getByRole('note')).toBeVisible();
       await expectNoViolations(page);
     });
