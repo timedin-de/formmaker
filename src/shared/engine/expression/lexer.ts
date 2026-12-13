@@ -1,3 +1,5 @@
+import { NAME_PART_RE } from '@shared/model';
+
 type TokenKind =
   | { type: 'num'; value: number }
   | { type: 'str'; value: string }
@@ -37,9 +39,10 @@ export function tokenize(src: string): Token[] {
   const fail = (msg: string, pos = i): never => {
     throw new ExpressionSyntaxError(msg, pos);
   };
-  // A token is emitted before `i` moves past it, so `i` is still its start.
+  /** Adds the token from `i` to `end` and moves past it. */
   const emit = (kind: TokenKind, end: number): void => {
     tokens.push({ ...kind, start: i, end });
+    i = end;
   };
 
   while (i < n) {
@@ -66,7 +69,6 @@ export function tokenize(src: string): Token[] {
       const value = Number(text);
       if (!Number.isFinite(value)) fail('Number overflow', i);
       emit({ type: 'num', value }, j);
-      i = j;
       continue;
     }
 
@@ -103,14 +105,13 @@ export function tokenize(src: string): Token[] {
       }
       if (!closed) fail('Unterminated string literal', i);
       emit({ type: 'str', value }, j);
-      i = j;
       continue;
     }
 
     // identifiers / keywords
     if (/[A-Za-z_]/.test(ch)) {
       let j = i + 1;
-      while (j < n && /[A-Za-z0-9_.-]/.test(src[j])) j += 1;
+      while (j < n && NAME_PART_RE.test(src[j])) j += 1;
       const word = src.slice(i, j);
       const lower = word.toLowerCase();
       const kw = Object.hasOwn(KEYWORD_OPS, lower) ? KEYWORD_OPS[lower] : undefined;
@@ -121,7 +122,6 @@ export function tokenize(src: string): Token[] {
       } else {
         emit({ type: 'ident', value: word }, j);
       }
-      i = j;
       continue;
     }
 
@@ -129,28 +129,23 @@ export function tokenize(src: string): Token[] {
     const two = src.slice(i, i + 2);
     if ((TWO_CHAR_OPS as readonly string[]).includes(two)) {
       emit({ type: 'op', value: two }, i + 2);
-      i += 2;
       continue;
     }
 
     if (ch === '(') {
       emit({ type: 'lparen' }, i + 1);
-      i += 1;
       continue;
     }
     if (ch === ')') {
       emit({ type: 'rparen' }, i + 1);
-      i += 1;
       continue;
     }
     if (ch === ',') {
       emit({ type: 'comma' }, i + 1);
-      i += 1;
       continue;
     }
     if ('+-*/%^<>=!~&|'.includes(ch)) {
       emit({ type: 'op', value: ch }, i + 1);
-      i += 1;
       continue;
     }
 

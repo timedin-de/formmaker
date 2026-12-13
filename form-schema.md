@@ -1,10 +1,15 @@
 # FormMaker Import Schema (`form.json`)
 
-Authoritative validator: `formDefinitionSchema` in `src/shared/schemas/form.ts`; imports go
-through `parseFormData(json)`. Every object is strict: an unknown key is an error. Missing
-optional keys get their defaults. `ownerId` / `owner` are dropped on import. All ids are
-plain strings (any unique value). A complete, valid example is [`example.json`](example.json)
-(a server test imports it).
+Authoritative validator: `importFormSchema` in `src/shared/schemas/form.ts`, used by
+`parseFormData(json)`. (Stored forms go through `formDefinitionSchema`, which only accepts
+generated element ids.) Every object is strict: an unknown key is an error. Missing
+optional keys get their defaults. `ownerId` / `owner` are dropped on import. Element ids
+are plain strings too, but to be referenced from both expressions and `{{…}}` pipes an id
+must start with a letter, consist of letters, digits and `_` (`first_name`) and not be one
+of `true`, `false`, `null`, `and`, `or`, `not`, which expressions read as keywords. In
+`first-name` the `-` is a minus. Page, option and validation rule ids are plain strings
+(any unique value). A complete, valid example is [`example.json`](example.json) (a server
+test imports it).
 
 Import gives the form, every page and every element a fresh generated id, so the ids in the
 file only have to be unique and consistent within it. Every reference to an element moves
@@ -178,7 +183,12 @@ Which rules a question type offers: `ValidationsByQuestionType` in
 Operators: `+ - * / % ^` , comparisons `== != ~= < <= > >=`, logic `&& || !`.
 Functions: `sum avg min max count round floor ceil abs concat length lower upper trim
 replace toText contains startsWith endsWith matches isEmpty isNotEmpty if coalesce now
-dateDiff yearsBetween msg required`. Identifiers = field ids (null when empty).
+dateDiff yearsBetween msg required`. Identifiers = field ids (null when empty); they
+start with a letter or `_` and consist of letters, digits and `_`, so `a-b` is a
+subtraction (`.` is reserved). `true`, `false`, `null` and, in any case, `and`, `or`,
+`not` are keywords, not identifiers. `{{…}}` pipes take the same names, except that
+they start with a letter and keywords are names there. Generated ids look like
+`q_0a1b2c3d4e5f4a6b8c7d9e0f1a2b3c4d`.
 `~=` = loose case-insensitive equality.
 
 ## Example

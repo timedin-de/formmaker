@@ -1,10 +1,12 @@
 import { isChoice } from '@shared/helper';
-import { type ElementDefinition, type FieldValue } from '@shared/model';
+import { NAME_PATTERN, type ElementDefinition, type FieldValue } from '@shared/model';
 
 // Each quantifier stops where the next part starts, and none runs past a brace, so matching
 // stays linear even on long malformed text. A filter argument is trimmed by `parseTemplate`.
-const TEMPLATE_PATTERN =
-  /\{\{\s*([A-Za-z][A-Za-z0-9_.-]*)\s*(?:\|\s*([A-Za-z]+)\s*(?::([^{}]*))?)?\}\}/g;
+const TEMPLATE_PATTERN = new RegExp(
+  String.raw`\{\{\s*(${NAME_PATTERN})\s*(?:\|\s*([A-Za-z]+)\s*(?::([^{}]*))?)?\}\}`,
+  'g',
+);
 
 type TemplateFilter = (value: FieldValue, arg: string | undefined) => string;
 

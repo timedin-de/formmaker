@@ -5,6 +5,7 @@ import { elementReferenceSites } from '../engine/references';
 import { catchFn, type CatchFnResult } from '../helper';
 import {
   documentIssues,
+  ELEMENT_ID_RE,
   ELEMENT_TYPES,
   FORM_SCHEMA_VERSION,
   FORM_STATUSES,
@@ -36,6 +37,18 @@ function checkDocument(form: FormDocument, ctx: z.core.$RefinementCtx): void {
   }
 }
 
+/** Reports every element whose id is not a generated one, see `ELEMENT_ID_RE`. */
+function checkElementIds(form: FormDocument, ctx: z.core.$RefinementCtx): void {
+  for (const [key, el] of Object.entries(form.elements)) {
+    if (ELEMENT_ID_RE.test(el.id)) continue;
+    ctx.addIssue({
+      code: 'custom',
+      message: 'Element ids are generated: q_ and a uuid without its -',
+      path: ['elements', key, 'id'],
+    });
+  }
+}
+
 const formOwnerSchema = z.strictObject({
   id: z.string(),
   email: z.string(),
@@ -58,6 +71,7 @@ const formDefinitionObject = z.strictObject({
 
 export const formDefinitionSchema = formDefinitionObject.check(
   z.superRefine(checkDocument),
+  z.superRefine(checkElementIds),
 ) satisfies z.ZodMiniType<FormDefinition>;
 
 export const formsDefinitionSchema = z.array(formDefinitionSchema);
@@ -214,10 +228,14 @@ function checkExpressions(form: FormDocument, ctx: z.core.$RefinementCtx): void 
 }
 
 /**
- * A form file to import. Its expressions must parse, because import renames the
- * references in them (see `regenerateIds`); stored forms are not held to that.
+ * A form file to import. Its element ids may be anything, because import replaces them
+ * (see `regenerateIds`). Its expressions must parse, because import renames the references
+ * in them; stored forms are not held to that.
  */
-export const importFormSchema = formDefinitionSchema.check(z.superRefine(checkExpressions));
+export const importFormSchema = formDefinitionObject.check(
+  z.superRefine(checkDocument),
+  z.superRefine(checkExpressions),
+) satisfies z.ZodMiniType<FormDefinition>;
 
 export function parseFormData(json: string): CatchFnResult<FormDefinition> {
   return catchFn(() => importFormSchema.parse(stripFormOwnership(JSON.parse(json))));

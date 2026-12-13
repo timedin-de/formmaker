@@ -1,7 +1,7 @@
 import { expect, test, type Page } from './fixtures';
 import {
-  type ApiSession,
   deleteForm,
+  elementId,
   getForm,
   importForm,
   login,
@@ -9,7 +9,7 @@ import {
   makeForm,
   seedField,
   uniqueName,
-  uuid,
+  type ApiSession,
 } from './helpers';
 
 interface StoredRule {
@@ -39,7 +39,7 @@ async function storedRules(session: ApiSession, formId: string, id: string) {
 }
 
 test('creates, edits and removes validation rules on the server', async ({ page, request }) => {
-  const seededNameId = uuid();
+  const seededNameId = elementId();
   const session = await loginApi(request);
   const { id: formId, ids } = await importForm(
     session,

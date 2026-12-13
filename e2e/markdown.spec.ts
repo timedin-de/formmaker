@@ -1,12 +1,20 @@
 import { test, expect } from './fixtures';
-import { createForm, deleteForm, loginApi, makeForm, seedField, uniqueName, uuid } from './helpers';
+import {
+  createForm,
+  deleteForm,
+  elementId,
+  loginApi,
+  makeForm,
+  seedField,
+  uniqueName,
+} from './helpers';
 
 test('renders markdown in page titles, subtitles and question labels/descriptions', async ({
   page,
   request,
 }) => {
   const formName = uniqueName('markdown');
-  const nameId = uuid();
+  const nameId = elementId();
   const session = await loginApi(request);
   const formId = await createForm(
     session,

@@ -30,16 +30,46 @@ export async function rewrite(
   table: 'forms' | 'submissions',
   change: (document: JsonObject) => boolean,
 ): Promise<void> {
-  const rows: { id: string; document: string }[] = await queryRunner.query(
-    `SELECT id, document FROM ${table}`,
-  );
-  for (const row of rows) {
-    const document = parse(row.document);
-    if (!document || !change(document)) continue;
-    await queryRunner.query(`UPDATE ${table} SET document = ? WHERE id = ?`, [
-      JSON.stringify(document),
-      row.id,
-    ]);
+  await rewriteRows(queryRunner, table, '', [], change);
+}
+
+/** Like `rewrite`, for the stored submissions of one form only. */
+export async function rewriteSubmissions(
+  queryRunner: QueryRunner,
+  formId: string,
+  change: (document: JsonObject) => boolean,
+): Promise<void> {
+  await rewriteRows(queryRunner, 'submissions', 'form_id = ? AND', [formId], change);
+}
+
+/** Rows read at a time: submissions may hold files, so a whole table may not fit in memory. */
+const BATCH_SIZE = 100;
+
+/** Rewrites the rows of `table` matching `where` (empty or ending in `AND`), a batch at a time. */
+async function rewriteRows(
+  queryRunner: QueryRunner,
+  table: 'forms' | 'submissions',
+  where: string,
+  params: unknown[],
+  change: (document: JsonObject) => boolean,
+): Promise<void> {
+  // Paged by id, so rows a batch rewrites are not read again.
+  let after = '';
+  for (;;) {
+    const rows: { id: string; document: string }[] = await queryRunner.query(
+      `SELECT id, document FROM ${table} WHERE ${where} id > ? ORDER BY id LIMIT ${BATCH_SIZE}`,
+      [...params, after],
+    );
+    for (const row of rows) {
+      const document = parse(row.document);
+      if (!document || !change(document)) continue;
+      await queryRunner.query(`UPDATE ${table} SET document = ? WHERE id = ?`, [
+        JSON.stringify(document),
+        row.id,
+      ]);
+    }
+    if (rows.length < BATCH_SIZE) return;
+    after = rows[rows.length - 1].id;
   }
 }
 

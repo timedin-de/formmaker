@@ -33,6 +33,7 @@ import { defaultValueableSchema, defaultValueDefSchema } from './defaultValue';
 import { validationRuleSchema } from './validations';
 
 const elementBaseSchema = z.strictObject({
+  // Stored forms only have generated ids, see `formDefinitionSchema`; imports may have any.
   id: z.string(),
   type: z.enum(ELEMENT_TYPES),
   label: z.string(),

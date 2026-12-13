@@ -1,3 +1,5 @@
+import { dict } from '@shared/helper';
+import { elementId } from '@shared/model';
 import { describe, expect, it } from 'vitest';
 import { evalExpression, type EvalContext } from './expression/evaluator';
 import { ExpressionSyntaxError, renameReferences } from './expression/lexer';
@@ -73,6 +75,19 @@ describe('ExpressionParser', () => {
     expect(e).toEqual({ type: 'unary', op: '-', operand: { type: 'identifier', name: 'x' } });
   });
 
+  it('reads a minus between names as a subtraction', () => {
+    expect(parse('price-tax')).toEqual({
+      type: 'binary',
+      op: '-',
+      left: { type: 'identifier', name: 'price' },
+      right: { type: 'identifier', name: 'tax' },
+    });
+  });
+
+  it('keeps the dot out of names', () => {
+    expect(() => parse('address.street')).toThrow(/Unexpected character '\.'/);
+  });
+
   it('collects references', () => {
     const refs = collectReferences(parse('(a + b) * c'));
     expect([...refs].sort()).toEqual(['a', 'b', 'c']);
@@ -86,6 +101,14 @@ describe('ExpressionEvaluator', () => {
     expect(evalExpression('10 / 3', {})).toBeCloseTo(3.333, 2);
     expect(evalExpression('10 % 3', {})).toBe(1);
     expect(evalExpression('2 ^ 3', {})).toBe(8);
+  });
+
+  it('subtracts generated ids written without spaces', () => {
+    const [a, b] = [elementId('q'), elementId('q')];
+    const context = dict<number>();
+    context[a] = 5;
+    context[b] = 2;
+    expect(evalExpression(`${a}-${b}`, context)).toBe(3);
   });
 
   it('ignores inherited object properties', () => {

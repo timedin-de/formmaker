@@ -6,9 +6,19 @@ import {
   type FormDocument,
   type GroupElement,
   type PageDefinition,
+  elementId,
   uuid,
 } from '@shared/model';
 import { createPage } from '@shared/model/form-factory';
+
+const namedIds = new Map<string, string>();
+
+/** The generated element id that stands for `name` in specs: the same one every call. */
+export function id(name: string): string {
+  let generated = namedIds.get(name);
+  if (!generated) namedIds.set(name, (generated = elementId('q')));
+  return generated;
+}
 
 export function newForm(name = 'Untitled form'): FormDefinition {
   const now = new Date().toISOString();

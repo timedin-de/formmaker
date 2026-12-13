@@ -1,7 +1,8 @@
-import { parseFormData } from '@shared/schemas';
+import { formDefinitionSchema, parseFormData } from '@shared/schemas';
 import { describe, expect, it } from 'vitest';
 import type { ElementDefinition, FormDefinition } from './form.model';
 import { DEFAULT_TIME_INTERVAL } from './form.model';
+import { elementId, uuid } from './ids';
 
 const formJson = (element: Record<string, unknown>): string =>
   JSON.stringify({
@@ -20,7 +21,7 @@ const parse = (element: Record<string, unknown>) => {
 };
 
 const timeElement = (overrides: Record<string, unknown> = {}): Record<string, unknown> => ({
-  id: 'q1',
+  id: elementId('q'),
   type: 'time',
   label: 'Start',
   ...overrides,
@@ -28,6 +29,34 @@ const timeElement = (overrides: Record<string, unknown> = {}): Record<string, un
 
 const firstElement = (form: FormDefinition | null): ElementDefinition | undefined =>
   form?.elements[form?.pages[0]?.children[0]];
+
+describe('element ids of stored forms', () => {
+  const stored = (element: Record<string, unknown>) =>
+    formDefinitionSchema.safeParse(JSON.parse(formJson(element)));
+
+  it('accepts generated ids', () => {
+    expect(stored(timeElement({ id: elementId('q') })).error).toBeUndefined();
+  });
+
+  it('rejects every other id, which import accepts and replaces', () => {
+    const generated = elementId('q');
+    for (const id of [
+      `q_${uuid()}`,
+      `q_${uuid().replaceAll('-', '_')}`,
+      generated.slice('q_'.length),
+      generated.toUpperCase(),
+      elementId('page'),
+      'q1',
+      'first_name',
+      'first-name',
+      'true',
+      '',
+    ]) {
+      expect(stored(timeElement({ id })).error).toBeDefined();
+      expect(parse(timeElement({ id })).error).toBeNull();
+    }
+  });
+});
 
 describe('time element schema', () => {
   it('applies the default interval to legacy elements without one', () => {

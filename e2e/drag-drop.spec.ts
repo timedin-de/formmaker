@@ -2,6 +2,7 @@ import type { APIRequestContext, Locator } from '@playwright/test';
 import { expect, test, type Page } from './fixtures';
 import {
   deleteForm,
+  elementId,
   getForm,
   importForm,
   login,
@@ -10,7 +11,6 @@ import {
   seedField,
   seedGroup,
   uniqueName,
-  uuid,
   type ApiSession,
   type ImportedForm,
   type SeedElement,
@@ -86,7 +86,7 @@ async function seedCanvas(
   canvas: (groupId: string) => { children: string[]; elements: SeedElement[] },
 ): Promise<{ session: ApiSession; formId: string; groupId: string; ids: ImportedForm['ids'] }> {
   const session = await loginApi(request);
-  const seededGroupId = uuid();
+  const seededGroupId = elementId();
   const { children, elements } = canvas(seededGroupId);
   const { id: formId, ids } = await importForm(
     session,
@@ -98,7 +98,7 @@ async function seedCanvas(
 /** `First`, a group holding `Inner`, then `Last`. */
 function groupBetween(groupId: string): { children: string[]; elements: SeedElement[] } {
   const [first, inner, last] = ['First', 'Inner', 'Last'].map((label) =>
-    seedField('text', uuid(), label),
+    seedField('text', elementId(), label),
   );
   return {
     children: [first.id, groupId, last.id],
@@ -126,7 +126,7 @@ test('drags a question into an empty group and persists the move', async ({ page
   // page list. The group sits above the dragged row, which keeps that reflow away from
   // the pointer - with the group below it, CDK enters and leaves the group again on the
   // next pointer event (see drop-sort.ts).
-  const first = seedField('text', uuid(), 'First');
+  const first = seedField('text', elementId(), 'First');
   const { session, formId, groupId } = await seedCanvas('drag-into-group', request, (id) => ({
     children: [id, first.id],
     elements: [seedGroup(id, 'Group', []), first],
@@ -151,7 +151,7 @@ test('drags a question into an empty group and persists the move', async ({ page
 });
 
 test('sorts the questions inside a group', async ({ page, request }) => {
-  const fields = ['A', 'B', 'C'].map((label) => seedField('text', uuid(), label));
+  const fields = ['A', 'B', 'C'].map((label) => seedField('text', elementId(), label));
   const { session, formId, groupId } = await seedCanvas('drag-sort-in-group', request, (id) => ({
     children: [id],
     elements: [
@@ -216,9 +216,9 @@ test('reorders questions on the page by dragging', async ({ page, request }) => 
 test('sorts the questions inside a nested group', async ({ page, request }) => {
   // The outer group zone and the page list both enclose the nested zone, so either would
   // take the drag over if it only checked its own bounds (see drop-sort.ts).
-  const seededInnerId = uuid();
-  const before = seedField('text', uuid(), 'Before');
-  const fields = ['A', 'B', 'C'].map((label) => seedField('text', uuid(), label));
+  const seededInnerId = elementId();
+  const before = seedField('text', elementId(), 'Before');
+  const fields = ['A', 'B', 'C'].map((label) => seedField('text', elementId(), label));
   const { session, formId, ids } = await seedCanvas('drag-sort-nested', request, (id) => ({
     children: [id],
     elements: [

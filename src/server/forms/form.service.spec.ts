@@ -15,6 +15,7 @@ import {
   documentFromTree,
   type ElementNode,
   type GroupNode,
+  id,
   type PageNode,
 } from '@test/helper/forms';
 import 'reflect-metadata';
@@ -476,11 +477,11 @@ describe('FormService updateElement', () => {
 
   const saved = (): FormDefinition => saveForm.mock.calls[0][1] as FormDefinition;
   const sample = () =>
-    formOf([page('p1', [text('q1', { enabledWhen: isNotEmpty('q2') }), text('q2')])]);
+    formOf([page('p1', [text(id('q1'), { enabledWhen: isNotEmpty(id('q2')) }), text(id('q2'))])]);
 
   it('merges the patch, stores it for the owner and returns the stored element', async () => {
     const owned = { form: sample(), ownerId: 'owner-1', revision: 'rev-1' };
-    const updated = await service.updateElement(owned, 'q1', {
+    const updated = await service.updateElement(owned, id('q1'), {
       label: 'Name',
       description: 'As in your passport',
       required: true,
@@ -492,27 +493,29 @@ describe('FormService updateElement', () => {
       'rev-1',
     );
     expect(updated).toMatchObject({ label: 'Name', description: 'As in your passport' });
-    expect(saved().elements['q1']).toEqual(updated);
-    expect(saved().elements['q1']).toMatchObject({ required: true, placeholder: '' });
+    expect(saved().elements[id('q1')]).toEqual(updated);
+    expect(saved().elements[id('q1')]).toMatchObject({ required: true, placeholder: '' });
   });
 
   it('removes a field sent as null', async () => {
-    await service.updateElement({ form: sample(), ownerId: 'owner-1' }, 'q1', {
+    await service.updateElement({ form: sample(), ownerId: 'owner-1' }, id('q1'), {
       enabledWhen: null,
     });
 
-    expect(saved().elements['q1']).not.toHaveProperty('enabledWhen');
+    expect(saved().elements[id('q1')]).not.toHaveProperty('enabledWhen');
   });
 
   it('pairs the children of a group copying its default from another group', async () => {
-    const form = formOf([page('p1', [group('g1', [text('a')]), group('g2', [text('b')])])]);
+    const form = formOf([
+      page('p1', [group(id('g1'), [text(id('a'))]), group(id('g2'), [text(id('b'))])]),
+    ]);
 
-    await service.updateElement({ form, ownerId: 'owner-1' }, 'g2', {
-      defaultValue: { kind: 'fromField', fieldId: 'g1' },
+    await service.updateElement({ form, ownerId: 'owner-1' }, id('g2'), {
+      defaultValue: { kind: 'fromField', fieldId: id('g1') },
     });
 
-    expect(saved().elements['b']).toMatchObject({
-      defaultValue: { kind: 'fromField', fieldId: 'a' },
+    expect(saved().elements[id('b')]).toMatchObject({
+      defaultValue: { kind: 'fromField', fieldId: id('a') },
     });
   });
 
@@ -525,7 +528,7 @@ describe('FormService updateElement', () => {
 
   it('throws 400 without saving for a field the element type lacks', async () => {
     await expect(
-      service.updateElement({ form: sample(), ownerId: 'owner-1' }, 'q1', { rows: 4 }),
+      service.updateElement({ form: sample(), ownerId: 'owner-1' }, id('q1'), { rows: 4 }),
     ).rejects.toBeInstanceOf(BadRequestException);
     expect(saveForm).not.toHaveBeenCalled();
   });
@@ -534,7 +537,7 @@ describe('FormService updateElement', () => {
     const form = formOf([
       page('p1', [
         {
-          id: 's1',
+          id: id('s1'),
           type: 'scale',
           label: 's1',
           description: undefined,
@@ -553,7 +556,7 @@ describe('FormService updateElement', () => {
     ]);
 
     await expect(
-      service.updateElement({ form, ownerId: 'owner-1' }, 's1', { step: null }),
+      service.updateElement({ form, ownerId: 'owner-1' }, id('s1'), { step: null }),
     ).rejects.toBeInstanceOf(BadRequestException);
     expect(saveForm).not.toHaveBeenCalled();
   });
@@ -562,7 +565,7 @@ describe('FormService updateElement', () => {
     const form = formOf([
       page('p1', [
         {
-          id: 's1',
+          id: id('s1'),
           type: 'scale',
           label: 's1',
           description: undefined,
@@ -582,7 +585,7 @@ describe('FormService updateElement', () => {
 
     for (const step of [1e-20, 0.000001, -1, 0.25]) {
       await expect(
-        service.updateElement({ form, ownerId: 'owner-1' }, 's1', { step }),
+        service.updateElement({ form, ownerId: 'owner-1' }, id('s1'), { step }),
       ).rejects.toBeInstanceOf(BadRequestException);
     }
     expect(saveForm).not.toHaveBeenCalled();
@@ -592,7 +595,7 @@ describe('FormService updateElement', () => {
     const form = formOf([
       page('p1', [
         {
-          id: 's1',
+          id: id('s1'),
           type: 'scale',
           label: 's1',
           description: undefined,
@@ -611,7 +614,7 @@ describe('FormService updateElement', () => {
     ]);
 
     await expect(
-      service.updateElement({ form, ownerId: 'owner-1' }, 's1', { max: 0 }),
+      service.updateElement({ form, ownerId: 'owner-1' }, id('s1'), { max: 0 }),
     ).rejects.toBeInstanceOf(BadRequestException);
     expect(saveForm).not.toHaveBeenCalled();
   });

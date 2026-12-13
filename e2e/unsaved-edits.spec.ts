@@ -2,6 +2,7 @@ import { readFileSync } from 'node:fs';
 import { expect, test, type Page } from './fixtures';
 import {
   deleteForm,
+  elementId,
   getForm,
   importForm,
   login,
@@ -9,7 +10,6 @@ import {
   makeForm,
   seedField,
   uniqueName,
-  uuid,
 } from './helpers';
 
 async function selectRow(page: Page, label: string): Promise<void> {
@@ -22,7 +22,7 @@ test('keeps a failed edit, offers a backup and sends it again on request', async
   page,
   request,
 }) => {
-  const seededNameId = uuid();
+  const seededNameId = elementId();
   const session = await loginApi(request);
   const { id: formId, ids } = await importForm(
     session,
@@ -90,7 +90,7 @@ test('sends a waiting edit when leaving right after it and asks once it fails', 
   page,
   request,
 }) => {
-  const seededNameId = uuid();
+  const seededNameId = elementId();
   const session = await loginApi(request);
   const { id: formId, ids } = await importForm(
     session,

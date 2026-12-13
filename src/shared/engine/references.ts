@@ -18,32 +18,36 @@ export interface ReferenceSite {
  */
 export function elementReferenceSites(el: ElementDefinition): ReferenceSite[] {
   const sites: ReferenceSite[] = [];
+  /** Adds `target[key]` if it is a string; `at` is the path of `target` below `el`. */
   const add = <T extends object, K extends keyof T & string>(
     kind: ReferenceSite['kind'],
     target: T,
     key: K,
-    path: (string | number)[],
+    at: (string | number)[] = [],
   ): void => {
     const value = target[key];
     if (typeof value !== 'string') return;
-    sites.push({ kind, path, value, set: (next) => ((target[key] as string) = next) });
+    sites.push({
+      kind,
+      path: [...at, key],
+      value,
+      set: (next) => ((target[key] as string) = next),
+    });
   };
 
-  add('template', el, 'label', ['label']);
-  add('template', el, 'description', ['description']);
-  if (has(el, 'placeholder')) add('template', el, 'placeholder', ['placeholder']);
+  add('template', el, 'label');
+  add('template', el, 'description');
+  if (has(el, 'placeholder')) add('template', el, 'placeholder');
   if (has(el, 'validations')) {
     el.validations.forEach((rule, i) => {
-      add('template', rule, 'message', ['validations', i, 'message']);
-      add('expression', rule, 'expression', ['validations', i, 'expression']);
+      add('template', rule, 'message', ['validations', i]);
+      add('expression', rule, 'expression', ['validations', i]);
     });
   }
   if (has(el, 'defaultValue') && el.defaultValue) {
     const dv = el.defaultValue;
-    if (dv.kind === 'expression') {
-      add('expression', dv, 'expression', ['defaultValue', 'expression']);
-    }
-    if (dv.kind === 'fromField') add('field', dv, 'fieldId', ['defaultValue', 'fieldId']);
+    if (dv.kind === 'expression') add('expression', dv, 'expression', ['defaultValue']);
+    if (dv.kind === 'fromField') add('field', dv, 'fieldId', ['defaultValue']);
   }
   if (el.enabledWhen) sites.push(...conditionReferenceSites(el.enabledWhen, ['enabledWhen']));
   return sites;
