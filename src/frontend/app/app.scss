@@ -17,6 +17,9 @@
   gap: 4px;
   height: 56px;
   padding-inline: 20px;
+  background: color-mix(in srgb, var(--fm-sheet) 88%, transparent);
+  backdrop-filter: saturate(1.6) blur(12px);
+  border-bottom: 1px solid var(--fm-line);
 
   // Always one row: on small screens the wordmark and button labels drop out instead.
   @media (max-width: 700px) {
@@ -68,9 +71,11 @@ nav {
   align-self: stretch;
 
   a {
-    border-radius: 8px;
-    font-weight: 500;
-    font-size: 13px;
+    --mat-button-text-label-text-color: var(--fm-text-muted);
+    position: relative;
+    align-self: center;
+    border-radius: var(--fm-radius-md);
+    font-size: 13.5px;
 
     @media (max-width: 550px) {
       min-width: 0;

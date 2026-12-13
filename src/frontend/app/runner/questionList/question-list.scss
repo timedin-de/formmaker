@@ -1,3 +1,5 @@
+@use '../../core/styles/mixins.scss';
+
 .question-wrapper {
   float: left;
   width: 100%;
@@ -8,10 +10,16 @@
   margin: 6px 0;
 
   &:not(.question-group) {
-    background: var(--mat-sys-surface);
-    border-radius: 16px;
-    box-shadow: 0 1px 2px rgba(0, 0, 0, 0.05);
-    border: 1px solid var(--mat-sys-outline-variant);
+    @include mixins.sheet();
+    transition: border-color var(--fm-fast) var(--fm-ease);
+
+    // The question being answered gets an Ink edge, so long forms keep the eye anchored.
+    &:focus-within {
+      border-color: var(--fm-line-strong);
+      box-shadow:
+        var(--fm-shadow-2),
+        inset 2px 0 0 var(--mat-sys-primary);
+    }
   }
   &.compact {
     box-shadow: none;
@@ -54,6 +62,7 @@ mat-expansion-panel {
   font-weight: 600;
   letter-spacing: 0.04em;
   text-transform: uppercase;
+  color: var(--fm-text-muted);
 }
 
 .group {
@@ -67,8 +76,9 @@ mat-expansion-panel {
 }
 
 .desc {
-  margin: 4px 0;
-  color: var(--mat-sys-on-surface-variant);
+  margin: 0 0 6px;
+  color: var(--fm-text-muted);
+  font-size: 13.5px;
 
   // Markdown arrives via [innerHTML] and carries no encapsulation attribute.
   ::ng-deep {
