@@ -1,4 +1,4 @@
-import { type APIRequestContext } from '@playwright/test';
+import { type APIRequestContext, type Page } from '@playwright/test';
 import { expect, test } from './fixtures';
 import { uuid } from './helpers';
 
@@ -17,6 +17,16 @@ async function registerAccount(request: APIRequestContext): Promise<{
   const body = await res2.json();
   expect(body.token).toBeTruthy();
   return { email, password, token: body.token };
+}
+
+/**
+ * Wait until the login page has replaced the account page. The URL changes before the lazy login
+ * view renders, and the account page also has an "Email address" field that a fill could hit.
+ */
+async function waitForLoginPage(page: Page): Promise<void> {
+  await page.waitForURL((url) => url.pathname === '/login');
+  await expect(page.getByRole('heading', { name: 'Sign in', exact: true })).toBeVisible();
+  await expect(page.getByRole('heading', { name: 'My account', exact: true })).toBeHidden();
 }
 
 function auth(token: string): Record<string, string> {
@@ -103,7 +113,7 @@ test('changes email, password and deletes the account from the account page', as
 
   // The old password no longer signs in; the new one does.
   await page.getByRole('button', { name: 'Log out' }).click();
-  await page.waitForURL((url) => url.pathname === '/login');
+  await waitForLoginPage(page);
   await page.getByLabel('Email address').fill(newEmail);
   await page.getByLabel('Password', { exact: true }).fill(password);
   await page.getByRole('button', { name: 'Sign in' }).click();
@@ -121,7 +131,7 @@ test('changes email, password and deletes the account from the account page', as
   await danger.getByLabel('Current password').fill(newPassword);
   await danger.getByRole('button', { name: 'Delete permanently' }).click();
   await expect(page.getByText('Account was deleted successfully')).toBeVisible();
-  await page.waitForURL((url) => url.pathname === '/login');
+  await waitForLoginPage(page);
 
   // The deleted account can no longer sign in.
   await page.getByLabel('Email address').fill(newEmail);
