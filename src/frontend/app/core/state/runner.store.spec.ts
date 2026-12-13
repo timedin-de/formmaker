@@ -391,6 +391,86 @@ describe('RunnerStore validation', () => {
     TestBed.tick();
     expect(detail()).toBe('10.12.2026');
   });
+
+  it('revalidates a question when a field its rule reads changes', () => {
+    const form = newForm('Confirm');
+    const page = createPage('Details');
+    const password = createElement('text', 'Password');
+    const confirm = createElement('text', 'Confirm');
+    confirm.validations = [
+      { id: 'r', rule: 'custom', expression: `${confirm.id} == ${password.id}` },
+    ];
+    addToGroup([password, confirm], page, form);
+    form.pages = [page];
+    const store = createStore();
+    store.init(form, { [password.id]: 'secret', [confirm.id]: 'secret' });
+    const errors = () => store.answers.get(confirm.id)?.errors;
+    expect(errors()).toBeNull();
+
+    store.setAnswer(password.id, 'other');
+    expect(errors()?.['validation']?.ruleId).toBe('r');
+
+    store.setAnswer(password.id, 'secret');
+    expect(errors()).toBeNull();
+  });
+
+  it('shows the error of an unedited default that another field makes invalid', () => {
+    const form = newForm('Confirm');
+    const page = createPage('Details');
+    const password = createElement('text', 'Password');
+    const confirm = createElement('text', 'Confirm');
+    confirm.defaultValue = { kind: 'static', value: 'secret' };
+    confirm.validations = [
+      { id: 'r', rule: 'custom', expression: `${confirm.id} == ${password.id}` },
+    ];
+    addToGroup([password, confirm], page, form);
+    form.pages = [page];
+    const store = createStore();
+    store.init(form);
+    const control = store.answers.get(confirm.id);
+    expect(control?.touched).toBe(false);
+
+    store.setAnswer(password.id, 'other');
+    expect(control?.touched).toBe(true);
+    expect(control?.errors?.['validation']?.ruleId).toBe('r');
+
+    store.setAnswer(password.id, 'secret');
+    expect(control?.errors).toBeNull();
+  });
+
+  it('leaves an empty required question untouched when a field its rule reads changes', () => {
+    const form = newForm('Confirm');
+    const page = createPage('Details');
+    const password = createElement('text', 'Password');
+    const confirm = createElement('text', 'Confirm');
+    confirm.required = true;
+    confirm.validations = [
+      { id: 'r', rule: 'custom', expression: `${confirm.id} == ${password.id}` },
+    ];
+    addToGroup([password, confirm], page, form);
+    form.pages = [page];
+    const store = createStore();
+    store.init(form);
+
+    store.setAnswer(password.id, 'secret');
+    expect(store.answers.get(confirm.id)?.errors?.['validation']?.type).toBe('required');
+    expect(store.answers.get(confirm.id)?.touched).toBe(false);
+  });
+
+  it('validates defaults against fields that get their value after them', () => {
+    const form = newForm('Confirm');
+    const page = createPage('Details');
+    const confirm = createElement('text', 'Confirm');
+    const password = createElement('text', 'Password');
+    confirm.defaultValue = { kind: 'static', value: 'secret' };
+    password.defaultValue = { kind: 'static', value: 'secret' };
+    confirm.validations = [{ id: 'r', rule: 'custom', expression: `${password.id} == "secret"` }];
+    addToGroup([confirm, password], page, form);
+    form.pages = [page];
+    const store = createStore();
+    store.init(form);
+    expect(store.answers.get(confirm.id)?.errors).toBeNull();
+  });
 });
 
 describe('RunnerStore submission', () => {

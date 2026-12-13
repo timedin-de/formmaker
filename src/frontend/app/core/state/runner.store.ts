@@ -6,6 +6,7 @@ import {
   evalExpression,
   templateValues,
   validateElementValue,
+  type ValidationFailure,
 } from '@shared/engine';
 import { dict, isChoice, isQuestion } from '@shared/helper';
 import { childrenOf, walkElements } from '@shared/model/form-tree';
@@ -18,7 +19,7 @@ import {
 import type { SubmissionCreate } from '@shared/model/submission.model';
 import type { FieldValue, ValuesMap } from '@shared/model/values.model';
 import { debounceTime } from 'rxjs';
-import { collectElementRefs } from '../engine/dependencies';
+import { collectElementRefs, collectValidationRefs } from '../engine/dependencies';
 import { isDateType, localizeDate } from '../export/columns';
 import { I18nService } from '../i18n/translation.service';
 import { type FormEvaluation, FormEvaluator } from './form-evaluator';
@@ -62,6 +63,8 @@ export class RunnerStore {
   private readonly draft = new RunnerDraft();
   private draftsEnabled = true;
   private previousValues: ValuesMap = dict<FieldValue>();
+  /** Per question, the other fields its validation rules read. */
+  private validationRefs = new Map<string, ReadonlySet<string>>();
   private defaultsInitDone = false;
   private changeSub: { unsubscribe: () => void } | null = null;
   private draftSub: { unsubscribe: () => void } | null = null;
@@ -70,9 +73,7 @@ export class RunnerStore {
     // Failures hold date limits formatted in the UI language, so a language switch rebuilds them.
     effect(() => {
       this.i18n.lang();
-      for (const control of Object.values(this.answers.controls)) {
-        (control as FormControl).updateValueAndValidity({ onlySelf: true, emitEvent: false });
-      }
+      this.revalidate('all');
     });
   }
 
@@ -84,6 +85,11 @@ export class RunnerStore {
   ): void {
     this.form.set(form);
     this.evaluator.setForm(form);
+    this.validationRefs = new Map();
+    walkElements(form, (el) => {
+      const refs = collectValidationRefs(el).filter((id) => id !== el.id);
+      if (refs.length > 0) this.validationRefs.set(el.id, new Set(refs));
+    });
     this.pageIndex.set(0);
     this.expandedGroups.set(new Set());
     this.startedAt.set(Date.now());
@@ -115,6 +121,8 @@ export class RunnerStore {
         this.answers.get(id)?.setValue(value, { emitEvent: false });
       }
     }
+    // Each control validated when it was created or restored, before later fields had values.
+    this.revalidate('all');
   }
 
   // ---- draft persistence (temporary localStorage autosave) -------------------
@@ -243,7 +251,30 @@ export class RunnerStore {
     const changed = this.defaultsInitDone ? this.applyDynamicDefaults(form, values, diff) : [];
     const settled = changed.length > 0 ? this.rawValues() : values;
     this.previousValues = settled;
+    this.revalidate(diff === 'all' ? 'all' : [...diff, ...changed]);
     this.evaluation.set(this.evaluator.compute(settled));
+  }
+
+  /**
+   * Re-run the validators of the questions whose rules read one of `ids` (or of all
+   * questions): a control validates itself only when its own value changes. An answer that a
+   * change of `ids` made invalid is marked touched to show its error, even one the respondent
+   * never edited, such as a default. Empty answers fail only `required`, which waits as usual.
+   */
+  private revalidate(ids: string[] | 'all'): void {
+    const changed = ids === 'all' ? null : new Set(ids);
+    for (const [id, entry] of Object.entries(this.answers.controls)) {
+      const control = entry as FormControl;
+      if (changed) {
+        const refs = this.validationRefs.get(id);
+        if (!refs || ![...refs].some((ref) => changed.has(ref))) continue;
+      }
+      control.updateValueAndValidity({ onlySelf: true, emitEvent: false });
+      const failure: ValidationFailure | undefined = control.errors?.['validation'];
+      if (changed && failure && failure.type !== 'required') {
+        control.markAsTouched({ onlySelf: true });
+      }
+    }
   }
 
   /**
