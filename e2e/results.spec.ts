@@ -99,7 +99,7 @@ test('loads more submissions on demand, and all of them for an export', async ({
     await page.goto(`/results/${id}`);
     const cards = page.locator('.submission-card');
     await expect(cards).toHaveCount(1);
-    await expect(page.getByText('3 submission(s)')).toBeVisible();
+    await expect(page.getByText('3 submissions')).toBeVisible();
     await expect(page.getByText('1 of 3 shown')).toBeVisible();
 
     const downloading = page.waitForEvent('download');
