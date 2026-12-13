@@ -1,6 +1,7 @@
 @use 'sass:map';
 @use '@angular/material' as mat;
 @use './app/core/styles/mixins';
+@use './app/core/styles/controls';
 
 html {
   @include mat.theme(
