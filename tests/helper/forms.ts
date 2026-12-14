@@ -1,11 +1,14 @@
 import { dict } from '@shared/helper';
 import {
+  type ChoiceElement,
+  type ConditionGroup,
   type ElementDefinition,
   FORM_SCHEMA_VERSION,
   type FormDefinition,
   type FormDocument,
   type GroupElement,
   type PageDefinition,
+  type TextElement,
   elementId,
   uuid,
 } from '@shared/model';
@@ -66,6 +69,74 @@ export function documentFromTree(pages: PageNode[]): FormDocument {
   return {
     pages: pages.map(({ elements: nodes, ...page }) => ({ ...page, children: add(nodes) })),
     elements,
+  };
+}
+
+/** A text question with readable id and label, for `documentFromTree`. */
+export function text(id: string, extra: Partial<TextElement> = {}): TextElement {
+  return {
+    id,
+    type: 'text',
+    label: id,
+    description: undefined,
+    width: 12,
+    required: false,
+    validations: [],
+    readonly: false,
+    defaultValue: null,
+    placeholder: '',
+    ...extra,
+  };
+}
+
+/** A choice question with the options `yes` and `no`. */
+export function choice(id: string, extra: Partial<ChoiceElement> = {}): ChoiceElement {
+  return {
+    id,
+    type: 'choice',
+    label: id,
+    description: undefined,
+    width: 12,
+    required: false,
+    validations: [],
+    readonly: false,
+    defaultValue: null,
+    options: [
+      { id: 'yes', label: 'Yes' },
+      { id: 'no', label: 'No' },
+    ],
+    ...extra,
+  };
+}
+
+export function group(
+  id: string,
+  elements: ElementNode[],
+  enabledWhen?: ConditionGroup,
+): GroupNode {
+  return {
+    id,
+    type: 'group',
+    label: id,
+    description: undefined,
+    width: 12,
+    defaultValue: null,
+    collapsible: false,
+    elements,
+    enabledWhen,
+  };
+}
+
+export function page(id: string, elements: ElementNode[], enabledWhen?: ConditionGroup): PageNode {
+  return { id, title: id, subtitle: '', elements, enabledWhen };
+}
+
+/** Visible when `fieldId` equals `value`. */
+export function when(fieldId: string, value: string): ConditionGroup {
+  return {
+    logic: 'all',
+    conditions: [{ fieldId, operator: 'eq', operand: { kind: 'literal', value } }],
+    groups: [],
   };
 }
 

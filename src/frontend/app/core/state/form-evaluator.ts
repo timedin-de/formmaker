@@ -1,5 +1,5 @@
-import { evalConditionGroup, interpolateTemplate, templateValues } from '@shared/engine';
-import { has } from '@shared/helper';
+import { evaluateVisibility, interpolateTemplate, templateValues } from '@shared/engine';
+import { dict, has } from '@shared/helper';
 import { childrenOf, walkElements } from '@shared/model/form-tree';
 import type { ElementDefinition, FormDefinition, PageDefinition } from '@shared/model/form.model';
 import type { FieldValue, ValuesMap } from '@shared/model/values.model';
@@ -7,6 +7,7 @@ import type { FieldValue, ValuesMap } from '@shared/model/values.model';
 export interface ElementView {
   id: string;
   element: ElementDefinition;
+  /** False when its own condition fails or its page or a group around it is hidden. */
   visible: boolean;
   label: string;
   description: string;
@@ -24,6 +25,8 @@ export interface PageView {
 export interface FormEvaluation {
   pages: PageView[];
   byId: Map<string, ElementView>;
+  /** The answers of shown questions: what is submitted and what validation rules read. */
+  shownValues: ValuesMap;
 }
 
 /** Evaluates a form against a set of raw field values. */
@@ -38,42 +41,36 @@ export class FormEvaluator {
     const byId = new Map<string, ElementView>();
     const pages: PageView[] = [];
 
-    if (!this.form)
-      return {
-        pages,
-        byId,
-      };
+    if (!this.form) return { pages, byId, shownValues: dict<FieldValue>() };
 
     const form = this.form;
+    const { hidden, values: shownValues } = evaluateVisibility(form, values);
     const display = templateValues(values, form.elements);
+    const evaluate = (el: ElementDefinition) =>
+      this.evaluateElement(el, !hidden.has(el.id), values, display);
     for (const page of form.pages) {
-      const pageVisible = evalConditionGroup(page.enabledWhen, values);
       const views: ElementView[] = [];
       for (const el of childrenOf(form, page)) {
-        const view = this.evaluateElement(el, values, display);
+        const view = evaluate(el);
         views.push(view);
         byId.set(el.id, view);
         if (el.type === 'group') {
-          walkElements(
-            form,
-            (child) => byId.set(child.id, this.evaluateElement(child, values, display)),
-            el,
-          );
+          walkElements(form, (child) => byId.set(child.id, evaluate(child)), el);
         }
       }
-      pages.push({ page, visible: pageVisible, elements: views });
+      pages.push({ page, visible: !hidden.has(page.id), elements: views });
     }
 
-    return { pages, byId };
+    return { pages, byId, shownValues };
   }
 
   /** `display` holds the values as templates show them (option labels instead of ids). */
   private evaluateElement(
     el: ElementDefinition,
+    visible: boolean,
     values: ValuesMap,
     display: ValuesMap,
   ): ElementView {
-    const visible = evalConditionGroup(el.enabledWhen, values);
     const label = interpolateTemplate(el.label, display);
     const description = el.description ? interpolateTemplate(el.description, display) : '';
     const placeholder = has(el, 'placeholder') ? interpolateTemplate(el.placeholder, display) : '';

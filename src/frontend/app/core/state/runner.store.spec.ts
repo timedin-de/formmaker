@@ -1,7 +1,7 @@
 import { TestBed } from '@angular/core/testing';
 import { createElement, createPage } from '@shared/model/form-factory';
 import type { ChoiceElement, FormDefinition, TimeElement } from '@shared/model/form.model';
-import { addToGroup, getElements, newForm } from '@test/helper/forms';
+import { addToGroup, getElements, newForm, when } from '@test/helper/forms';
 import { beforeEach, describe, expect, it } from 'vitest';
 import { I18nService } from '../i18n/translation.service';
 import { RunnerStore } from './runner.store';
@@ -457,6 +457,32 @@ describe('RunnerStore validation', () => {
     expect(store.answers.get(confirm.id)?.touched).toBe(false);
   });
 
+  it('validates against the answers of shown questions only', () => {
+    const form = newForm('Hidden');
+    const page = createPage('Details');
+    const toggle = createElement('text', 'Nickname?');
+    const nickname = createElement('text', 'Nickname');
+    const note = createElement('text', 'Note');
+    nickname.enabledWhen = when(toggle.id, 'yes');
+    note.validations = [{ id: 'r', rule: 'custom', expression: `${nickname.id} != "bad"` }];
+    addToGroup([toggle, nickname, note], page, form);
+    form.pages = [page];
+    const store = createStore();
+    store.init(form, { [toggle.id]: 'yes', [nickname.id]: 'bad', [note.id]: 'hi' });
+    const errors = () => store.answers.get(note.id)?.errors;
+    expect(errors()?.['validation']?.ruleId).toBe('r');
+
+    // Hiding the nickname revalidates the note, though no answer it reads changed.
+    store.setAnswer(toggle.id, 'no');
+    expect(errors()).toBeNull();
+    expect(store.submit()).not.toBeNull();
+
+    // The hidden answer is kept, so showing it again brings the error back.
+    store.setAnswer(toggle.id, 'yes');
+    expect(store.answers.get(nickname.id)?.value).toBe('bad');
+    expect(errors()?.['validation']?.ruleId).toBe('r');
+  });
+
   it('validates defaults against fields that get their value after them', () => {
     const form = newForm('Confirm');
     const page = createPage('Details');
@@ -682,5 +708,64 @@ describe('RunnerStore submission', () => {
 
     store.setAnswer(member.id, 'Sam');
     expect(store.submit()).not.toBeNull();
+  });
+
+  // #259: page B is shown when A = yes, page C when B = yes.
+  describe('chained conditional pages', () => {
+    function chainForm() {
+      const form = newForm('Chain');
+      const pageA = createPage('A');
+      const pageB = createPage('B');
+      const pageC = createPage('C');
+      const a = createElement('text', 'More?');
+      const b = createElement('text', 'More?');
+      const c = createElement('text', 'Last');
+      c.required = true;
+      addToGroup(a, pageA, form);
+      addToGroup(b, pageB, form);
+      addToGroup(c, pageC, form);
+      pageB.enabledWhen = when(a.id, 'yes');
+      pageC.enabledWhen = when(b.id, 'yes');
+      form.pages = [pageA, pageB, pageC];
+      return { form, a, b, c, pages: [pageA, pageB, pageC] };
+    }
+
+    it('skips the later pages and submits once an earlier answer changes to no', () => {
+      const { form, a, b, pages } = chainForm();
+      const store = createStore();
+      store.init(form);
+      store.setAnswer(a.id, 'yes');
+      store.next();
+      store.setAnswer(b.id, 'yes');
+      store.next();
+      expect(store.currentPage()?.id).toBe(pages[2].id);
+
+      store.goTo(0);
+      store.setAnswer(a.id, 'no');
+
+      expect(store.activePages().map((p) => p.id)).toEqual([pages[0].id]);
+      expect(store.isLast()).toBe(true);
+      const result = store.submit();
+      expect(result?.submission.values).toEqual({ [a.id]: 'no' });
+      expect(result?.visibleAnswerKeys).toEqual([a.id]);
+    });
+
+    it('brings the pages back with their answers when the answer is yes again', () => {
+      const { form, a, b, c, pages } = chainForm();
+      const store = createStore();
+      store.init(form);
+      store.setAnswer(a.id, 'yes');
+      store.setAnswer(b.id, 'yes');
+      store.setAnswer(c.id, 'done');
+      store.setAnswer(a.id, 'no');
+      store.setAnswer(a.id, 'yes');
+
+      expect(store.activePages().map((p) => p.id)).toEqual(pages.map((p) => p.id));
+      expect(store.submit()?.submission.values).toEqual({
+        [a.id]: 'yes',
+        [b.id]: 'yes',
+        [c.id]: 'done',
+      });
+    });
   });
 });

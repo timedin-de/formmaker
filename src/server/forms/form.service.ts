@@ -1,10 +1,9 @@
 import { BadRequestException, Inject, Injectable, NotFoundException } from '@nestjs/common';
-import { evalConditionGroup, validateElementValue } from '@shared/engine';
+import { evaluateVisibility, validateElementValue } from '@shared/engine';
 import { compileRegex } from '@shared/engine/regex';
-import { canManage, isChoice, isQuestion, isQuestionOrGroup } from '@shared/helper';
+import { canManage, isChoice, isQuestion } from '@shared/helper';
 import {
   addPage,
-  childrenOf,
   type ChoiceElement,
   type ChoiceOption,
   cloneElement as cloneElementTree,
@@ -39,6 +38,7 @@ import {
   type ValidationRule,
   type ValidationRuleType,
   ValidationsByQuestionType,
+  walkElements,
 } from '@shared/model';
 import {
   answerSchemaFor,
@@ -455,17 +455,13 @@ export class FormService {
 
     const values = submission.values;
     const seen: string[] = [];
+    // The same decision the runner made: only shown questions may carry answers.
+    const { hidden, values: shownValues } = evaluateVisibility(form, values);
 
-    const validateIfVisible = (e: ElementDefinition, parentVisible: boolean) => {
-      if (!isQuestionOrGroup(e)) return;
-
-      const visible = parentVisible && evalConditionGroup(e.enabledWhen, values);
-      if (e.type === 'group') {
-        for (const child of childrenOf(form, e)) validateIfVisible(child, visible);
-        return;
-      }
+    walkElements(form, (e) => {
+      if (!isQuestion(e)) return;
       const value = values[e.id];
-      if (visible) {
+      if (!hidden.has(e.id)) {
         if (value !== undefined) {
           seen.push(e.id);
           if (!answerSchemaFor(e).safeParse(value).success) {
@@ -475,7 +471,8 @@ export class FormService {
           }
         }
 
-        const validation = validateElementValue(e, value, values);
+        // As in the runner: rules read only the answers of shown questions.
+        const validation = validateElementValue(e, value, shownValues);
         if (!validation.valid) {
           throw new BadRequestException({
             error: `value for field ${e.id} is invalid: ${validation.failures.map((x) => x.message ?? x.type).join(', ')}`,
@@ -485,11 +482,7 @@ export class FormService {
         throw new BadRequestException({
           error: `submission contains value for invisible element: ${e.id}`,
         });
-    };
-    for (const page of form.pages) {
-      const visible = evalConditionGroup(page.enabledWhen, values);
-      for (const el of childrenOf(form, page)) validateIfVisible(el, visible);
-    }
+    });
     const unknown = Object.keys(values).find((valueId) => !seen.includes(valueId));
 
     if (unknown) {

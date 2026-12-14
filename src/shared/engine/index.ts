@@ -6,3 +6,4 @@ export * from './expression/template';
 export * from './form-ids';
 export * from './references';
 export * from './validators';
+export * from './visibility';

@@ -12,79 +12,20 @@ import {
   type TimeElement,
 } from '@shared/model';
 import {
+  choice,
   documentFromTree,
-  type ElementNode,
-  type GroupNode,
+  group,
   id,
+  page,
   type PageNode,
+  text,
+  when,
 } from '@test/helper/forms';
 import 'reflect-metadata';
 import { beforeAll, beforeEach, describe, expect, it, vi } from 'vitest';
 import { useRe2Regex } from '../common/re2-regex';
 import type { Repository, User } from '../repository';
 import { FormService } from './form.service';
-
-function text(id: string, extra: Partial<TextElement> = {}): TextElement {
-  return {
-    id,
-    type: 'text',
-    label: id,
-    description: undefined,
-    width: 12,
-    required: false,
-    validations: [],
-    readonly: false,
-    defaultValue: null,
-    placeholder: '',
-    ...extra,
-  };
-}
-
-function choice(id: string, extra: Partial<ChoiceElement> = {}): ChoiceElement {
-  return {
-    id,
-    type: 'choice',
-    label: id,
-    description: undefined,
-    width: 12,
-    required: false,
-    validations: [],
-    readonly: false,
-    defaultValue: null,
-    options: [
-      { id: 'yes', label: 'Yes' },
-      { id: 'no', label: 'No' },
-    ],
-    ...extra,
-  };
-}
-
-function group(id: string, elements: ElementNode[], enabledWhen?: ConditionGroup): GroupNode {
-  return {
-    id,
-    type: 'group',
-    label: id,
-    description: undefined,
-    width: 12,
-    defaultValue: null,
-    collapsible: false,
-    elements,
-    enabledWhen,
-  };
-}
-
-function page(id: string, elements: ElementNode[], enabledWhen?: ConditionGroup): PageNode {
-  return { id, title: id, subtitle: '', elements, enabledWhen };
-}
-
-/** Visible when `fieldId` equals `value`. */
-function when(fieldId: string, value: string): ConditionGroup {
-  return {
-    logic: 'all',
-    conditions: [{ fieldId, operator: 'eq', operand: { kind: 'literal', value } }],
-    groups: [],
-  };
-}
 
 function isNotEmpty(fieldId: string): ConditionGroup {
   return { logic: 'all', conditions: [{ fieldId, operator: 'isNotEmpty' }], groups: [] };
@@ -1196,6 +1137,27 @@ describe('FormService.addSubmission', () => {
       ]);
       await expect(submit({ q1: 'no' })).resolves.toBeDefined();
       await expectRejected({ q1: 'no', q3: 'stale' });
+    });
+
+    // #259: page B is shown when A = yes, page C when B = yes.
+    it('skips a chain of conditional pages once an earlier answer is no', async () => {
+      form = formOf([
+        page('pA', [choice('a')]),
+        page('pB', [choice('b')], when('a', 'yes')),
+        page('pC', [text('c', { required: true })], when('b', 'yes')),
+      ]);
+      await expect(submit({ a: 'no' })).resolves.toBeDefined();
+      await expectRejected({ a: 'yes', b: 'yes' });
+      await expect(submit({ a: 'yes', b: 'yes', c: 'done' })).resolves.toBeDefined();
+    });
+
+    it('treats a field as hidden when a later hidden field decides it', async () => {
+      form = formOf([
+        page('p1', [text('early', { required: true, enabledWhen: when('b', 'yes') }), choice('a')]),
+        page('p2', [choice('b')], when('a', 'yes')),
+      ]);
+      await expect(submit({ a: 'no' })).resolves.toBeDefined();
+      await expectRejected({ a: 'yes', b: 'yes' });
     });
   });
 

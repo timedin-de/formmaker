@@ -1,4 +1,4 @@
-import { computed, effect, inject, Injectable, signal } from '@angular/core';
+import { computed, effect, inject, Injectable, signal, untracked } from '@angular/core';
 import { FormControl, FormGroup } from '@angular/forms';
 import {
   choiceValueFromLabels,
@@ -13,7 +13,6 @@ import { childrenOf, walkElements } from '@shared/model/form-tree';
 import {
   type ElementDefinition,
   type FormDefinition,
-  type GroupElement,
   type QuestionDefinition,
 } from '@shared/model/form.model';
 import type { SubmissionCreate } from '@shared/model/submission.model';
@@ -214,7 +213,9 @@ export class RunnerStore {
   }
 
   private validateControl(el: QuestionDefinition, value: FieldValue) {
-    const result = validateElementValue(el, value, this.rawValues(), this.locale());
+    // Untracked, so validators run in effects track no signal.
+    const values = untracked(this.evaluation)?.shownValues ?? {};
+    const result = validateElementValue(el, value, values, this.locale());
     // The failure itself, so the input shows it in the current UI language.
     return result.valid ? null : { validation: result.failures[0] };
   }
@@ -251,8 +252,11 @@ export class RunnerStore {
     const changed = this.defaultsInitDone ? this.applyDynamicDefaults(form, values, diff) : [];
     const settled = changed.length > 0 ? this.rawValues() : values;
     this.previousValues = settled;
-    this.revalidate(diff === 'all' ? 'all' : [...diff, ...changed]);
-    this.evaluation.set(this.evaluator.compute(settled));
+    const previous = untracked(this.evaluation)?.shownValues ?? {};
+    const evaluation = this.evaluator.compute(settled);
+    this.evaluation.set(evaluation);
+    // Rules read the shown answers, which also change when a question is shown or hidden.
+    this.revalidate(diff === 'all' ? 'all' : changedIds(previous, evaluation.shownValues));
   }
 
   /**
@@ -439,35 +443,13 @@ export class RunnerStore {
     const values = dict<FieldValue>();
     const visibleAnswerKeys: string[] = [];
 
-    const collectGroup = (group: GroupElement, parentVisible: boolean): void => {
-      for (const child of childrenOf(form, group)) {
-        const childView = evalResult.byId.get(child.id);
-        const visible = parentVisible && !!childView?.visible;
-        if (child.type === 'group') {
-          collectGroup(child, visible);
-          continue;
-        }
-        if (!visible || !isQuestion(child)) continue;
-        const control = this.answers.get(child.id);
-        values[child.id] = submitValue(child, control ? control.getRawValue() : null);
-        visibleAnswerKeys.push(child.id);
-      }
-    };
-
-    for (const page of evalResult.pages) {
-      if (!page.visible) continue;
-      for (const view of page.elements) {
-        if (!view.visible) continue;
-        if (view.element.type === 'group') {
-          collectGroup(view.element, true);
-          continue;
-        }
-        if (!isQuestion(view.element)) continue;
-        const control = view.id ? this.answers.get(view.id) : null;
-        values[view.id] = submitValue(view.element, control ? control.getRawValue() : view.value);
-        visibleAnswerKeys.push(view.id);
-      }
-    }
+    // An element's view is hidden too when its page or a group around it is.
+    walkElements(form, (el) => {
+      if (!isQuestion(el) || !evalResult.byId.get(el.id)?.visible) return;
+      const control = this.answers.get(el.id);
+      values[el.id] = submitValue(el, control ? control.getRawValue() : null);
+      visibleAnswerKeys.push(el.id);
+    });
 
     const submission: SubmissionCreate = {
       formId: form.id,
@@ -621,6 +603,12 @@ export class RunnerStore {
 function submitValue(el: QuestionDefinition, value: unknown): FieldValue {
   if (value === '' && isDateType(el.type)) return null;
   return (value as FieldValue | undefined) ?? null;
+}
+
+/** Ids whose value differs between `before` and `after`; a missing value counts as empty. */
+function changedIds(before: ValuesMap, after: ValuesMap): string[] {
+  const ids = new Set([...Object.keys(before), ...Object.keys(after)]);
+  return [...ids].filter((id) => !equal(before[id] ?? null, after[id] ?? null));
 }
 
 /** Controls keep their value object until it changes, so identity settles most checks. */
