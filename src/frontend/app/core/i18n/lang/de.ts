@@ -150,6 +150,10 @@ const de: typeof en = {
   'runner.unpublished.preview': 'Vorschau öffnen',
   'runner.downloadPdf': 'PDF herunterladen',
   'runner.progress': 'Fortschritt',
+  'runner.reset': 'Neu beginnen',
+  'runner.resetTitle': 'Neu beginnen?',
+  'runner.resetText':
+    'Alle Antworten werden gelöscht und das Formular beginnt wieder auf der ersten Seite.',
 
   // Errors
   'errors.invalidJson': 'Ungültiges JSON',

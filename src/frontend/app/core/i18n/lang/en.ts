@@ -144,6 +144,9 @@ const en = {
   'runner.unpublished.preview': 'Open preview',
   'runner.downloadPdf': 'Download PDF',
   'runner.progress': 'Progress',
+  'runner.reset': 'Start over',
+  'runner.resetTitle': 'Start over?',
+  'runner.resetText': 'All your answers are cleared and the form starts again on its first page.',
 
   // Errors
   'errors.invalidJson': 'Invalid JSON.',

@@ -13,7 +13,7 @@ import { type SignatureValue } from '@shared/model';
   styleUrl: './signature-pad.scss',
 })
 export class SignaturePadField implements OnDestroy {
-  /** Initial value; re-seeding only happens on first render. */
+  /** Initial value, drawn on first render; when it becomes empty later, the pad is cleared. */
   readonly initialValue = input<SignatureValue | null>(null);
   readonly write = output<SignatureValue | null>();
   protected readonly i18n = inject(I18nService);
@@ -37,6 +37,12 @@ export class SignaturePadField implements OnDestroy {
       }
       this.resizeObserver = new ResizeObserver(() => this.recreate(cv));
       this.resizeObserver.observe(cv);
+    });
+    // Starting over empties the answer while the pad may stay on screen: empty the canvas too.
+    effect(() => {
+      if (this.initialValue() || !this.pad || this.pad.isEmpty()) return;
+      this.pad.clear();
+      this.drawn.set(false);
     });
   }
 

@@ -15,6 +15,7 @@ import { MatTooltip } from '@angular/material/tooltip';
 import { ActivatedRoute, Router, RouterLink } from '@angular/router';
 import type { Submission } from '@shared/model/submission.model';
 import { first, switchMap, tap } from 'rxjs';
+import { ConfirmDialog } from '../core/components';
 import { downloadBlob, submissionToPdf, toSlug } from '../core/export';
 import { formName, I18nService } from '../core/i18n';
 import { MarkdownPipe } from '../core/markdown';
@@ -27,6 +28,7 @@ import { QuestionList } from './questionList/question-list';
 
 @Component({
   imports: [
+    ConfirmDialog,
     FormsModule,
     ReactiveFormsModule,
     MatButtonModule,
@@ -61,6 +63,8 @@ export class Runner extends PendingActions {
   protected readonly formLoaded = signal(false);
   protected lastSubmission = signal<Submission | null>(null);
   protected readonly submitted = signal(false);
+  /** True while the dialog asks whether to clear the answers and start over. */
+  protected readonly confirmingReset = signal(false);
 
   protected pageSignal = computed<RunnerPage | null>(() => this.store.currentPage());
 
@@ -92,6 +96,8 @@ export class Runner extends PendingActions {
           }
         }),
         tap((form) => {
+          // The runner stays when the history switches forms: close a start-over dialog opened for the old one.
+          this.confirmingReset.set(false);
           this.unpublishedId.set(null);
           if (form?.status === 'draft' && !this.isPreview) {
             this.unpublishedId.set(form.id);
@@ -189,5 +195,15 @@ export class Runner extends PendingActions {
     this.store.reset();
     this.submitted.set(false);
     void this.router.navigate([], { relativeTo: this.route, queryParams: { page: 0 } });
+  }
+
+  /**
+   * Answer of the start-over dialog: clears the answers (and the draft) when confirmed. Not while
+   * the answers are being submitted: the submission settles first, and on failure they stay for
+   * a retry.
+   */
+  protected confirmReset(ok: boolean): void {
+    this.confirmingReset.set(false);
+    if (ok && !this.isPending()) this.fillAgain();
   }
 }

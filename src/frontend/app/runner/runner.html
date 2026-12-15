@@ -29,7 +29,27 @@
       [value]="(store.progress().index / Math.max(1, store.progress().total - 1)) * 100"
     />
   }
+  @if (formLoaded() && !submitted() && pageSignal()) {
+    <button
+      mat-icon-button
+      [disabled]="isPending()"
+      (click)="confirmingReset.set(true)"
+      [matTooltip]="i18n.t('runner.reset')"
+      [attr.aria-label]="i18n.t('runner.reset')"
+    >
+      <mat-icon svgIcon="restart_alt"></mat-icon>
+    </button>
+  }
 </mat-toolbar>
+
+@if (confirmingReset()) {
+  <fm-confirm-dialog
+    [title]="i18n.t('runner.resetTitle')"
+    [message]="i18n.t('runner.resetText')"
+    [confirmLabel]="i18n.t('runner.reset')"
+    (closed)="confirmReset($event)"
+  />
+}
 
 @if (isPreview) {
   <div class="preview-note" role="note">

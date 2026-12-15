@@ -225,6 +225,135 @@ test('clears a picked single-choice answer', async ({ page, request }) => {
   await deleteForm(session, formId);
 });
 
+test('starts over after confirming, clearing the answers and the draft', async ({
+  page,
+  request,
+}) => {
+  const nameId = elementId();
+  const ageId = elementId();
+  const session = await loginApi(request);
+  const formId = await createForm(
+    session,
+    makeForm(
+      uniqueName('runner-reset'),
+      [
+        { title: 'About you', children: [nameId] },
+        { title: 'Details', children: [ageId] },
+      ],
+      [seedField('text', nameId, 'Name'), seedField('number', ageId, 'Age')],
+    ),
+  );
+
+  await page.goto(`/runner/${formId}`);
+  await page.getByLabel('Name').fill('Grace Hopper');
+  await page.getByRole('button', { name: 'Next' }).click();
+  await page.getByLabel('Age').fill('42');
+
+  const startOver = page.getByRole('button', { name: 'Start over' });
+  const dialog = page.getByRole('alertdialog', { name: 'Start over?' });
+
+  // Cancelling keeps everything.
+  await startOver.click();
+  await dialog.getByRole('button', { name: 'Cancel' }).click();
+  await expect(dialog).toHaveCount(0);
+  await expect(page.getByLabel('Age')).toHaveValue('42');
+
+  await startOver.click();
+  await dialog.getByRole('button', { name: 'Start over' }).click();
+  await expect(page.getByRole('heading', { name: 'About you' })).toBeVisible();
+  await expect(page.getByLabel('Name')).toHaveValue('');
+
+  // The draft is gone too, so a reload starts empty.
+  await page.reload();
+  await expect(page.getByRole('heading', { name: 'About you' })).toBeVisible();
+  await expect(page.getByLabel('Name')).toHaveValue('');
+
+  await deleteForm(session, formId);
+});
+
+test('a start-over dialog does not outlive its form', async ({ page, request }) => {
+  const nameId = elementId();
+  const cityId = elementId();
+  const session = await loginApi(request);
+  const formA = await createForm(
+    session,
+    makeForm(
+      uniqueName('runner-reset-a'),
+      [{ title: 'A', children: [nameId] }],
+      [seedField('text', nameId, 'Name')],
+    ),
+  );
+  const formB = await createForm(
+    session,
+    makeForm(
+      uniqueName('runner-reset-b'),
+      [{ title: 'B', children: [cityId] }],
+      [seedField('text', cityId, 'City')],
+    ),
+  );
+
+  // Form B has saved answers.
+  await page.goto(`/runner/${formB}`);
+  await page.getByLabel('City').fill('Paris');
+  await expect
+    .poll(() => page.evaluate((key) => localStorage.getItem(key), `formmaker.draft.${formB}`))
+    .toContain('Paris');
+
+  // On form A, with B earlier in the history, the dialog is open when history jumps to B.
+  await page.goto(`/runner/${formA}`);
+  await page.evaluate(
+    ([a, b]) => {
+      history.pushState(null, '', `/runner/${b}`);
+      history.pushState(null, '', `/runner/${a}`);
+    },
+    [formA, formB],
+  );
+  await page.getByRole('button', { name: 'Start over' }).click();
+  await expect(page.getByRole('alertdialog', { name: 'Start over?' })).toBeVisible();
+  await page.evaluate(() => history.back());
+
+  await expect(page.getByRole('heading', { name: 'B' })).toBeVisible();
+  await expect(page.getByRole('alertdialog', { name: 'Start over?' })).toHaveCount(0);
+  await expect(page.getByLabel('City')).toHaveValue('Paris');
+
+  await deleteForm(session, formA);
+  await deleteForm(session, formB);
+});
+
+test('starting over empties a signature pad that stays on screen', async ({ page, request }) => {
+  const sigId = elementId();
+  const session = await loginApi(request);
+  const formId = await createForm(
+    session,
+    makeForm(
+      uniqueName('runner-reset-sig'),
+      [{ title: 'Sign', children: [sigId] }],
+      [seedField('signature', sigId, 'Signature')],
+    ),
+  );
+
+  await page.goto(`/runner/${formId}`);
+  const canvas = page.locator('fm-signature-pad canvas');
+  const hint = page.getByText('Sign above');
+  await expect(hint).toBeVisible();
+
+  const box = (await canvas.boundingBox())!;
+  await page.mouse.move(box.x + 20, box.y + 20);
+  await page.mouse.down();
+  await page.mouse.move(box.x + 120, box.y + 60, { steps: 5 });
+  await page.mouse.up();
+  await expect(hint).toHaveCount(0);
+
+  await page.getByRole('button', { name: 'Start over' }).click();
+  await page
+    .getByRole('alertdialog', { name: 'Start over?' })
+    .getByRole('button', { name: 'Start over' })
+    .click();
+  await expect(hint).toBeVisible();
+
+  await deleteForm(session, formId);
+});
+
 test('shows a question when a multi-choice answer is exactly the listed options', async ({
   page,
   request,

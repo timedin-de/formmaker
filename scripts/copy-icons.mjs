@@ -55,6 +55,7 @@ const icons = [
   'quiz',
   'radio_button_checked',
   'refresh',
+  'restart_alt',
   'save',
   'schedule',
   'send',

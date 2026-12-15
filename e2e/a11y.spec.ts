@@ -187,6 +187,13 @@ test.describe('accessibility', () => {
       await expectNoViolations(page);
     });
 
+    test('start-over confirmation', async ({ page }) => {
+      await page.goto(`/runner/${formId}`);
+      await page.getByRole('button', { name: 'Start over' }).click();
+      await expect(page.getByRole('alertdialog', { name: 'Start over?' })).toBeVisible();
+      await expectNoViolations(page);
+    });
+
     test('validation errors', async ({ page }) => {
       await page.goto(`/runner/${formId}`);
       await page.getByLabel('Full name').fill('');

@@ -111,7 +111,7 @@ test('enters defaults and condition values with the control of the question type
   // The runner applies the typed defaults: 30 > 25 reveals the note.
   await page.goto(`/runner/${formId}`);
   await expect(page.getByLabel('Age')).toHaveValue('30');
-  await expect(page.getByLabel('Start')).toHaveValue('2026-12-24');
+  await expect(page.getByLabel('Start', { exact: true })).toHaveValue('2026-12-24');
   await expect(page.getByRole('checkbox', { name: 'Agree' })).toBeChecked();
   await expect(page.getByLabel('Note')).toBeVisible();
 
