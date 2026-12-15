@@ -414,6 +414,29 @@ describe('RunnerStore validation', () => {
     expect(errors()).toBeNull();
   });
 
+  it('revalidates a rule that reads its own answer when that answer changes', () => {
+    const form = newForm('Confirm');
+    const page = createPage('Details');
+    const password = createElement('text', 'Password');
+    const confirm = createElement('text', 'Confirm');
+    confirm.validations = [
+      { id: 'r', rule: 'custom', expression: `${confirm.id} == ${password.id}` },
+    ];
+    addToGroup([password, confirm], page, form);
+    form.pages = [page];
+    const store = createStore();
+    store.init(form, { [password.id]: 'secret', [confirm.id]: 'secret' });
+    const control = store.answers.get(confirm.id);
+
+    store.setAnswer(confirm.id, 'other');
+    expect(control?.errors?.['validation']?.ruleId).toBe('r');
+    // Its own edit shows the error on blur, as for any other rule.
+    expect(control?.touched).toBe(false);
+
+    store.setAnswer(confirm.id, 'secret');
+    expect(control?.errors).toBeNull();
+  });
+
   it('shows the error of an unedited default that another field makes invalid', () => {
     const form = newForm('Confirm');
     const page = createPage('Details');

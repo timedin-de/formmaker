@@ -62,7 +62,10 @@ export class RunnerStore {
   private readonly draft = new RunnerDraft();
   private draftsEnabled = true;
   private previousValues: ValuesMap = dict<FieldValue>();
-  /** Per question, the other fields its validation rules read. */
+  /**
+   * Per question, the fields its validation rules read, its own id included: a rule that reads
+   * its own answer from the shown values sees the new answer only after the evaluation.
+   */
   private validationRefs = new Map<string, ReadonlySet<string>>();
   private defaultsInitDone = false;
   private changeSub: { unsubscribe: () => void } | null = null;
@@ -86,7 +89,7 @@ export class RunnerStore {
     this.evaluator.setForm(form);
     this.validationRefs = new Map();
     walkElements(form, (el) => {
-      const refs = collectValidationRefs(el).filter((id) => id !== el.id);
+      const refs = collectValidationRefs(el);
       if (refs.length > 0) this.validationRefs.set(el.id, new Set(refs));
     });
     this.pageIndex.set(0);
@@ -262,20 +265,23 @@ export class RunnerStore {
   /**
    * Re-run the validators of the questions whose rules read one of `ids` (or of all
    * questions): a control validates itself only when its own value changes. An answer that a
-   * change of `ids` made invalid is marked touched to show its error, even one the respondent
-   * never edited, such as a default. Empty answers fail only `required`, which waits as usual.
+   * change of another field in `ids` made invalid is marked touched to show its error, even one
+   * the respondent never edited, such as a default; a change of its own answer leaves that to
+   * the usual blur. Empty answers fail only `required`, which waits as usual.
    */
   private revalidate(ids: string[] | 'all'): void {
     const changed = ids === 'all' ? null : new Set(ids);
     for (const [id, entry] of Object.entries(this.answers.controls)) {
       const control = entry as FormControl;
+      let byOther = false;
       if (changed) {
-        const refs = this.validationRefs.get(id);
-        if (!refs || ![...refs].some((ref) => changed.has(ref))) continue;
+        const read = [...(this.validationRefs.get(id) ?? [])].filter((ref) => changed.has(ref));
+        if (read.length === 0) continue;
+        byOther = read.some((ref) => ref !== id);
       }
       control.updateValueAndValidity({ onlySelf: true, emitEvent: false });
       const failure: ValidationFailure | undefined = control.errors?.['validation'];
-      if (changed && failure && failure.type !== 'required') {
+      if (byOther && failure && failure.type !== 'required') {
         control.markAsTouched({ onlySelf: true });
       }
     }
