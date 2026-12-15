@@ -682,6 +682,68 @@ describe('RunnerStore submission', () => {
     expect(isVisible()).toBe(false);
   });
 
+  it('restores defaults and the visibility they cause on reset', () => {
+    // A shown while B = no, B shown while A = yes: only the defaults show them.
+    const form = newForm('Mutual');
+    const page = createPage('Details');
+    const a = createElement('boolean', 'A');
+    const b = createElement('boolean', 'B');
+    a.defaultValue = { kind: 'static', value: true };
+    b.defaultValue = { kind: 'static', value: false };
+    const whenValue = (fieldId: string, value: boolean) => ({
+      logic: 'all' as const,
+      conditions: [
+        { fieldId, operator: 'eq' as const, operand: { kind: 'literal' as const, value } },
+      ],
+      groups: [],
+    });
+    a.enabledWhen = whenValue(b.id, false);
+    b.enabledWhen = whenValue(a.id, true);
+    addToGroup([a, b], page, form);
+    form.pages = [page];
+
+    const store = createStore();
+    store.init(form);
+    const shown = () =>
+      store
+        .currentPage()
+        ?.elements.filter((r) => r.visible)
+        .map((r) => r.id);
+
+    expect(shown()).toEqual([a.id, b.id]);
+    store.setAnswer(a.id, false);
+    expect(shown()).not.toContain(b.id);
+
+    store.reset();
+    expect(store.answers.get(a.id)?.value).toBe(true);
+    expect(store.answers.get(a.id)?.dirty).toBe(false);
+    expect(store.answers.get(b.id)?.value).toBe(false);
+    expect(shown()).toEqual([a.id, b.id]);
+  });
+
+  it('reads its own answer as empty in a default, on load, change and reset', () => {
+    const form = newForm('Counter');
+    const page = createPage('Details');
+    const a = createElement('number', 'A');
+    const b = createElement('number', 'B');
+    a.defaultValue = {
+      kind: 'expression',
+      expression: `coalesce(${a.id}, 0) + coalesce(${b.id}, 0) + 1`,
+    };
+    addToGroup([a, b], page, form);
+    form.pages = [page];
+
+    const store = createStore();
+    store.init(form);
+    expect(store.answers.get(a.id)?.value).toBe(1);
+
+    store.setAnswer(b.id, 5);
+    expect(store.answers.get(a.id)?.value).toBe(6);
+
+    store.reset();
+    expect(store.answers.get(a.id)?.value).toBe(1);
+  });
+
   it('enforces required fields nested inside groups', () => {
     const form = newForm('Grouped');
     const page = createPage('Details');

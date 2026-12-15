@@ -190,10 +190,23 @@ export class RunnerStore {
    * in case of a reference cycle).
    */
   private resolveInitialValues(form: FormDefinition, restored: ValuesMap): ValuesMap {
-    const values: Record<string, FieldValue> = { ...this.rawValues(), ...restored };
+    return this.withDefaults(
+      form,
+      { ...this.rawValues(), ...restored },
+      (id) => !!this.answers.get(id),
+    );
+  }
+
+  /** `values` with the defaults of its empty fields filled in, except those `keep` names. */
+  private withDefaults(
+    form: FormDefinition,
+    base: ValuesMap,
+    keep: (id: string) => boolean,
+  ): ValuesMap {
+    const values: Record<string, FieldValue> = { ...base };
     const pending: ElementDefinition[] = [];
     walkElements(form, (el) => {
-      if (this.answers.get(el.id) || (values[el.id] ?? null) !== null) return;
+      if (keep(el.id) || (values[el.id] ?? null) !== null) return;
       const dv = 'defaultValue' in el && el.defaultValue;
       if (!dv) return;
       if (dv.kind === 'static') values[el.id] = this.evalDefault(el, values);
@@ -251,8 +264,9 @@ export class RunnerStore {
     form: FormDefinition,
     values: ValuesMap,
     diff: string[] | 'all' = 'all',
+    { defaults = this.defaultsInitDone }: { defaults?: boolean } = {},
   ): void {
-    const changed = this.defaultsInitDone ? this.applyDynamicDefaults(form, values, diff) : [];
+    const changed = defaults ? this.applyDynamicDefaults(form, values, diff) : [];
     const settled = changed.length > 0 ? this.rawValues() : values;
     this.previousValues = settled;
     const previous = untracked(this.evaluation)?.shownValues ?? dict<FieldValue>();
@@ -465,19 +479,22 @@ export class RunnerStore {
     return { submission, visibleAnswerKeys };
   }
 
+  /** Start over as a fresh load would: every field back to its default, untouched and pristine. */
   reset(): void {
-    for (const control of Object.values(this.answers.controls)) {
-      const ctrl = control as FormControl;
-      ctrl.reset(null, { emitEvent: false });
-      ctrl.markAsUntouched();
+    const form = this.form();
+    const defaults = form
+      ? this.withDefaults(form, dict<FieldValue>(), () => false)
+      : dict<FieldValue>();
+    for (const [id, control] of Object.entries(this.answers.controls)) {
+      (control as FormControl).reset(defaults[id] ?? null, { emitEvent: false });
     }
     this.pageIndex.set(0);
     this.expandedGroups.set(new Set());
     this.startedAt.set(Date.now());
     this.clearDraft();
-    const form = this.form();
     if (!form) return;
-    this.updateInternal(form, this.rawValues());
+    // The defaults are resolved already: another pass would move ones that read themselves.
+    this.updateInternal(form, this.rawValues(), 'all', { defaults: false });
   }
 
   setAnswer(
@@ -558,11 +575,14 @@ export class RunnerStore {
   /**
    * Dynamic defaults see choice answers as option labels (option ids are
    * unique per element). Choice targets map the result back to their own ids.
+   * A default fills an empty answer, so it reads its own answer as empty:
+   * otherwise each evaluation would build on the last one.
    */
-  private rawDefault(el: ElementDefinition, displayValues: ValuesMap): FieldValue {
+  private rawDefault(el: ElementDefinition, values: ValuesMap): FieldValue {
     const dv = 'defaultValue' in el && el.defaultValue;
     if (!dv) return null;
     if (dv.kind === 'static') return dv.value ?? null;
+    const displayValues = Object.assign(dict<FieldValue>(), values, { [el.id]: null });
     let value: FieldValue;
     if (dv.kind === 'fromField') {
       value = displayValues[dv.fieldId] ?? null;
