@@ -214,7 +214,7 @@ export class RunnerStore {
 
   private validateControl(el: QuestionDefinition, value: FieldValue) {
     // Untracked, so validators run in effects track no signal.
-    const values = untracked(this.evaluation)?.shownValues ?? {};
+    const values = untracked(this.evaluation)?.shownValues ?? dict<FieldValue>();
     const result = validateElementValue(el, value, values, this.locale());
     // The failure itself, so the input shows it in the current UI language.
     return result.valid ? null : { validation: result.failures[0] };
@@ -252,7 +252,7 @@ export class RunnerStore {
     const changed = this.defaultsInitDone ? this.applyDynamicDefaults(form, values, diff) : [];
     const settled = changed.length > 0 ? this.rawValues() : values;
     this.previousValues = settled;
-    const previous = untracked(this.evaluation)?.shownValues ?? {};
+    const previous = untracked(this.evaluation)?.shownValues ?? dict<FieldValue>();
     const evaluation = this.evaluator.compute(settled);
     this.evaluation.set(evaluation);
     // Rules read the shown answers, which also change when a question is shown or hidden.
