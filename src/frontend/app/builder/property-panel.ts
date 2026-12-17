@@ -11,7 +11,7 @@ import { MatIconModule } from '@angular/material/icon';
 import { MatInputModule } from '@angular/material/input';
 import { MatSelectModule } from '@angular/material/select';
 import { MatTooltipModule } from '@angular/material/tooltip';
-import { has, isChoice } from '@shared/helper';
+import { has, isChoice, isQuestion } from '@shared/helper';
 import { canCopyDefault, type ElementPatch } from '@shared/model/form-ops';
 import type {
   ChoiceElement,
@@ -106,6 +106,27 @@ export class PropertyPanel {
 
   patch(patch: ElementPatch): void {
     this.store().updateElement(this.sel().id, patch);
+  }
+
+  /**
+   * Turning readonly on hides the required toggle and the validation editor. The
+   * server refuses a readonly question that is required or still has rules, so the
+   * rules are deleted first, then `required` is cleared in the same patch.
+   */
+  async setReadonly(readonly: boolean): Promise<void> {
+    const el = this.sel();
+    if (!readonly) {
+      this.patch({ readonly: false });
+      return;
+    }
+    const rules = isQuestion(el) ? (el.validations ?? []) : [];
+    try {
+      for (const rule of rules) await this.store().removeValidationRule(el.id, rule.id);
+    } catch (error) {
+      this.notifier.apiError(error, 'panel.removeRuleFailed');
+      return;
+    }
+    this.patch({ readonly: true, required: false });
   }
 
   str(value: unknown): string {

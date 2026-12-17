@@ -176,7 +176,7 @@
         }
 
         <div class="opt-row">
-          @if (has(el, 'required')) {
+          @if (has(el, 'required') && !el.readonly) {
             <mat-checkbox
               [checked]="el.required ?? false"
               (change)="patch({ required: $event.checked })"
@@ -185,10 +185,7 @@
             </mat-checkbox>
           }
           @if (has(el, 'readonly')) {
-            <mat-checkbox
-              [checked]="el.readonly ?? false"
-              (change)="patch({ readonly: $event.checked })"
-            >
+            <mat-checkbox [checked]="el.readonly ?? false" (change)="setReadonly($event.checked)">
               {{ i18n.t('panel.readOnly') }}
             </mat-checkbox>
           }
@@ -329,7 +326,7 @@
           </button>
         }
       </div>
-      @if (has(el, 'validations')) {
+      @if (has(el, 'validations') && !el.readonly) {
         <fm-validation-editor [validations]="el.validations" [element]="el"></fm-validation-editor>
       }
     </div>

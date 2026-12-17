@@ -51,7 +51,11 @@ one page or group (`children`), every listed id exists, and page ids are unique.
 Every element: `id`, `type`, `label` (required); `description` (default `''`, Markdown),
 `width` (default 1), `enabledWhen` (optional ConditionGroup).
 **Questions** additionally have `required` (default false), `validations` (default []),
-`readonly` (default false), `defaultValue` (default null).
+`readonly` (default false), `defaultValue` (default null). A `readonly` question cannot
+be `required` or have validation rules: the schema rejects that combination, because the
+runner disables the field and the respondent cannot fix the value. **Breaking change
+(beta, no data migration):** forms saved with `readonly` plus `required` or rules must
+clear those fields.
 
 - `width` = 12-column fraction: `n/12` (`1/12`…`12/12`), default `1` = full row.
 - `label`, `description`, `placeholder`, validation `message`s support **piping**:

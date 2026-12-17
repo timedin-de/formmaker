@@ -828,6 +828,7 @@ describe('FormService.addValidationRule', () => {
       'q1',
       'email',
     ],
+    ['a readonly question', formOf([page('p1', [text('q1', { readonly: true })])]), 'q1', 'email'],
   ] as const)('throws 400 without saving for %s', async (_case, form, elementId, rule) => {
     await expect(
       service.addValidationRule({ form, ownerId: 'owner-1' }, elementId, { rule, message: 'x' }),

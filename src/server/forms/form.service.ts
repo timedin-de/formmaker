@@ -385,6 +385,8 @@ export class FormService {
     { rule, message }: CreateValidationRuleRequest,
   ): Promise<ValidationRule> {
     const element = questionElement(form, elementId);
+    if (element.readonly)
+      throw new BadRequestException({ error: `element ${elementId} is readonly` });
     if (!ValidationsByQuestionType[element.type].includes(rule))
       throw new BadRequestException({ error: `rule ${rule} is not offered for ${element.type}` });
     const validations = element.validations ?? [];
