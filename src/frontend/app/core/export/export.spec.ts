@@ -453,6 +453,49 @@ describe('submissionToPdf', () => {
     expect(pdf).not.toContain('{{');
     expect(pdf).not.toContain(option.id);
   });
+
+  describe('with emojis', () => {
+    afterEach(() => vi.restoreAllMocks());
+
+    function cakeSubmission(answer: string): { form: NamedFormDefinition; sub: Submission } {
+      const form = newForm('Cakes') as NamedFormDefinition;
+      const q = createElement('text', 'Favorite');
+      addToGroup(q, form.pages[0], form);
+      const sub: Submission = {
+        id: 's1',
+        formId: form.id,
+        submittedAt: '2026-01-01T00:00:00Z',
+        durationMs: 0,
+        values: { [q.id]: answer },
+      };
+      return { form, sub };
+    }
+
+    it('draws them as images', async () => {
+      const fillText = vi.fn();
+      vi.spyOn(HTMLCanvasElement.prototype, 'getContext').mockReturnValue({
+        fillText,
+      } as unknown as CanvasRenderingContext2D);
+      vi.spyOn(HTMLCanvasElement.prototype, 'toDataURL').mockReturnValue(PNG_1X1);
+      const { form, sub } = cakeSubmission('I like 🍰 a lot');
+      const pdf = await (await submissionToPdf(form, sub, ctx)).text();
+      expect(fillText).toHaveBeenCalledWith('🍰', expect.any(Number), expect.any(Number));
+      expect(pdf).toContain('/Subtype /Image');
+      expect(textRuns(pdf).map((r) => r.text)).toEqual(
+        expect.arrayContaining(['I like ', ' a lot']),
+      );
+    });
+
+    it('leaves them out without a canvas instead of printing garbage', async () => {
+      vi.spyOn(HTMLCanvasElement.prototype, 'getContext').mockReturnValue(null);
+      const { form, sub } = cakeSubmission('I like 🧁 a lot');
+      const pdf = await (await submissionToPdf(form, sub, ctx)).text();
+      expect(pdf).not.toContain('/Subtype /Image');
+      const texts = textRuns(pdf).map((r) => r.text);
+      expect(texts).toEqual(expect.arrayContaining(['I like ', ' a lot']));
+      expect(texts.some((t) => t.includes('Ø'))).toBe(false);
+    });
+  });
 });
 
 describe('submissionsToPdf', () => {

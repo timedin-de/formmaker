@@ -10,6 +10,7 @@ import {
   referenceLabels,
 } from './columns';
 import type { ExportContext } from './context';
+import { drawLines, drawText, wrapText } from './pdf-text';
 import { buildReceipt, type ReceiptBlock } from './receipt';
 
 const PAGE_W = 595; // A4 portrait, pt
@@ -44,7 +45,7 @@ export async function submissionsToPdf(
   doc.setFont('helvetica', 'bold');
   doc.setFontSize(18);
   doc.setTextColor(30, 30, 30);
-  doc.text(summaryText(form.name), MARGIN, y);
+  drawText(doc, summaryText(form.name), MARGIN, y);
   y += 18;
 
   doc.setFont('helvetica', 'normal');
@@ -94,7 +95,7 @@ export async function submissionsToPdf(
       doc.setFont('helvetica', 'bold');
       doc.setFontSize(10);
       doc.setTextColor(40, 40, 40);
-      doc.text(wrap(doc, summaryText(block.label), CONTENT_W - 24), MARGIN + 12, y + 12);
+      drawLines(doc, wrapText(doc, summaryText(block.label), CONTENT_W - 24), MARGIN + 12, y + 12);
       y += rowH;
       doc.setFont('helvetica', 'normal');
       doc.setFontSize(9);
@@ -106,7 +107,7 @@ export async function submissionsToPdf(
       doc.setFont('helvetica', 'bold');
       doc.setFontSize(9);
       doc.setTextColor(20, 90, 180);
-      doc.text(wrap(doc, summaryText(block.label), colW - 24), MARGIN + 12, y + 12);
+      drawLines(doc, wrapText(doc, summaryText(block.label), colW - 24), MARGIN + 12, y + 12);
       y += rowH;
       doc.setFont('helvetica', 'normal');
       continue;
@@ -117,7 +118,7 @@ export async function submissionsToPdf(
     fieldIndex += 1;
     doc.rect(MARGIN, y, CONTENT_W, rowH, 'F');
     doc.setTextColor(60, 60, 60);
-    doc.text(wrap(doc, summaryText(col.label), colW - 24), MARGIN + 12, y + 12);
+    drawLines(doc, wrapText(doc, summaryText(col.label), colW - 24), MARGIN + 12, y + 12);
     const answered = answeredOf(col.fieldId);
     doc.text(String(answered), MARGIN + 12 + colW, y + 12);
     const pct = submissions.length ? Math.round((answered / submissions.length) * 100) : 0;
@@ -182,7 +183,8 @@ export async function submissionToPdf(
   doc.setFont('helvetica', 'bold');
   doc.setFontSize(18);
   doc.setTextColor(30, 30, 30);
-  doc.text(
+  drawText(
+    doc,
     interpolateTemplate(form.name, exportTemplateValues(form, submission.values, ctx)),
     MARGIN,
     y,
@@ -263,10 +265,10 @@ function renderBlocks(
       doc.setFont('helvetica', 'bold');
       doc.setFontSize(11);
       doc.setTextColor(50, 50, 50);
-      const lines = wrap(doc, block.label, CONTENT_W - x);
+      const lines = wrapText(doc, block.label, CONTENT_W - x);
       for (const line of lines) {
         ensureSpace(14);
-        doc.text(line, x, state.value);
+        drawText(doc, line, x, state.value);
         state.value += 15;
       }
       doc.setDrawColor(210, 215, 220);
@@ -280,10 +282,10 @@ function renderBlocks(
       doc.setFont('helvetica', 'bold');
       doc.setFontSize(opts.groupSize);
       doc.setTextColor(20, 90, 180);
-      const lines = wrap(doc, block.label, CONTENT_W - x);
+      const lines = wrapText(doc, block.label, CONTENT_W - x);
       for (const line of lines) {
         ensureSpace(14);
-        doc.text(line, x, state.value);
+        drawText(doc, line, x, state.value);
         state.value += 15;
       }
       state.value += 6;
@@ -292,7 +294,7 @@ function renderBlocks(
     }
     doc.setFont('helvetica', 'bold');
     doc.setTextColor(60, 60, 60);
-    const labelLines = wrap(doc, block.label, opts.labelWrap - block.indent * 18);
+    const labelLines = wrapText(doc, block.label, opts.labelWrap - block.indent * 18);
     const imageUrl =
       block.additional &&
       typeof block.additional === 'object' &&
@@ -305,7 +307,7 @@ function renderBlocks(
     if (imageSize) ensureSpace(labelLines.length * lineHeight + imageSize.height);
     for (const line of labelLines) {
       ensureSpace(14);
-      doc.text(line, x, state.value);
+      drawText(doc, line, x, state.value);
       state.value += lineHeight;
     }
     doc.setFont('helvetica', 'normal');
@@ -322,10 +324,10 @@ function renderBlocks(
         // unreadable image: fall through and print the text value instead
       }
     }
-    const valueLines = wrap(doc, block.value, valueWrap);
+    const valueLines = wrapText(doc, block.value, valueWrap);
     for (const line of valueLines) {
       ensureSpace(14);
-      doc.text(line, opts.valueX, state.value);
+      drawText(doc, line, opts.valueX, state.value);
       state.value += lineHeight;
     }
     state.value += opts.gapAfter ?? 8;
@@ -353,10 +355,6 @@ function fitImage(
   if (!width || !height) return null;
   const scale = Math.min(1, maxWidth / width, MAX_IMAGE_H / height);
   return { width: width * scale, height: height * scale };
-}
-
-function wrap(doc: jsPDF, text: string, width: number): string[] {
-  return doc.splitTextToSize(text, width) as string[];
 }
 
 function drawWord(doc: jsPDF, text: string): string {
