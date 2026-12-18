@@ -1,4 +1,5 @@
-import { dict, isChoice } from '@shared/helper';
+import { interpolateTemplate } from '@shared/engine';
+import { dict, isChoice, isQuestion } from '@shared/helper';
 import { childrenOf, type ElementParent } from '@shared/model/form-tree';
 import type { ElementDefinition, FormDefinition } from '@shared/model/form.model';
 import type { Submission } from '@shared/model/submission.model';
@@ -166,6 +167,35 @@ export function formatValueForExport(
     return { text: ctx.t('export.attachment'), additional: value };
   }
   return { text: '' };
+}
+
+/**
+ * A submission's answers as `{{fieldId}}` templates in an export show them: in the
+ * same text as the answer column (option labels, localized dates, yes/no).
+ */
+export function exportTemplateValues(
+  form: FormDefinition,
+  values: Readonly<Record<string, FieldValue>>,
+  ctx: ExportContext,
+): Record<string, FieldValue> {
+  const out = dict<FieldValue>();
+  for (const [id, value] of Object.entries(values)) {
+    out[id] = formatValueForExport(value, form.elements[id], ctx).text;
+  }
+  return out;
+}
+
+/**
+ * Stand-ins for `{{fieldId}}` templates in text about many submissions at once
+ * (the summary of the results PDF): each reference shows the question it reads.
+ */
+export function referenceLabels(form: FormDefinition): Record<string, FieldValue> {
+  const out = dict<FieldValue>();
+  for (const el of Object.values(form.elements)) {
+    if (!isQuestion(el)) continue;
+    out[el.id] = `[${interpolateTemplate(el.label, {}).trim()}]`;
+  }
+  return out;
 }
 
 export function rowForSubmission(

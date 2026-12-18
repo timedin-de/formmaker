@@ -1,6 +1,7 @@
 import { createElement, createPage } from '@shared/model/form-factory';
 import {
   toPortableForm,
+  type ChoiceElement,
   type FormDefinition,
   type FormWithOwner,
   type GroupElement,
@@ -30,6 +31,14 @@ const ctxFor = (dict: Record<string, string>): ExportContext => ({
 
 const PNG_1X1 =
   'data:image/png;base64,iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAYAAAAfFcSJAAAADUlEQVR42mNkYPhfDwAChwGA60e6kgAAAABJRU5ErkJggg==';
+
+/** Text runs of an (uncompressed) PDF, with their y position (bottom-up). */
+function textRuns(pdf: string): { y: number; text: string }[] {
+  return [...pdf.matchAll(/[\d.]+ ([\d.]+) Td\n\((.*?)\) Tj/g)].map((m) => ({
+    y: Number(m[1]),
+    text: m[2],
+  }));
+}
 
 function demoForm(): FormDefinition {
   const form = newForm('Demo');
@@ -303,6 +312,82 @@ describe('buildReceipt', () => {
     expect(blocks.some((b) => b.label === 'Empty group')).toBe(false);
   });
 
+  describe('with templates', () => {
+    function templatedForm(): {
+      form: FormDefinition;
+      name: ReturnType<typeof createElement>;
+      color: ChoiceElement;
+    } {
+      const form = newForm();
+      const name = createElement('text', 'Name');
+      const color = createElement('dropdown', 'Color');
+      if (color.type !== 'dropdown') throw new Error('expected dropdown');
+      addToGroup([name, color], form.pages[0], form);
+      return { form, name, color };
+    }
+
+    it('fills in answers', () => {
+      const { form, name } = templatedForm();
+      const greet = createElement('text', 'Hello {{' + name.id + '}}, and {{ ' + name.id + ' }}!');
+      addToGroup(greet, form.pages[0], form);
+      const blocks = buildReceipt(
+        form,
+        submissionFor(form, { [name.id]: 'Ada', [greet.id]: 'hi' }),
+        ctx,
+      );
+      expect(blocks.at(-1)).toMatchObject({ label: 'Hello Ada, and Ada!', value: 'hi' });
+    });
+
+    it('applies filters', () => {
+      const { form, name } = templatedForm();
+      const shout = createElement('text', '{{' + name.id + ' | upper}}?');
+      addToGroup(shout, form.pages[0], form);
+      const blocks = buildReceipt(
+        form,
+        submissionFor(form, { [name.id]: 'Ada', [shout.id]: 'x' }),
+        ctx,
+      );
+      expect(blocks.at(-1)).toMatchObject({ label: 'ADA?' });
+    });
+
+    it('shows option labels and the removed-option text for choice answers', () => {
+      const { form, color } = templatedForm();
+      const why = createElement('text', 'Why {{' + color.id + '}}?');
+      addToGroup(why, form.pages[0], form);
+      const label = (value: string): unknown =>
+        buildReceipt(form, submissionFor(form, { [color.id]: value, [why.id]: 'x' }), ctx).at(-1)
+          ?.label;
+      expect(label(color.options[1].id)).toBe('Why Option 2?');
+      expect(label('gone')).toBe('Why export.removedOption?');
+    });
+
+    it('leaves unknown references and unanswered questions empty', () => {
+      const { form, name } = templatedForm();
+      const ask = createElement('text', 'A{{nope}}B{{' + name.id + '}}C');
+      addToGroup(ask, form.pages[0], form);
+      const blocks = buildReceipt(form, submissionFor(form, { [ask.id]: 'x' }), ctx);
+      expect(blocks.at(-1)).toMatchObject({ label: 'ABC' });
+    });
+
+    it('fills in page titles and group labels', () => {
+      const { form, name } = templatedForm();
+      form.pages[0].title = 'About {{' + name.id + '}}';
+      const group = createElement('group', 'Where {{' + name.id + '}} lives');
+      const city = createElement('text', 'City');
+      addToGroup(city, group, form);
+      addToGroup(group, form.pages[0], form);
+      const blocks = buildReceipt(
+        form,
+        submissionFor(form, { [name.id]: 'Ada', [city.id]: 'Oslo' }),
+        ctx,
+      );
+      expect(blocks[0]).toMatchObject({ kind: 'page', label: 'About Ada' });
+      expect(blocks).toContainEqual(
+        expect.objectContaining({ kind: 'group', label: 'Where Ada lives' }),
+      );
+    });
+  });
+
   it('passes the signature image through as additional data', () => {
     const form = newForm();
     const sign = createElement('signature', 'Sign here');
@@ -346,6 +431,28 @@ describe('submissionToPdf', () => {
     const blob = await submissionToPdf(form, sub, ctx);
     expect(await blob.text()).not.toContain('/Subtype /Image');
   });
+
+  it('fills in templates and shows no raw references or option ids', async () => {
+    const form = newForm() as NamedFormDefinition;
+    const name = createElement('text', 'Name');
+    const color = createElement('dropdown', `Color for {{${name.id}}}`);
+    if (color.type !== 'dropdown') throw new Error('expected dropdown');
+    form.name = `Order of {{${name.id} | upper}}`;
+    addToGroup([name, color], form.pages[0], form);
+    const option = color.options[1];
+    const sub: Submission = {
+      id: 's1',
+      formId: form.id,
+      submittedAt: '2026-01-01T00:00:00Z',
+      durationMs: 0,
+      values: { [name.id]: 'Ada', [color.id]: option.id },
+    };
+    const pdf = await (await submissionToPdf(form, sub, ctx)).text();
+    const texts = textRuns(pdf).map((r) => r.text);
+    expect(texts).toEqual(expect.arrayContaining(['Order of ADA', 'Color for Ada', 'Option 2']));
+    expect(pdf).not.toContain('{{');
+    expect(pdf).not.toContain(option.id);
+  });
 });
 
 describe('submissionsToPdf', () => {
@@ -360,13 +467,19 @@ describe('submissionsToPdf', () => {
     };
   }
 
-  /** Text runs of an (uncompressed) PDF, with their y position (bottom-up). */
-  function textRuns(pdf: string): { y: number; text: string }[] {
-    return [...pdf.matchAll(/[\d.]+ ([\d.]+) Td\n\((.*?)\) Tj/g)].map((m) => ({
-      y: Number(m[1]),
-      text: m[2],
-    }));
-  }
+  it('shows the question a template reads in the summary', async () => {
+    const form = demoForm() as NamedFormDefinition;
+    const [nameEl] = form.pages[0].children;
+    const greet = createElement('text', `Hello {{${nameEl}}}`);
+    addToGroup(greet, form.pages[0], form);
+    const sub = { ...timedSubmission(form) };
+    sub.values = { ...sub.values, [greet.id]: 'hi' };
+    const pdf = await (await submissionsToPdf(form, [sub], ctx)).text();
+    const texts = textRuns(pdf).map((r) => r.text);
+    expect(texts.some((t) => t.endsWith('Hello [Full name]'))).toBe(true);
+    expect(texts).toContain('Hello Ada');
+    expect(pdf).not.toContain('{{');
+  });
 
   it('keeps the duration line clear of the first page heading', async () => {
     const form = demoForm() as NamedFormDefinition;

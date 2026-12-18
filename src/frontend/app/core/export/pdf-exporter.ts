@@ -1,8 +1,14 @@
+import { interpolateTemplate } from '@shared/engine';
 import { countQuestions } from '@shared/model/form-tree';
 import type { NamedFormDefinition } from '@shared/model/form.model';
 import type { Submission } from '@shared/model/submission.model';
 import { jsPDF } from 'jspdf';
-import { buildColumnBlocks, formatValueForExport } from './columns';
+import {
+  buildColumnBlocks,
+  exportTemplateValues,
+  formatValueForExport,
+  referenceLabels,
+} from './columns';
 import type { ExportContext } from './context';
 import { buildReceipt, type ReceiptBlock } from './receipt';
 
@@ -22,6 +28,9 @@ export async function submissionsToPdf(
 ): Promise<Blob> {
   const doc = new jsPDF({ unit: 'pt', format: 'a4' });
   const columnBlocks = buildColumnBlocks(form, ctx);
+  // the summary covers all submissions: references show the question they read
+  const references = referenceLabels(form);
+  const summaryText = (text: string): string => interpolateTemplate(text, references);
   let y = MARGIN;
 
   const ensureSpace = (needed = 60): void => {
@@ -35,7 +44,7 @@ export async function submissionsToPdf(
   doc.setFont('helvetica', 'bold');
   doc.setFontSize(18);
   doc.setTextColor(30, 30, 30);
-  doc.text(form.name, MARGIN, y);
+  doc.text(summaryText(form.name), MARGIN, y);
   y += 18;
 
   doc.setFont('helvetica', 'normal');
@@ -85,7 +94,7 @@ export async function submissionsToPdf(
       doc.setFont('helvetica', 'bold');
       doc.setFontSize(10);
       doc.setTextColor(40, 40, 40);
-      doc.text(wrap(doc, block.label, CONTENT_W - 24), MARGIN + 12, y + 12);
+      doc.text(wrap(doc, summaryText(block.label), CONTENT_W - 24), MARGIN + 12, y + 12);
       y += rowH;
       doc.setFont('helvetica', 'normal');
       doc.setFontSize(9);
@@ -97,7 +106,7 @@ export async function submissionsToPdf(
       doc.setFont('helvetica', 'bold');
       doc.setFontSize(9);
       doc.setTextColor(20, 90, 180);
-      doc.text(wrap(doc, block.label, colW - 24), MARGIN + 12, y + 12);
+      doc.text(wrap(doc, summaryText(block.label), colW - 24), MARGIN + 12, y + 12);
       y += rowH;
       doc.setFont('helvetica', 'normal');
       continue;
@@ -108,7 +117,7 @@ export async function submissionsToPdf(
     fieldIndex += 1;
     doc.rect(MARGIN, y, CONTENT_W, rowH, 'F');
     doc.setTextColor(60, 60, 60);
-    doc.text(wrap(doc, col.label, colW - 24), MARGIN + 12, y + 12);
+    doc.text(wrap(doc, summaryText(col.label), colW - 24), MARGIN + 12, y + 12);
     const answered = answeredOf(col.fieldId);
     doc.text(String(answered), MARGIN + 12 + colW, y + 12);
     const pct = submissions.length ? Math.round((answered / submissions.length) * 100) : 0;
@@ -173,7 +182,11 @@ export async function submissionToPdf(
   doc.setFont('helvetica', 'bold');
   doc.setFontSize(18);
   doc.setTextColor(30, 30, 30);
-  doc.text(form.name, MARGIN, y);
+  doc.text(
+    interpolateTemplate(form.name, exportTemplateValues(form, submission.values, ctx)),
+    MARGIN,
+    y,
+  );
   y += 18;
 
   doc.setFont('helvetica', 'normal');
