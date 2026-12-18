@@ -40,6 +40,30 @@ describe('evaluateVisibility', () => {
     expect(result.values).toEqual({ a: 'no' });
   });
 
+  it('hides everything inside a nested group when an outer group is hidden', () => {
+    const form = documentFromTree([
+      page('p1', [
+        choice('a'),
+        group('outer', [group('inner', [text('b')]), text('c')], when('a', 'yes')),
+        text('d'),
+      ]),
+    ]);
+    const result = evaluateVisibility(form, { a: 'no', b: 'x', c: 'y', d: 'z' });
+    expect([...result.hidden].sort()).toEqual(['b', 'c', 'inner', 'outer']);
+    expect(result.values).toEqual({ a: 'no', d: 'z' });
+  });
+
+  it('hides a question in a shown nested group by its own condition', () => {
+    const form = documentFromTree([
+      page('p1', [
+        choice('a'),
+        group('outer', [group('inner', [text('b', { enabledWhen: when('a', 'yes') })])]),
+      ]),
+    ]);
+    const result = evaluateVisibility(form, { a: 'no', b: 'x' });
+    expect([...result.hidden]).toEqual(['b']);
+  });
+
   it('counts the answer of a hidden question as empty', () => {
     const form = documentFromTree([
       page('p1', [
