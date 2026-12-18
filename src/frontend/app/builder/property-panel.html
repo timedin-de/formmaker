@@ -1,4 +1,12 @@
 <div class="panel">
+  @if (pendingReadonly()) {
+    <fm-confirm-dialog
+      [title]="i18n.t('panel.readonlyConfirmTitle')"
+      [message]="i18n.t('panel.readonlyConfirmText')"
+      [confirmLabel]="i18n.t('panel.readonlyConfirmLabel')"
+      (closed)="confirmReadonly($event)"
+    />
+  }
   @if (el(); as el) {
     <div class="head">
       <mat-icon [svgIcon]="meta().icon"></mat-icon>
@@ -185,7 +193,11 @@
             </mat-checkbox>
           }
           @if (has(el, 'readonly')) {
-            <mat-checkbox [checked]="el.readonly ?? false" (change)="setReadonly($event.checked)">
+            <mat-checkbox
+              [checked]="el.readonly ?? false"
+              [disabled]="savingReadonly()"
+              (change)="setReadonly($event.checked, $event.source)"
+            >
               {{ i18n.t('panel.readOnly') }}
             </mat-checkbox>
           }

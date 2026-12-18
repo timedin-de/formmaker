@@ -427,6 +427,36 @@ export class FormService {
     return rule;
   }
 
+  /**
+   * Makes the question `elementId` read only in one save: its `required` flag is cleared
+   * and its validation rules are removed together, so a failed save leaves the question
+   * unchanged. Throws 404 for an unknown element and 400 for a non-question.
+   */
+  async makeReadonly(
+    { form, ownerId, revision }: OwnedForm,
+    elementId: string,
+  ): Promise<ElementDefinition> {
+    const element = questionElement(form, elementId);
+    const parsed = elementDefinitionSchema.safeParse({
+      ...element,
+      readonly: true,
+      required: false,
+      validations: [],
+    });
+    if (!parsed.success) {
+      throw new BadRequestException({
+        error: `invalid patch for element ${elementId}`,
+        details: parsed.error.issues,
+      });
+    }
+    await this.repository.saveForm(
+      ownerId,
+      { ...form, elements: { ...form.elements, [elementId]: parsed.data } },
+      revision,
+    );
+    return parsed.data;
+  }
+
   /** Removes a validation rule from a question; 404 / 400 as `updateValidationRule`. */
   async deleteValidationRule(
     { form, ownerId, revision }: OwnedForm,

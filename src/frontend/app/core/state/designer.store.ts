@@ -535,6 +535,37 @@ export class DesignerStore {
   }
 
   /**
+   * Makes the question `elementId` read only with one server call that also clears its
+   * `required` flag and validation rules (see `FormsRepository.makeReadonly`). It waits in
+   * the creation queue, so earlier rule additions settle first; a later addition is then
+   * refused by the server because the question is read only. Once another form is loaded
+   * it rejects without changing that form.
+   */
+  async makeReadonly(elementId: ElementId): Promise<void> {
+    await this.createOnServer(
+      async (form) => {
+        const el = getElement(form, elementId);
+        if (!el || !isQuestion(el)) return undefined;
+        return await this.repository.makeReadonly(form.id, elementId);
+      },
+      (updated) => {
+        if (!updated) return;
+        this.applyServerChange((f) =>
+          f.elements[elementId] ? { ...f, elements: { ...f.elements, [elementId]: updated } } : f,
+        );
+        for (const edit of [...this.edits.values()]) {
+          if (edit.targetId !== elementId || !edit.key.startsWith('rule:')) continue;
+          clearTimeout(edit.timer);
+          edit.timer = undefined;
+          edit.fields.clear();
+          this.setFailed(edit, false);
+          this.forgetIfSent(edit);
+        }
+      },
+    );
+  }
+
+  /**
    * Moves the option at `index` of a choice element one step up (-1) or down (1).
    * Applies it locally right away and sends it to the server; if that fails, the
    * option moves back (see `sendMove`).
