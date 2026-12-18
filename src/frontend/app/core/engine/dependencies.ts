@@ -6,14 +6,6 @@ import {
 } from '@shared/engine';
 import type { ElementDefinition } from '@shared/model/form.model';
 
-/**
- * Collect all field ids that `el` itself depends on (expressions, pipes,
- * defaults, validations, etc.). The children of a group are not included.
- */
-export function collectElementRefs(el: ElementDefinition): string[] {
-  return referencedIds(elementReferenceSites(el));
-}
-
 /** The field ids the validation rules of `el` read: custom expressions and piped messages. */
 export function collectValidationRefs(el: ElementDefinition): string[] {
   return referencedIds(elementReferenceSites(el).filter((s) => s.path[0] === 'validations'));
