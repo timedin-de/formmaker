@@ -1,14 +1,13 @@
 import { computed, effect, inject, Injectable, signal, untracked } from '@angular/core';
 import { FormControl, FormGroup } from '@angular/forms';
 import {
-  choiceValueFromLabels,
-  defaultAnswer,
-  evalExpression,
-  templateValues,
+  equalValues,
+  type SettleOptions,
+  settleDefaults,
   validateElementValue,
   type ValidationFailure,
 } from '@shared/engine';
-import { dict, isChoice, isQuestion } from '@shared/helper';
+import { dict, isQuestion } from '@shared/helper';
 import { childrenOf, walkElements } from '@shared/model/form-tree';
 import {
   type ElementDefinition,
@@ -18,7 +17,7 @@ import {
 import type { SubmissionCreate } from '@shared/model/submission.model';
 import type { FieldValue, ValuesMap } from '@shared/model/values.model';
 import { debounceTime } from 'rxjs';
-import { collectElementRefs, collectValidationRefs } from '../engine/dependencies';
+import { collectValidationRefs } from '../engine/dependencies';
 import { isDateType, localizeDate } from '../export/columns';
 import { I18nService } from '../i18n/translation.service';
 import { type FormEvaluation, FormEvaluator } from './form-evaluator';
@@ -67,7 +66,6 @@ export class RunnerStore {
    * its own answer from the shown values sees the new answer only after the evaluation.
    */
   private validationRefs = new Map<string, ReadonlySet<string>>();
-  private defaultsInitDone = false;
   private changeSub: { unsubscribe: () => void } | null = null;
   private draftSub: { unsubscribe: () => void } | null = null;
 
@@ -99,12 +97,14 @@ export class RunnerStore {
 
     const draft = drafts ? this.draft.load(form) : null;
     this.restoredDraft.set(!!draft && Object.keys(draft).length > 0);
-    const restoreValues: ValuesMap | undefined = initialValues ?? draft ?? undefined;
+    const restored = initialValues ?? draft ?? dict<FieldValue>();
 
-    this.rebuildControls(form, restoreValues);
+    this.rebuildControls(form);
     // Drafts hold only edited fields, so restored values stay safe from
     // dynamic defaults; every other field recalculates its default.
-    for (const id of Object.keys(restoreValues ?? {})) this.answers.get(id)?.markAsDirty();
+    for (const id of Object.keys(restored)) this.answers.get(id)?.markAsDirty();
+    const values = settleDefaults(form, { ...this.rawValues(), ...restored }, this.settleOptions());
+    this.writeValues(values);
 
     this.changeSub?.unsubscribe();
     this.changeSub = this.answers.valueChanges.subscribe(() => this.onValuesChanged());
@@ -114,17 +114,7 @@ export class RunnerStore {
       ? this.answers.valueChanges.pipe(debounceTime(300)).subscribe(() => this.saveDraft())
       : null;
 
-    // First evaluation pass.
-    this.updateInternal(form, this.rawValues());
-    this.defaultsInitDone = true;
-
-    if (restoreValues) {
-      for (const [id, value] of Object.entries(restoreValues)) {
-        this.answers.get(id)?.setValue(value, { emitEvent: false });
-      }
-    }
-    // Each control validated when it was created or restored, before later fields had values.
-    this.revalidate('all');
+    this.evaluate(this.rawValues(), 'all');
   }
 
   // ---- draft persistence (temporary localStorage autosave) -------------------
@@ -152,19 +142,18 @@ export class RunnerStore {
     this.draft.clear(form);
   }
 
-  private rebuildControls(form: FormDefinition, initialValues?: ValuesMap): void {
+  /** Creates empty controls for new elements; those of elements still in the form are kept. */
+  private rebuildControls(form: FormDefinition): void {
     const incoming = new Map<string, FormControl>();
-    const values = this.resolveInitialValues(form, initialValues ?? {});
     walkElements(form, (el) => {
       const existing = this.answers.get(el.id);
       if (existing) {
         incoming.set(el.id, existing as FormControl);
         return;
       }
-      const initial = values[el.id] ?? null;
 
       if (isQuestion(el)) {
-        const control = new FormControl(initial, (c: { value: FieldValue }) =>
+        const control = new FormControl<FieldValue>(null, (c: { value: FieldValue }) =>
           this.validateControl(el, c.value),
         );
         if (el.readonly) control.disable({ emitEvent: false });
@@ -184,48 +173,25 @@ export class RunnerStore {
   }
 
   /**
-   * Starting values for new controls: restored values win, then static
-   * defaults, then dynamic defaults. Dynamic defaults can read each other in
-   * any form order, so they are re-evaluated until nothing changes (bounded,
-   * in case of a reference cycle).
+   * Defaults apply to every field the respondent has not edited (dirty). Touched alone is not
+   * enough: blurring a field or a failed submit marks it touched to show errors.
    */
-  private resolveInitialValues(form: FormDefinition, restored: ValuesMap): ValuesMap {
-    return this.withDefaults(
-      form,
-      { ...this.rawValues(), ...restored },
-      (id) => !!this.answers.get(id),
-    );
+  private settleOptions(changed?: string[]): SettleOptions {
+    return {
+      locked: (id) => !!this.answers.get(id)?.dirty,
+      changed,
+      asText: (source, value) => this.asText(source, value),
+    };
   }
 
-  /** `values` with the defaults of its empty fields filled in, except those `keep` names. */
-  private withDefaults(
-    form: FormDefinition,
-    base: ValuesMap,
-    keep: (id: string) => boolean,
-  ): ValuesMap {
-    const values: Record<string, FieldValue> = { ...base };
-    const pending: ElementDefinition[] = [];
-    walkElements(form, (el) => {
-      if (keep(el.id) || (values[el.id] ?? null) !== null) return;
-      const dv = 'defaultValue' in el && el.defaultValue;
-      if (!dv) return;
-      if (dv.kind === 'static') values[el.id] = this.evalDefault(el, values);
-      else pending.push(el);
-    });
-
-    for (let pass = 0; pass <= pending.length; pass++) {
-      const displayValues = templateValues(values, form.elements);
-      let changed = false;
-      for (const el of pending) {
-        const value = this.evalDefault(el, displayValues);
-        if (!equal(values[el.id] ?? null, value)) {
-          values[el.id] = value;
-          changed = true;
-        }
+  /** Writes the values that differ from their control's, without change events. */
+  private writeValues(values: ValuesMap): void {
+    for (const [id, value] of Object.entries(values)) {
+      const control = this.answers.get(id);
+      if (control && !equalValues(control.getRawValue() ?? null, value ?? null)) {
+        control.setValue(value, { emitEvent: false });
       }
-      if (!changed) break;
     }
-    return values;
   }
 
   private validateControl(el: QuestionDefinition, value: FieldValue) {
@@ -252,25 +218,18 @@ export class RunnerStore {
     const form = this.form();
     if (!form) return;
     const now = this.rawValues();
-    const diff: string[] = [];
-    for (const id of Object.keys(now)) {
-      if (!equal(this.previousValues[id] ?? null, now[id] ?? null)) diff.push(id);
-    }
+    const diff = changedIds(this.previousValues, now);
     if (diff.length === 0) return;
-    this.updateInternal(form, now, diff);
+    const settled = settleDefaults(form, now, this.settleOptions(diff));
+    this.writeValues(settled);
+    this.evaluate(settled, diff);
   }
 
-  private updateInternal(
-    form: FormDefinition,
-    values: ValuesMap,
-    diff: string[] | 'all' = 'all',
-    { defaults = this.defaultsInitDone }: { defaults?: boolean } = {},
-  ): void {
-    const changed = defaults ? this.applyDynamicDefaults(form, values, diff) : [];
-    const settled = changed.length > 0 ? this.rawValues() : values;
-    this.previousValues = settled;
+  /** Evaluates `values` (settled already) and revalidates what the change affects. */
+  private evaluate(values: ValuesMap, diff: string[] | 'all'): void {
+    this.previousValues = values;
     const previous = untracked(this.evaluation)?.shownValues ?? dict<FieldValue>();
-    const evaluation = this.evaluator.compute(settled);
+    const evaluation = this.evaluator.compute(values);
     this.evaluation.set(evaluation);
     // Rules read the shown answers, which also change when a question is shown or hidden.
     this.revalidate(diff === 'all' ? 'all' : changedIds(previous, evaluation.shownValues));
@@ -299,48 +258,6 @@ export class RunnerStore {
         control.markAsTouched({ onlySelf: true });
       }
     }
-  }
-
-  /**
-   * Re-evaluate dynamic defaults that depend on `diff`, unless the user has
-   * edited the field (dirty). Touched alone is not enough: blurring a field or
-   * a failed submit marks it touched to show errors. A default
-   * written here can feed other defaults, so passes repeat with the ids that
-   * just changed until nothing changes (bounded, in case of a reference
-   * cycle). Returns the ids of all controls that were updated.
-   */
-  private applyDynamicDefaults(
-    form: FormDefinition,
-    values: ValuesMap,
-    diff: string[] | 'all',
-  ): string[] {
-    const candidates: ElementDefinition[] = [];
-    walkElements(form, (el) => {
-      const dv = 'defaultValue' in el && el.defaultValue;
-      if (dv && dv.kind !== 'static') candidates.push(el);
-    });
-
-    const working = Object.assign(dict<FieldValue>(), values);
-    const changed = new Set<string>();
-    let dirty: string[] | 'all' = diff;
-    for (let pass = 0; pass <= candidates.length && (dirty === 'all' || dirty.length > 0); pass++) {
-      const displayValues = templateValues(working, form.elements);
-      const dirtyIds = dirty === 'all' ? null : new Set(dirty);
-      const next: string[] = [];
-      for (const el of candidates) {
-        const control = this.answers.get(el.id);
-        if (!control || control.dirty) continue;
-        if (dirtyIds && !collectElementRefs(el).some((d) => dirtyIds.has(d))) continue;
-        const value = this.evalDefault(el, displayValues);
-        if (equal(control.getRawValue(), value)) continue;
-        control.setValue(value, { emitEvent: false });
-        working[el.id] = value;
-        changed.add(el.id);
-        next.push(el.id);
-      }
-      dirty = next;
-    }
-    return [...changed];
   }
 
   // ---- navigation ------------------------------------------------------------
@@ -482,19 +399,15 @@ export class RunnerStore {
   /** Start over as a fresh load would: every field back to its default, untouched and pristine. */
   reset(): void {
     const form = this.form();
-    const defaults = form
-      ? this.withDefaults(form, dict<FieldValue>(), () => false)
-      : dict<FieldValue>();
-    for (const [id, control] of Object.entries(this.answers.controls)) {
-      (control as FormControl).reset(defaults[id] ?? null, { emitEvent: false });
+    for (const control of Object.values(this.answers.controls)) {
+      (control as FormControl).reset(null, { emitEvent: false });
     }
+    if (form) this.writeValues(settleDefaults(form, this.rawValues(), this.settleOptions()));
     this.pageIndex.set(0);
     this.expandedGroups.set(new Set());
     this.startedAt.set(Date.now());
     this.clearDraft();
-    if (!form) return;
-    // The defaults are resolved already: another pass would move ones that read themselves.
-    this.updateInternal(form, this.rawValues(), 'all', { defaults: false });
+    if (form) this.evaluate(this.rawValues(), 'all');
   }
 
   setAnswer(
@@ -564,43 +477,6 @@ export class RunnerStore {
   }
 
   /**
-   * The default of `el` in its answer format (see `defaultAnswer`): one that does not fit is
-   * left empty, so it never shows an error the respondent did not cause.
-   */
-  private evalDefault(el: ElementDefinition, displayValues: ValuesMap): FieldValue {
-    const value = this.rawDefault(el, displayValues);
-    return isQuestion(el) ? defaultAnswer(el, value) : value;
-  }
-
-  /**
-   * Dynamic defaults see choice answers as option labels (option ids are
-   * unique per element). Choice targets map the result back to their own ids.
-   * A default fills an empty answer, so it reads its own answer as empty:
-   * otherwise each evaluation would build on the last one.
-   */
-  private rawDefault(el: ElementDefinition, values: ValuesMap): FieldValue {
-    const dv = 'defaultValue' in el && el.defaultValue;
-    if (!dv) return null;
-    if (dv.kind === 'static') return dv.value ?? null;
-    const displayValues = Object.assign(dict<FieldValue>(), values, { [el.id]: null });
-    let value: FieldValue;
-    if (dv.kind === 'fromField') {
-      value = displayValues[dv.fieldId] ?? null;
-      const source = this.form()?.elements[dv.fieldId];
-      if (source && (el.type === 'text' || el.type === 'longText')) {
-        value = this.asText(source, value);
-      }
-    } else {
-      try {
-        value = evalExpression(dv.expression, displayValues) as FieldValue;
-      } catch {
-        return null;
-      }
-    }
-    return isChoice(el) ? choiceValueFromLabels(el, value) : value;
-  }
-
-  /**
    * Locale for values shown in validation messages and copied into text, such as dates. The
    * language code, not `common.locale`: it is a valid tag even if translations failed to load.
    */
@@ -634,10 +510,5 @@ function submitValue(el: QuestionDefinition, value: unknown): FieldValue {
 /** Ids whose value differs between `before` and `after`; a missing value counts as empty. */
 function changedIds(before: ValuesMap, after: ValuesMap): string[] {
   const ids = new Set([...Object.keys(before), ...Object.keys(after)]);
-  return [...ids].filter((id) => !equal(before[id] ?? null, after[id] ?? null));
-}
-
-/** Controls keep their value object until it changes, so identity settles most checks. */
-function equal(a: FieldValue, b: FieldValue): boolean {
-  return a === b || JSON.stringify(a) === JSON.stringify(b);
+  return [...ids].filter((id) => !equalValues(before[id] ?? null, after[id] ?? null));
 }
