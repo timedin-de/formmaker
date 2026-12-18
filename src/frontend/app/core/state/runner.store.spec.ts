@@ -106,6 +106,41 @@ describe('RunnerStore draft persistence', () => {
     expect(localStorage.getItem(`formmaker.draft.${form.id}`)).toBeNull();
   });
 
+  it('drops the form but keeps its draft on clear', () => {
+    const form = draftForm();
+    store.init(form);
+    const [nameEl] = getElements(form.pages[0], form);
+    store.setAnswer(nameEl.id, 'Ada');
+    store.saveDraft();
+    const saved = localStorage.getItem(`formmaker.draft.${form.id}`);
+
+    store.clear();
+
+    expect(store.form()).toBeNull();
+    expect(store.currentPage()).toBeNull();
+    expect(localStorage.getItem(`formmaker.draft.${form.id}`)).toBe(saved);
+  });
+
+  it('clears the draft of a form named after the runner dropped or switched it', () => {
+    const formA = draftForm();
+    const formB = draftForm();
+    const keyA = `formmaker.draft.${formA.id}`;
+    const keyB = `formmaker.draft.${formB.id}`;
+    store.init(formA);
+    store.setAnswer(getElements(formA.pages[0], formA)[0].id, 'Ada');
+    store.saveDraft();
+
+    store.clear();
+    store.clearDraft(formA);
+    expect(localStorage.getItem(keyA)).toBeNull();
+
+    store.init(formB);
+    store.setAnswer(getElements(formB.pages[0], formB)[0].id, 'Grace');
+    store.saveDraft();
+    store.clearDraft(formA);
+    expect(localStorage.getItem(keyB)).not.toBeNull();
+  });
+
   it('keeps edited fields after a reload when a default source changes', () => {
     const form = newForm('Draft Defaults');
     const page = createPage('Details');

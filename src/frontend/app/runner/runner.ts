@@ -100,6 +100,9 @@ export class Runner extends PendingActions {
           this.confirmingReset.set(false);
           this.unpublishedId.set(null);
           if (form?.status === 'draft' && !this.isPreview) {
+            // The runner may still hold the form shown before: drop it, so the toolbar shows none of it.
+            this.formLoaded.set(false);
+            this.store.clear();
             this.unpublishedId.set(form.id);
           } else if (form) {
             this.store.init(form, undefined, { drafts: !this.isPreview });
@@ -155,6 +158,9 @@ export class Runner extends PendingActions {
 
   async submit(): Promise<void> {
     await this.whilePending(async () => {
+      // The history may switch forms while the submission is sent: bind its outcome to this one.
+      // Compare ids, since reopening the same form loads a new definition object.
+      const form = this.store.form();
       const result = this.store.submit();
       if (!result) {
         for (const page of this.store.pages()) {
@@ -170,10 +176,10 @@ export class Runner extends PendingActions {
           this.notifier.error('errors.unknown');
           return;
         }
-        this.lastSubmission.set(submission);
+        if (this.store.form()?.id === form?.id) this.lastSubmission.set(submission);
       }
-      this.store.clearDraft();
-      this.submitted.set(true);
+      this.store.clearDraft(form);
+      if (this.store.form()?.id === form?.id) this.submitted.set(true);
       this.notifier.ok(this.isPreview ? 'runner.preview.done' : 'runner.submitted');
     }, 'errors.unknown');
   }

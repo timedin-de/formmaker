@@ -146,8 +146,11 @@ export class RunnerStore {
     return out;
   }
 
-  clearDraft(): void {
-    const form = this.form();
+  /**
+   * Deletes the saved draft of `form`, by default the loaded one. A submission that settles after
+   * the runner switched forms names the form it was made for.
+   */
+  clearDraft(form: FormDefinition | null = this.form()): void {
     if (!form || !this.draftsEnabled) return;
     this.draft.clear(form);
   }
@@ -495,6 +498,21 @@ export class RunnerStore {
     if (!form) return;
     // The defaults are resolved already: another pass would move ones that read themselves.
     this.updateInternal(form, this.rawValues(), 'all', { defaults: false });
+  }
+
+  /**
+   * Drops the loaded form when the runner shows no fillable form any more. Its saved draft stays;
+   * only the autosave stops.
+   */
+  clear(): void {
+    this.changeSub?.unsubscribe();
+    this.changeSub = null;
+    this.draftSub?.unsubscribe();
+    this.draftSub = null;
+    this.form.set(null);
+    this.evaluation.set(null);
+    this.pageIndex.set(0);
+    this.restoredDraft.set(false);
   }
 
   setAnswer(
