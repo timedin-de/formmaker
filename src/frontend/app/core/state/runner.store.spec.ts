@@ -1,4 +1,5 @@
 import { TestBed } from '@angular/core/testing';
+import { evaluateVisibility } from '@shared/engine';
 import { createElement, createPage } from '@shared/model/form-factory';
 import type { ChoiceElement, FormDefinition, TimeElement } from '@shared/model/form.model';
 import { addToGroup, getElements, newForm, when } from '@test/helper/forms';
@@ -571,6 +572,33 @@ describe('RunnerStore submission', () => {
       [time.id]: null,
       [name.id]: '',
     });
+  });
+
+  it('decides visibility on a cleared date as the server does', () => {
+    const form = newForm('Cleared');
+    const page = createPage('Details');
+    const day = createElement('date', 'Day');
+    const name = createElement('text', 'Name');
+    const extra = createElement('text', 'Extra');
+    // Both empty: true for '' == '', false for no answer == ''.
+    extra.enabledWhen = {
+      logic: 'all',
+      conditions: [
+        { fieldId: day.id, operator: 'eq', operand: { kind: 'field', fieldId: name.id } },
+      ],
+      groups: [],
+    };
+    addToGroup([day, name, extra], page, form);
+    form.pages = [page];
+
+    const store = createStore();
+    store.init(form);
+    store.setAnswer(day.id, '');
+    store.setAnswer(name.id, '');
+
+    const values = store.submit()?.submission.values ?? {};
+    expect(values).not.toHaveProperty(extra.id);
+    expect(evaluateVisibility(form, values).hidden.has(extra.id)).toBe(true);
   });
 
   it('omits display-only elements from the submitted values', () => {
