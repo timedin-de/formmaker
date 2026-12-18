@@ -190,13 +190,19 @@ export class RunnerStore {
    * Starting values for new controls: restored values win, then static
    * defaults, then dynamic defaults. Dynamic defaults can read each other in
    * any form order, so they are re-evaluated until nothing changes (bounded,
-   * in case of a reference cycle).
+   * in case of a reference cycle). Restored values are read as submitted, like
+   * `rawValues()`, but a restored answer, even a cleared date, keeps its default off.
    */
   private resolveInitialValues(form: FormDefinition, restored: ValuesMap): ValuesMap {
+    const submitted = dict<FieldValue>();
+    for (const [id, value] of Object.entries(restored)) {
+      const el = form.elements[id];
+      submitted[id] = el && isQuestion(el) ? submitValue(el, value) : (value ?? null);
+    }
     return this.withDefaults(
       form,
-      { ...this.rawValues(), ...restored },
-      (id) => !!this.answers.get(id),
+      { ...this.rawValues(), ...submitted },
+      (id) => !!this.answers.get(id) || (restored[id] ?? null) !== null,
     );
   }
 
@@ -234,15 +240,22 @@ export class RunnerStore {
   private validateControl(el: QuestionDefinition, value: FieldValue) {
     // Untracked, so validators run in effects track no signal.
     const values = untracked(this.evaluation)?.shownValues ?? dict<FieldValue>();
-    const result = validateElementValue(el, value, values, this.locale());
+    const result = validateElementValue(el, submitValue(el, value), values, this.locale());
     // The failure itself, so the input shows it in the current UI language.
     return result.valid ? null : { validation: result.failures[0] };
   }
 
+  /**
+   * The answers as they are submitted, so conditions and rules here see what the server
+   * re-checks: a cleared date reads `''` in its control but is sent as no answer.
+   */
   rawValues(): ValuesMap {
+    const elements = this.form()?.elements;
     const out = dict<FieldValue>();
     for (const [id, control] of Object.entries(this.answers.controls)) {
-      out[id] = (control as FormControl).getRawValue() ?? null;
+      const el = elements?.[id];
+      const value = (control as FormControl).getRawValue();
+      out[id] = el && isQuestion(el) ? submitValue(el, value) : (value ?? null);
     }
     return out;
   }
@@ -463,14 +476,14 @@ export class RunnerStore {
     const evalResult = this.evaluation();
     if (!form || !evalResult) return null;
 
+    const answers = this.rawValues();
     const values = dict<FieldValue>();
     const visibleAnswerKeys: string[] = [];
 
     // An element's view is hidden too when its page or a group around it is.
     walkElements(form, (el) => {
       if (!isQuestion(el) || !evalResult.byId.get(el.id)?.visible) return;
-      const control = this.answers.get(el.id);
-      values[el.id] = submitValue(el, control ? control.getRawValue() : null);
+      values[el.id] = answers[el.id] ?? null;
       visibleAnswerKeys.push(el.id);
     });
 
