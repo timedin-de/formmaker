@@ -133,6 +133,21 @@ FormMaker is distributed in the hope that it will be useful, but WITHOUT ANY WAR
 without even the implied warranty of MERCHANTABILITY or FITNESS FOR A PARTICULAR PURPOSE.
 See the [LICENSE](LICENSE) for details.
 
-## Note on AI
+## How FormMaker is built
 
-This project was **built for the most part with AI assistance** (opencode with a large language model), including significant portions of the code, the tests, and this README. It's a working, tested mini-go-live rather than a production product — expect rough edges.
+FormMaker is developed **with AI coding assistants**. They write a large share of the code,
+the tests and the documentation. Nothing of it is merged unseen: a human maintainer plans
+every change, reviews it, tests it and reworks it until it is right.
+
+- **Planned first.** Features and fixes start as issues that describe the expected behavior
+  and the acceptance criteria.
+- **Reviewed.** Every change is reviewed by the maintainer, with automated code review as a
+  second pair of eyes, and corrected where it falls short.
+- **Tested.** CI runs linting, type checks, unit and server tests, the production build and
+  Playwright end-to-end tests in three browsers, including accessibility checks. A change
+  only lands when all of them pass.
+- **Held to written rules.** The architecture and coding rules in [AGENTS.md](AGENTS.md)
+  apply to humans and AI assistants alike.
+
+FormMaker is still in beta, so expect some rough edges and changes to the form schema
+between versions.

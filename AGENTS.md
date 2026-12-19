@@ -110,3 +110,11 @@ scripts/            copy-icons.mjs (icon bundling), build-server.mjs (ncc bundle
 Strict TypeScript: no `any` (use `unknown` + guards), no unused imports. Don't leave `console.log`
 in app code. Run `npm run format` (Prettier) before committing. Create id-keyed maps with `dict<V>()`
 from `@shared/helper`, not `{}`.
+
+## Commits and pull requests
+
+Conventional Commits (`fix(runner): …`, `!` for breaking changes); code, tests and docs of one
+change in one commit. End every commit with AI-assisted content with an `Assisted-by` trailer
+naming the tool and model, e.g. `Assisted-by: Claude Code:claude-opus-5-5`. Never add the agent
+as `Co-authored-by`. Mention the AI use in the pull request description. The full contribution
+rules, including the CLA, are in `CONTRIBUTING.md`.

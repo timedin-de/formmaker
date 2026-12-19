@@ -62,11 +62,19 @@ You represent that:
 2. If your employer or another party has rights to intellectual property that you create,
    including your Contributions, you have received permission to make Contributions on
    its behalf, or it has waived such rights for your Contributions.
-3. Each of Your Contributions is Your original creation, except where You identify it
-   according to section 5.
+3. Each of Your Contributions is Your original creation (including AI-assisted content
+   under section 5), except where You identify it according to section 6.
 4. Your Contributions do not, to Your knowledge, violate the rights of any third party.
 
-## 5. Third-party material
+## 5. AI-assisted contributions
+
+You may create Contributions with the help of AI tools. Content generated this way counts
+as part of Your Contribution if You have reviewed it, understand it and take responsibility
+for it as if You had written it yourself. You must make sure that it does not reproduce
+third-party material in a way that conflicts with section 4, and You must disclose the use
+of AI tools as described in [CONTRIBUTING.md](CONTRIBUTING.md).
+
+## 6. Third-party material
 
 If You want to submit work that is not Your original creation, You must submit it
 separately from any Contribution, identifying the complete details of its source and of
@@ -74,7 +82,7 @@ any license or other restriction (including, but not limited to, related patents
 trademarks and license agreements) of which You are personally aware, and conspicuously
 marking the work as "Submitted on behalf of a third party: [named here]".
 
-## 6. No obligation, no warranty
+## 7. No obligation, no warranty
 
 The Maintainer is not obliged to accept, use or distribute any Contribution. The
 Maintainer intends to keep publishing the Project as open source, but this Agreement does
@@ -86,12 +94,12 @@ Contributions on an "AS IS" BASIS, WITHOUT WARRANTIES OR CONDITIONS OF ANY KIND,
 express or implied, including, without limitation, any warranties or conditions of TITLE,
 NON-INFRINGEMENT, MERCHANTABILITY or FITNESS FOR A PARTICULAR PURPOSE.
 
-## 7. Changes in circumstances
+## 8. Changes in circumstances
 
 You agree to notify the Maintainer of any facts or circumstances of which You become aware
 that would make the representations in section 4 inaccurate in any respect.
 
-## 8. Scope
+## 9. Scope
 
 This Agreement applies to all Contributions You have submitted to the Project in the past
 and to all Contributions You submit in the future.

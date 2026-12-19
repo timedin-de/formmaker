@@ -54,6 +54,27 @@ The code layout, the architecture and the coding rules are described in
 5. Run `npm run format`, then `npm run check` (lint, formatting, translations, type checks,
    unit tests and build). For UI changes, run the relevant E2E specs too.
 
+## AI-assisted contributions
+
+You are welcome to use AI coding assistants; FormMaker itself is built with them. The same
+standards apply as for code you type yourself:
+
+- **You are responsible for it.** Review everything the tool produces, understand it and be
+  able to explain it in review. Code that was never run will not be accepted.
+- **Test it.** AI-written code needs the same tests and `npm run check` as any other change.
+- **Mark it.** Add an `Assisted-by` trailer to every commit with AI-assisted content, naming
+  the tool and the model, for example:
+
+  ```
+  Assisted-by: Claude Code:claude-opus-5-5
+  ```
+
+  Don't list an AI tool as `Co-authored-by`.
+
+- **Mention it** in the pull request description.
+- **No incompatible code.** Make sure the output does not copy code from sources whose
+  license is incompatible with the AGPL.
+
 ## Pull requests
 
 - Describe what the change does and why, and link the issue (for example `Closes #123`).
