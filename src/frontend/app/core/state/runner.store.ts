@@ -1,9 +1,9 @@
 import { computed, effect, inject, Injectable, signal, untracked } from '@angular/core';
 import { FormControl, FormGroup } from '@angular/forms';
 import {
+  changedIds,
   equalValues,
-  settleDefaults,
-  type SettleOptions,
+  settleForm,
   validateElementValue,
   type ValidationFailure,
 } from '@shared/engine';
@@ -101,22 +101,12 @@ export class RunnerStore {
     const restored = editableValues(form, initialValues ?? draft ?? dict<FieldValue>());
 
     this.rebuildControls(form);
-    // Drafts hold only edited fields, so restored values stay safe from
-    // dynamic defaults; every other field recalculates its default. Defaults read restored
-    // values as submitted, like `rawValues()`, but a restored answer, even a cleared date or
-    // number, stays dirty and so keeps its default off.
+    // Drafts hold only edited fields, so restored values stay safe from dynamic defaults; every
+    // other field recalculates its default. A restored answer, even a cleared date or number,
+    // stays dirty and so keeps its default off.
+    this.writeValues(restored);
     for (const id of Object.keys(restored)) this.answers.get(id)?.markAsDirty();
-    const submitted = dict<FieldValue>();
-    for (const [id, value] of Object.entries(restored)) {
-      const el = form.elements[id];
-      submitted[id] = el && isQuestion(el) ? submitValue(el, value) : (value ?? null);
-    }
-    const values = settleDefaults(
-      form,
-      { ...this.rawValues(), ...submitted },
-      this.settleOptions(),
-    );
-    this.writeValues({ ...values, ...restored });
+    const settled = this.settle(form, this.rawValues());
 
     this.changeSub?.unsubscribe();
     this.changeSub = this.answers.valueChanges.subscribe(() => this.onValuesChanged());
@@ -126,7 +116,7 @@ export class RunnerStore {
       ? this.answers.valueChanges.pipe(debounceTime(300)).subscribe(() => this.saveDraft())
       : null;
 
-    this.evaluate(this.rawValues(), 'all');
+    this.evaluate(settled, 'all');
   }
 
   // ---- draft persistence (temporary localStorage autosave) -------------------
@@ -188,15 +178,19 @@ export class RunnerStore {
   }
 
   /**
-   * Defaults apply to every field the respondent has not edited (dirty). Touched alone is not
-   * enough: blurring a field or a failed submit marks it touched to show errors.
+   * `values` with the defaults applied to every field the respondent has not edited (dirty),
+   * written to the controls. Touched alone is not enough: blurring a field or a failed submit
+   * marks it touched to show errors. With `previous` (the shown answers of the last
+   * evaluation), only defaults reading a changed one are evaluated again.
    */
-  private settleOptions(changed?: string[]): SettleOptions {
-    return {
+  private settle(form: FormDefinition, values: ValuesMap, previous?: ValuesMap): ValuesMap {
+    const settled = settleForm(form, values, {
       locked: (id) => !!this.answers.get(id)?.dirty,
-      changed,
       asText: (source, value) => this.asText(source, value),
-    };
+      previous,
+    }).values;
+    this.writeValues(settled);
+    return settled;
   }
 
   /** Writes the values that differ from their control's, without change events. */
@@ -242,8 +236,7 @@ export class RunnerStore {
     const now = this.rawValues();
     const diff = changedIds(this.previousValues, now);
     if (diff.length === 0) return;
-    const settled = settleDefaults(form, now, this.settleOptions(diff));
-    this.writeValues(settled);
+    const settled = this.settle(form, now, untracked(this.evaluation)?.shownValues);
     this.evaluate(settled, diff);
   }
 
@@ -422,16 +415,16 @@ export class RunnerStore {
 
   /** Start over as a fresh load would: every field back to its default, untouched and pristine. */
   reset(): void {
-    const form = this.form();
     for (const control of Object.values(this.answers.controls)) {
       (control as FormControl).reset(null, { emitEvent: false });
     }
-    if (form) this.writeValues(settleDefaults(form, this.rawValues(), this.settleOptions()));
     this.pageIndex.set(0);
     this.expandedGroups.set(new Set());
     this.startedAt.set(Date.now());
     this.clearDraft();
-    if (form) this.evaluate(this.rawValues(), 'all');
+    const form = this.form();
+    if (!form) return;
+    this.evaluate(this.settle(form, this.rawValues()), 'all');
   }
 
   /**
@@ -553,10 +546,4 @@ function editableValues(form: FormDefinition, values: ValuesMap): ValuesMap {
     if (!isReadonlyQuestion(form.elements[id])) out[id] = value;
   }
   return out;
-}
-
-/** Ids whose value differs between `before` and `after`; a missing value counts as empty. */
-function changedIds(before: ValuesMap, after: ValuesMap): string[] {
-  const ids = new Set([...Object.keys(before), ...Object.keys(after)]);
-  return [...ids].filter((id) => !equalValues(before[id] ?? null, after[id] ?? null));
 }
