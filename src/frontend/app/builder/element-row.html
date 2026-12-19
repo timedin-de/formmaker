@@ -1,5 +1,10 @@
 @if (el(); as el) {
-  <div class="row" [class.selected]="selected()" [class.muted]="el.type === 'section'">
+  <div
+    class="row"
+    [class.selected]="selected()"
+    [class.referenced]="referenced()"
+    [class.muted]="el.type === 'section'"
+  >
     <div class="row-head">
       <span class="drag-handle" cdkDragHandle aria-hidden="true" [matTooltip]="i18n.t('row.drag')">
         <mat-icon svgIcon="drag_indicator"></mat-icon>

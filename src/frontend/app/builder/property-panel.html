@@ -296,6 +296,7 @@
                   [form]="form()"
                   [value]="exprText(el)"
                   (valueChange)="setExpr($event)"
+                  (referenceChange)="store().referencedId.set($event)"
                 ></fm-expression-editor>
               </mat-form-field>
             }

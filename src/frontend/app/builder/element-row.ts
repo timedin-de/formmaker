@@ -40,6 +40,8 @@ export class ElementRow {
 
   protected meta = computed(() => fieldMeta(this.el().type));
   protected selected = computed(() => this.store().selectedId() === this.el().id);
+  /** The caret of the expression being edited is on this question. */
+  protected referenced = computed(() => this.store().referencedId() === this.el().id);
   protected elEnabledWhen = computed(
     () => !!this.el().enabledWhen?.conditions?.length || !!this.el().enabledWhen?.groups?.length,
   );

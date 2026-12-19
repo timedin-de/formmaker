@@ -9,6 +9,7 @@
   [attr.aria-activedescendant]="suggestions().length ? listboxId + '-' + activeIndex() : null"
   [ariaDescribedByElements]="describedByIdsS()"
   (input)="onInput()"
+  (click)="onClick($event)"
   (keydown)="onKeydown($event)"
   (focus)="focused.set(true)"
   (blur)="onBlur()"

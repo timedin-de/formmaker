@@ -55,6 +55,7 @@ interface Suggestion {
     { provide: NgControl, useExisting: forwardRef(() => ExpressionEditor) },
   ],
   imports: [MatTooltip],
+  host: { '(document:selectionchange)': 'updateReference()' },
 })
 export class ExpressionEditor implements MatFormFieldControl<string> {
   ngControl = null;
@@ -68,6 +69,9 @@ export class ExpressionEditor implements MatFormFieldControl<string> {
   readonly disabled = input(false);
   readonly value = input<string>('');
   readonly valueChange = output<string>();
+  /** Id of the question the caret is on, or `null`: e.g. to light it up on the canvas. */
+  readonly referenceChange = output<string | null>();
+  private reference: string | null = null;
 
   readonly form = input.required<FormDefinition>();
   readonly fields = computed(() => this.form().elements);
@@ -169,6 +173,10 @@ export class ExpressionEditor implements MatFormFieldControl<string> {
   protected onBlur(): void {
     this.focused.set(false);
     //this.suggest.set(null);
+    this.textContainer()
+      ?.nativeElement.querySelectorAll('.var.active')
+      .forEach((chip) => chip.classList.remove('active'));
+    this.setReference(null);
   }
 
   /**
@@ -189,6 +197,57 @@ export class ExpressionEditor implements MatFormFieldControl<string> {
     placeCaret(host, start + token.length - (isQuestion ? 0 : 1));
     this.suggest.set(null);
     this.valueChange.emit(next);
+  }
+
+  /**
+   * A click on a chip puts the caret right after it: chips are not editable, and browsers place
+   * the caret around them inconsistently. The caret then marks it as the current reference.
+   */
+  protected onClick(event: MouseEvent): void {
+    const host = this.textContainer()?.nativeElement;
+    const chip = event.target instanceof Element ? event.target.closest('.var') : null;
+    if (!host || !chip || !host.contains(chip)) return;
+    const range = host.ownerDocument.createRange();
+    range.setStartAfter(chip);
+    const selection = host.ownerDocument.getSelection();
+    selection?.removeAllRanges();
+    selection?.addRange(range);
+    this.updateReference();
+  }
+
+  /**
+   * Mark the question chip the caret is on (right before or after it, as chips are atomic) or
+   * the first one the selection covers, and report its id so the question lights up elsewhere.
+   */
+  protected updateReference(): void {
+    const host = this.textContainer()?.nativeElement;
+    if (!host) return;
+    const selection = host.ownerDocument.getSelection();
+    const range = selection?.rangeCount ? selection.getRangeAt(0) : undefined;
+    const inHost = !!range && host.contains(range.commonAncestorContainer);
+    const touching = new Set<Node | null>();
+    if (inHost && range.collapsed) {
+      const { endContainer: node, endOffset: offset } = range;
+      if (node === host) {
+        touching.add(host.childNodes[offset - 1]).add(host.childNodes[offset]);
+      } else if (node.parentNode === host) {
+        if (offset === 0) touching.add(node.previousSibling);
+        if (offset === (node.textContent ?? '').length) touching.add(node.nextSibling);
+      }
+    }
+    let active: HTMLElement | undefined;
+    for (const chip of host.querySelectorAll<HTMLElement>('.var')) {
+      const hit = inHost && (range.collapsed ? touching.has(chip) : range.intersectsNode(chip));
+      if (hit) active ??= chip;
+      chip.classList.toggle('active', chip === active);
+    }
+    this.setReference(active?.dataset['source'] ?? null);
+  }
+
+  private setReference(id: string | null): void {
+    if (id === this.reference) return;
+    this.reference = id;
+    this.referenceChange.emit(id);
   }
 
   private updateSuggest(host: HTMLElement): void {

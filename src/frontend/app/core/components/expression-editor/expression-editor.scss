@@ -4,6 +4,13 @@
 
   ::ng-deep .var {
     color: green;
+    border-radius: 4px;
+    transition: background-color 120ms ease;
+
+    // The caret is on this reference; its question lights up on the canvas too (element-row).
+    &.active {
+      background: color-mix(in srgb, currentColor 16%, transparent);
+    }
   }
 
   ::ng-deep .fn {

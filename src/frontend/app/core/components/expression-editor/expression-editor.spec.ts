@@ -61,6 +61,49 @@ describe('ExpressionEditor', () => {
     expect(host.querySelector('.var')?.textContent).toBe('Age <b>');
   });
 
+  describe('current reference', () => {
+    const references: (string | null)[] = [];
+    let first: Element;
+    let second: Element;
+    const moveCaret = (node: Node, offset: number) => {
+      const range = document.createRange();
+      range.setStart(node, offset);
+      document.getSelection()?.removeAllRanges();
+      document.getSelection()?.addRange(range);
+      document.dispatchEvent(new Event('selectionchange'));
+    };
+
+    beforeEach(async () => {
+      references.length = 0;
+      component.referenceChange.subscribe((id) => references.push(id));
+      fixture.componentRef.setInput('value', 'q1 + q2');
+      await fixture.whenStable();
+      [first, second] = host.querySelectorAll('.var');
+    });
+
+    it('reports and marks the question the caret touches', () => {
+      moveCaret(host, 1); // right after the first chip
+      expect(references).toEqual(['q1']);
+      expect(first.classList).toContain('active');
+
+      const between = first.nextSibling as Text;
+      moveCaret(between, 1); // inside ' + ', touching neither
+      moveCaret(between, between.length); // right before the second chip
+      expect(references).toEqual(['q1', null, 'q2']);
+      expect(first.classList).not.toContain('active');
+      expect(second.classList).toContain('active');
+    });
+
+    it('reports a clicked chip and clears on blur', () => {
+      second.dispatchEvent(new MouseEvent('click', { bubbles: true }));
+      expect(references).toEqual(['q2']);
+
+      host.dispatchEvent(new FocusEvent('blur'));
+      expect(references).toEqual(['q2', null]);
+      expect(host.querySelectorAll('.var.active')).toHaveLength(0);
+    });
+  });
+
   const optionLabels = (): string[] =>
     [...fixture.nativeElement.querySelectorAll('[role="option"] .label')].map(
       (option: Element) => option.textContent?.trim() ?? '',
