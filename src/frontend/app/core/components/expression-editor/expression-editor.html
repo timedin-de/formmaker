@@ -19,9 +19,7 @@
       class="suggestions"
       role="listbox"
       [id]="listboxId"
-      [attr.aria-label]="
-        i18n.t(s.kind === 'question' ? 'expression.questions' : 'expression.functions')
-      "
+      [attr.aria-label]="i18n.t('expression.suggestions')"
       [style.top.px]="s.top"
       [style.left.px]="s.left"
     >
@@ -31,10 +29,13 @@
           [id]="listboxId + '-' + i"
           [class.active]="i === activeIndex()"
           [attr.aria-selected]="i === activeIndex()"
-          (mousedown)="$event.preventDefault(); pick(item.key)"
+          (mousedown)="$event.preventDefault(); pick(item)"
           (mouseenter)="activeIndex.set(i)"
         >
           <span class="label" [matTooltip]="item.tooltip">{{ item.label }}</span>
+          <span class="kind">{{
+            item.kind === 'question' ? i18n.t('expression.question') : i18n.t('expression.function')
+          }}</span>
         </li>
       }
     </ul>

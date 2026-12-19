@@ -15,36 +15,29 @@ import { NgControl } from '@angular/forms';
 import { MatFormFieldControl } from '@angular/material/form-field';
 import { MatTooltip } from '@angular/material/tooltip';
 import { FUNCTION_NAMES } from '@shared/engine';
+import { tokenize } from '@shared/engine/expression/lexer';
 import { isQuestion } from '@shared/helper';
 import { type FormDefinition } from '@shared/model';
 import { type Observable } from 'rxjs';
 import { I18nService } from '../../i18n';
 
-const VAR_PATTERN = /\{\{\s*([^{}\s]+)\s*\}\}/g;
-/** An unfinished `{{query` directly before the caret. */
-const OPEN_VAR_PATTERN = /\{\{\s*([^{}\s]*)$/;
-/** A bare word directly before the caret, i.e. a function name being typed. */
-const OPEN_FUNCTION_PATTERN = /(?:^|[^\w.{}'"])([A-Za-z]\w*)$/;
-/** String literals (skipped) or a name directly followed by `(`. */
-const CALL_PATTERN = /'(?:\\.|[^'\\])*'?|"(?:\\.|[^"\\])*"?|\b([A-Za-z]\w*)(?=\s*\()/g;
+/** A name being typed directly before the caret: a question or a function. */
+const OPEN_NAME_PATTERN = /(?:^|[^\w.'"])([A-Za-z_]\w*)$/;
 const FUNCTIONS = new Set(FUNCTION_NAMES.map((name) => name.toLowerCase()));
 const MAX_SUGGESTIONS = 8;
 
 type Token = { kind: 'text' | 'fn'; text: string } | { kind: 'var'; text: string; source: string };
 
 interface Suggest {
-  /** `{{` opens question suggestions, a bare word function suggestions. */
-  kind: 'question' | 'function';
-  /** Text typed after `{{`, or the word typed so far. */
+  /** The name typed so far. */
   query: string;
-  /** Length of the text before the caret that is replaced on pick. */
-  length: number;
   top: number;
   left: number;
 }
 
 interface Suggestion {
-  /** Text inserted on pick, without the caret placement. */
+  kind: 'question' | 'function';
+  /** Question id or function name, inserted on pick (a function with its parentheses). */
   key: string;
   label: string;
   tooltip: string;
@@ -86,21 +79,23 @@ export class ExpressionEditor implements MatFormFieldControl<string> {
     const suggest = this.suggest();
     if (!suggest) return [];
     const query = suggest.query.toLowerCase();
-    const items: Suggestion[] =
-      suggest.kind === 'question'
-        ? Object.values(this.fields())
-            .filter(isQuestion)
-            .filter(
-              (q) =>
-                q.id.toLowerCase().startsWith(query) || q.label.toLowerCase().startsWith(query),
-            )
-            .map((q) => ({ key: q.id, label: q.label, tooltip: q.id }))
-        : FUNCTION_NAMES.filter((name) => name.toLowerCase().startsWith(query)).map((name) => ({
-            key: name,
-            label: `${name}()`,
-            tooltip: name,
-          }));
-    return items.slice(0, MAX_SUGGESTIONS);
+    // A question matches by any word of its label, or by its id once the query gets past the
+    // `q_` every generated id starts with.
+    const questions = Object.values(this.fields())
+      .filter(isQuestion)
+      .filter(
+        (q) =>
+          (query.length > 2 && q.id.toLowerCase().startsWith(query)) ||
+          q.label
+            .toLowerCase()
+            .split(/\s+/)
+            .some((word) => word.startsWith(query)),
+      )
+      .map((q): Suggestion => ({ kind: 'question', key: q.id, label: q.label, tooltip: q.id }));
+    const functions = FUNCTION_NAMES.filter((name) => name.toLowerCase().startsWith(query)).map(
+      (name): Suggestion => ({ kind: 'function', key: name, label: `${name}()`, tooltip: name }),
+    );
+    return [...questions, ...functions].slice(0, MAX_SUGGESTIONS);
   });
 
   controlType?: string | undefined;
@@ -160,7 +155,7 @@ export class ExpressionEditor implements MatFormFieldControl<string> {
         break;
       case 'Enter':
       case 'Tab':
-        this.pick(this.suggestions()[this.activeIndex()].key);
+        this.pick(this.suggestions()[this.activeIndex()]);
         break;
       case 'Escape':
         this.suggest.set(null);
@@ -177,18 +172,18 @@ export class ExpressionEditor implements MatFormFieldControl<string> {
   }
 
   /**
-   * Replace the open `{{query` before the caret with a chip for the question `key`, or the typed
-   * word with a `key()` call, leaving the caret between the parentheses.
+   * Replace the name typed before the caret with the picked question's id (shown as a chip),
+   * or with a call of the picked function, leaving the caret between its parentheses.
    */
-  protected pick(key: string): void {
+  protected pick({ kind, key }: Suggestion): void {
     const host = this.textContainer()?.nativeElement;
     const suggest = this.suggest();
     const caret = host && caretOffset(host);
     if (!host || !suggest || caret == null) return;
     const value = serialize(host);
-    const isQuestion = suggest.kind === 'question';
-    const token = isQuestion ? `{{${key}}}` : `${key}()`;
-    const start = caret - suggest.length;
+    const isQuestion = kind === 'question';
+    const token = isQuestion ? key : `${key}()`;
+    const start = caret - suggest.query.length;
     const next = value.slice(0, start) + token + value.slice(caret);
     this.render(host, next);
     placeCaret(host, start + token.length - (isQuestion ? 0 : 1));
@@ -204,10 +199,7 @@ export class ExpressionEditor implements MatFormFieldControl<string> {
       range?.collapsed && node?.nodeType === Node.TEXT_NODE && host.contains(node)
         ? (node.textContent ?? '').slice(0, range.endOffset)
         : null;
-    const varMatch = before?.match(OPEN_VAR_PATTERN);
-    const functionMatch =
-      before && !varMatch && !inStringLiteral(before) ? before.match(OPEN_FUNCTION_PATTERN) : null;
-    const match = varMatch ?? functionMatch;
+    const match = before && !inStringLiteral(before) ? before.match(OPEN_NAME_PATTERN) : null;
     if (!range || !match) {
       this.suggest.set(null);
       return;
@@ -216,10 +208,8 @@ export class ExpressionEditor implements MatFormFieldControl<string> {
     const caretRect = range.getBoundingClientRect?.();
     const rect = caretRect?.height ? caretRect : host.getBoundingClientRect();
     this.suggest.set({
-      kind: varMatch ? 'question' : 'function',
+      // The pattern may include the preceding delimiter, which stays in place.
       query: match[1],
-      // The function pattern may include the preceding delimiter, which stays in place.
-      length: varMatch ? match[0].length : match[1].length,
       top: rect.bottom,
       left: rect.left,
     });
@@ -240,28 +230,33 @@ export class ExpressionEditor implements MatFormFieldControl<string> {
     );
   }
 
-  /** Split `value` into plain text, question chips and highlighted function names. */
+  /**
+   * Split `value` into plain text, question chips and highlighted function names, using the
+   * expression lexer: an identifier followed by `(` is a call, any other one a field reference.
+   */
   private tokenize(value: string): Token[] {
     const fields = this.fields();
     const tokens: Token[] = [];
-    const pushText = (text: string) => {
-      let last = 0;
-      for (const match of text.matchAll(CALL_PATTERN)) {
-        if (!match[1] || !FUNCTIONS.has(match[1].toLowerCase())) continue;
-        if (match.index > last) tokens.push({ kind: 'text', text: text.slice(last, match.index) });
-        tokens.push({ kind: 'fn', text: match[1] });
-        last = match.index + match[1].length;
-      }
-      if (last < text.length) tokens.push({ kind: 'text', text: text.slice(last) });
-    };
+    const lexed = tokenize(value, { tolerant: true });
     let last = 0;
-    for (const match of value.matchAll(VAR_PATTERN)) {
-      if (!Object.hasOwn(fields, match[1])) continue;
-      pushText(value.slice(last, match.index));
-      tokens.push({ kind: 'var', text: fields[match[1]].label, source: match[0] });
-      last = match.index + match[0].length;
-    }
-    pushText(value.slice(last));
+    lexed.forEach((lexToken, index) => {
+      if (lexToken.type !== 'ident') return;
+      const name = lexToken.value;
+      let token: Token;
+      if (lexed[index + 1].type === 'lparen') {
+        if (!FUNCTIONS.has(name.toLowerCase())) return;
+        token = { kind: 'fn', text: name };
+      } else {
+        if (!Object.hasOwn(fields, name)) return;
+        token = { kind: 'var', text: fields[name].label, source: name };
+      }
+      if (lexToken.start > last) {
+        tokens.push({ kind: 'text', text: value.slice(last, lexToken.start) });
+      }
+      tokens.push(token);
+      last = lexToken.end;
+    });
+    if (last < value.length) tokens.push({ kind: 'text', text: value.slice(last) });
     return tokens;
   }
 
@@ -283,7 +278,7 @@ export class ExpressionEditor implements MatFormFieldControl<string> {
   protected readonly i18n = inject(I18nService);
 }
 
-/** Model text of a node: chips contribute their `{{id}}` source, everything else its text. */
+/** Model text of a node: chips contribute their id, everything else its text. */
 function serialize(node: Node): string {
   if (node instanceof HTMLElement && node.classList.contains('var')) {
     return node.dataset['source'] ?? '';

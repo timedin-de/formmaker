@@ -37,29 +37,68 @@ describe('ExpressionEditor', () => {
   });
 
   it('renders known variables as chips and keeps other text verbatim', async () => {
-    fixture.componentRef.setInput('value', 'a < {{q1}} && {{x}}');
+    fixture.componentRef.setInput('value', 'a < q1 && x');
     await fixture.whenStable();
     expect(host.querySelectorAll('.var')).toHaveLength(1);
     expect(host.querySelector('.var')?.textContent).toBe('Name');
-    expect(host.textContent).toBe('a < Name && {{x}}');
+    expect(host.textContent).toBe('a < Name && x');
+  });
+
+  it('reads variables like the lexer: not in strings, calls or longer names', async () => {
+    fixture.componentRef.setInput('value', `'q1' + "q1" + q1 (1) + q1x + xq1 + 2q1`);
+    await fixture.whenStable();
+    // Only the trailing `2q1` is a reference: the lexer reads it as `2` then `q1`.
+    expect(host.querySelectorAll('.var')).toHaveLength(1);
+    expect(host.textContent).toBe(`'q1' + "q1" + q1 (1) + q1x + xq1 + 2Name`);
   });
 
   it('turns a typed variable into a chip and keeps existing chips', async () => {
-    fixture.componentRef.setInput('value', '{{q2}} + ');
+    fixture.componentRef.setInput('value', 'q2 + ');
     await fixture.whenStable();
-    type('{{q1}}');
-    expect(emitted.at(-1)).toBe('{{q2}} + {{q1}}');
+    type('q1');
+    expect(emitted.at(-1)).toBe('q2 + q1');
     expect(host.querySelectorAll('.var')).toHaveLength(2);
     expect(host.querySelector('.var')?.textContent).toBe('Age <b>');
   });
 
-  it('suggests questions after {{ and inserts the picked one', () => {
-    type('1 + {{ag');
-    const options = fixture.nativeElement.querySelectorAll('[role="option"]');
-    expect(options).toHaveLength(1);
-    options[0].dispatchEvent(new MouseEvent('mousedown'));
+  const optionLabels = (): string[] =>
+    [...fixture.nativeElement.querySelectorAll('[role="option"] .label')].map(
+      (option: Element) => option.textContent?.trim() ?? '',
+    );
+
+  it('suggests questions for a typed word and inserts the picked one as a bare id', () => {
+    type('1 + ag');
+    expect(optionLabels()[0]).toBe('Age <b>');
+    fixture.nativeElement
+      .querySelector('[role="option"]')
+      .dispatchEvent(new MouseEvent('mousedown'));
     fixture.detectChanges();
-    expect(emitted.at(-1)).toBe('1 + {{q2}}');
+    expect(emitted.at(-1)).toBe('1 + q2');
+    expect(host.querySelector('.var')?.textContent).toBe('Age <b>');
+    expect(fixture.nativeElement.querySelector('[role="listbox"]')).toBeNull();
+  });
+
+  it('lists matching questions before matching functions', () => {
+    type('n');
+    const labels = optionLabels();
+    expect(labels[0]).toBe('Name');
+    expect(labels).toContain('now()');
+  });
+
+  it('matches a question by its id only past the shared q_ prefix', async () => {
+    const byId = { ...createElement('text', 'Email'), id: 'q_abc' };
+    fixture.componentRef.setInput('form', {
+      elements: { q1: name, q_abc: byId },
+    } as unknown as FormDefinition);
+    await fixture.whenStable();
+    type('q_');
+    expect(optionLabels()).not.toContain('Email');
+    type('a');
+    expect(optionLabels()).toContain('Email');
+  });
+
+  it('suggests nothing inside a string', () => {
+    type("'na");
     expect(fixture.nativeElement.querySelector('[role="listbox"]')).toBeNull();
   });
 });
