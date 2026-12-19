@@ -55,6 +55,10 @@ Every element: `id`, `type`, `label` (required); `description` (default `''`, Ma
 be `required` or have validation rules: the schema rejects that combination, because the
 runner disables the field and the respondent cannot fix the value.
 
+- A `readonly` question always holds its `defaultValue`, computed from the other answers. The
+  server computes it on submit and stores the result; a submission that sends a value for a
+  readonly question is rejected with 400. Drafts don't keep readonly answers.
+
 - `width` = 12-column fraction: `n/12` (`1/12`…`12/12`), default `1` = full row.
 - `label`, `description`, `placeholder`, validation `message`s support **piping**:
   `{{fieldId}}` or `{{fieldId | filter[:arg]}}`. Filters: `upper`, `lower`, `trim`,
@@ -118,6 +122,8 @@ Missing on import ⇒ `{ "value": 1, "multiplier": "60" }`.
 
 A group may take `fromField` from another group with the same number of children; its
 children then copy their counterparts.
+
+An expression or copy that gives more than 100,000 characters of text leaves the question empty.
 
 `FieldValue`: `string | number | boolean | string[] | FileValue[] | SignatureValue | null`.
 `FileValue`: `{name, size, mimeType, dataUrl?}`.
@@ -191,7 +197,8 @@ subtraction (`.` is reserved). `true`, `false`, `null` and, in any case, `and`, 
 `not` are keywords, not identifiers. `{{…}}` pipes take the same names, except that
 they start with a letter and keywords are names there. Generated ids look like
 `q_0a1b2c3d4e5f4a6b8c7d9e0f1a2b3c4d`.
-`~=` = loose case-insensitive equality.
+`~=` = loose case-insensitive equality. A `custom` rule whose expression cannot be evaluated
+(unknown function, `replace` result over 100,000 characters) counts as failed.
 
 ## Example
 

@@ -1,4 +1,4 @@
-import { has } from '@shared/helper';
+import { catchFn, has } from '@shared/helper';
 import {
   intervalSeconds,
   type FileElement,
@@ -198,7 +198,10 @@ function checkRule(
     }
     case 'custom': {
       if (!rule.expression) return null;
-      const result = evalExpression(rule.expression, allValues as never);
+      const { expression } = rule;
+      const { data: result, error } = catchFn(() => evalExpression(expression, allValues as never));
+      // Such as an unknown function or too long a text: the answer is not known to be valid.
+      if (error) return fail(rule);
       // A string from `msg()` is the author's message.
       if (typeof result === 'string') return result === '' ? null : { detail: '', message: result };
       return result === true || result === null ? null : fail(rule, '');

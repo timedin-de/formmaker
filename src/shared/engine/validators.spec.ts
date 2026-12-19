@@ -1,6 +1,7 @@
 import { createElement, type FileElement, type ValidationRule } from '@shared/model';
 import type { QuestionDefinition } from '@shared/model/form.model';
 import { afterEach, describe, expect, it, vi } from 'vitest';
+import { MAX_COMPUTED_TEXT } from './expression/evaluator';
 import {
   acceptedFileTypes,
   secondsOfDay,
@@ -348,6 +349,16 @@ describe('validateElementValue', () => {
     const r = validateElementValue(el, 'x', {});
     expect(r.valid).toBe(false);
     expect(r.failures[0].type).toBe('custom');
+  });
+
+  it('fails a custom expression that cannot be evaluated instead of throwing', () => {
+    const unknown = withRule({ rule: 'custom', expression: 'unknown(q1)' });
+    expect(validateElementValue(unknown, 'x', {}).failures[0].message).toBe(message);
+
+    const replace = withRule({ rule: 'custom', expression: "replace(q1, 'x', 'xx') != ''" });
+    const validate = (q1: string) => validateElementValue(replace, q1, { q1 }).valid;
+    expect(validate('x')).toBe(true);
+    expect(validate('x'.repeat(MAX_COMPUTED_TEXT))).toBe(false);
   });
 
   describe('time interval', () => {

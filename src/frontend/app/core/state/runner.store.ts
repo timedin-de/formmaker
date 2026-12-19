@@ -2,12 +2,12 @@ import { computed, effect, inject, Injectable, signal, untracked } from '@angula
 import { FormControl, FormGroup } from '@angular/forms';
 import {
   equalValues,
-  type SettleOptions,
   settleDefaults,
+  type SettleOptions,
   validateElementValue,
   type ValidationFailure,
 } from '@shared/engine';
-import { dict, isQuestion } from '@shared/helper';
+import { dict, isQuestion, isReadonlyQuestion } from '@shared/helper';
 import { childrenOf, walkElements } from '@shared/model/form-tree';
 import {
   type ElementDefinition,
@@ -97,7 +97,8 @@ export class RunnerStore {
 
     const draft = drafts ? this.draft.load(form) : null;
     this.restoredDraft.set(!!draft && Object.keys(draft).length > 0);
-    const restored = initialValues ?? draft ?? dict<FieldValue>();
+    // Readonly answers always come from their defaults, never from a draft.
+    const restored = editableValues(form, initialValues ?? draft ?? dict<FieldValue>());
 
     this.rebuildControls(form);
     // Drafts hold only edited fields, so restored values stay safe from
@@ -110,7 +111,11 @@ export class RunnerStore {
       const el = form.elements[id];
       submitted[id] = el && isQuestion(el) ? submitValue(el, value) : (value ?? null);
     }
-    const values = settleDefaults(form, { ...this.rawValues(), ...submitted }, this.settleOptions());
+    const values = settleDefaults(
+      form,
+      { ...this.rawValues(), ...submitted },
+      this.settleOptions(),
+    );
     this.writeValues({ ...values, ...restored });
 
     this.changeSub?.unsubscribe();
@@ -130,7 +135,7 @@ export class RunnerStore {
   saveDraft(): void {
     const form = this.form();
     if (!form || !this.draftsEnabled) return;
-    this.draft.save(form, this.editedValues());
+    this.draft.save(form, editableValues(form, this.editedValues()));
   }
 
   /** Values of fields the user edited; unedited ones recalculate their defaults on restore. */
@@ -401,8 +406,10 @@ export class RunnerStore {
     // An element's view is hidden too when its page or a group around it is.
     walkElements(form, (el) => {
       if (!isQuestion(el) || !evalResult.byId.get(el.id)?.visible) return;
-      values[el.id] = answers[el.id] ?? null;
       visibleAnswerKeys.push(el.id);
+      // The server computes readonly answers itself and rejects them from the client.
+      if (el.readonly) return;
+      values[el.id] = answers[el.id] ?? null;
     });
 
     const submission: SubmissionCreate = {
@@ -537,6 +544,15 @@ export class RunnerStore {
 function submitValue(el: QuestionDefinition, value: unknown): FieldValue {
   if (value === '' && isDateType(el.type)) return null;
   return (value as FieldValue | undefined) ?? null;
+}
+
+/** `values` without the answers of readonly questions. */
+function editableValues(form: FormDefinition, values: ValuesMap): ValuesMap {
+  const out = dict<FieldValue>();
+  for (const [id, value] of Object.entries(values)) {
+    if (!isReadonlyQuestion(form.elements[id])) out[id] = value;
+  }
+  return out;
 }
 
 /** Ids whose value differs between `before` and `after`; a missing value counts as empty. */
