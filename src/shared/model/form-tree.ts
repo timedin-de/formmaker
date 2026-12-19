@@ -36,6 +36,19 @@ export function parentOf(form: FormDocument, id: ElementId): ElementParent | und
   );
 }
 
+/** The page `id` is on, also when it sits in (nested) groups, or undefined. */
+export function pageOf(form: FormDocument, id: ElementId): PageDefinition | undefined {
+  const seen = new Set<string>();
+  let parent = parentOf(form, id);
+  // Pages have no `type`. A group nested in a cycle reaches no page; `seen` stops the walk there.
+  while (parent && 'type' in parent) {
+    if (seen.has(parent.id)) return undefined;
+    seen.add(parent.id);
+    parent = parentOf(form, parent.id);
+  }
+  return parent;
+}
+
 /** The direct children of a page or group, in order. */
 export function childrenOf(form: FormDocument, parent: ElementParent): ElementDefinition[] {
   return parent.children.flatMap((id) => getElement(form, id) ?? []);

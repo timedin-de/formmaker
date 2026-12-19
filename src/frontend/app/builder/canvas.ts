@@ -7,6 +7,7 @@ import {
   inject,
   input,
   signal,
+  untracked,
   viewChild,
 } from '@angular/core';
 import { FormsModule } from '@angular/forms';
@@ -16,7 +17,7 @@ import { MatInputModule } from '@angular/material/input';
 import { MatToolbarModule } from '@angular/material/toolbar';
 import { MatTooltipModule } from '@angular/material/tooltip';
 import { ActivatedRoute, Router, RouterLink } from '@angular/router';
-import { descendants, emptyConditionGroup } from '@shared/model';
+import { descendants, emptyConditionGroup, pageOf } from '@shared/model';
 import type { Elements, ElementType, PageDefinition } from '@shared/model/form.model';
 import { first } from 'rxjs';
 import { I18nService } from '../core/i18n';
@@ -74,6 +75,8 @@ export class BuilderCanvas {
 
   readonly paletteDialog = viewChild<ElementRef<HTMLDialogElement>>('palette');
   readonly paleteTarget = signal<false | ((type: ElementType) => void)>(false);
+  /** Page shown before a referenced question switched away from it; see the constructor. */
+  private pageBeforeReference: string | null = null;
 
   constructor() {
     effect(() => {
@@ -81,6 +84,26 @@ export class BuilderCanvas {
       if (!dialog) return;
       const el = dialog.nativeElement;
       if (!el.open && typeof el.showModal === 'function') el.showModal();
+    });
+    // Show the page of the question the expression caret is on, so it lights up (element-row),
+    // and go back to the page shown before once the reference clears (e.g. the editor blurs).
+    // Only a new reference switches; edits while it stays put leave the page as it is.
+    effect(() => {
+      const id = this.store().referencedId();
+      untracked(() => {
+        const current = this.page()?.id;
+        if (!id) {
+          if (this.pageBeforeReference && this.pageBeforeReference !== current) {
+            this.showPage(this.pageBeforeReference);
+          }
+          this.pageBeforeReference = null;
+          return;
+        }
+        const page = pageOf(this.store().form(), id);
+        if (!page || page.id === current) return;
+        this.pageBeforeReference ??= current ?? null;
+        this.showPage(page.id);
+      });
     });
   }
 
