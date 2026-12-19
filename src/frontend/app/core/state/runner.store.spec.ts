@@ -379,6 +379,38 @@ describe('RunnerStore dynamic defaults', () => {
     expect(control?.value).toBe('Mine');
   });
 
+  it('reads the answer of a hidden question as empty, in defaults and piped labels', () => {
+    const form = newForm('Hidden source');
+    const page = createPage('Details');
+    const show = createElement('boolean', 'Show');
+    const secret = createElement('text', 'Secret');
+    secret.enabledWhen = {
+      logic: 'all',
+      conditions: [{ fieldId: show.id, operator: 'eq', operand: { kind: 'literal', value: true } }],
+      groups: [],
+    };
+    const copy = createElement('text', `Copy of {{${secret.id}}}`);
+    copy.defaultValue = { kind: 'fromField', fieldId: secret.id };
+    addToGroup([show, secret, copy], page, form);
+    form.pages = [page];
+    const store = createStore();
+    store.init(form);
+    const copyRef = () => store.currentPage()?.elements.find((r) => r.id === copy.id);
+
+    store.setAnswer(show.id, true);
+    store.setAnswer(secret.id, 'x');
+    expect(store.answers.get(copy.id)?.value).toBe('x');
+    expect(copyRef()?.label).toBe('Copy of x');
+
+    store.setAnswer(show.id, false);
+    expect(store.answers.get(copy.id)?.value).toBeNull();
+    expect(copyRef()?.label).toBe('Copy of ');
+
+    // Shown again, the kept answer counts again.
+    store.setAnswer(show.id, true);
+    expect(store.answers.get(copy.id)?.value).toBe('x');
+  });
+
   it('keeps restored choice answers as option ids', () => {
     const { form, color, echo, copy } = choiceSourceForm();
     const store = createStore();

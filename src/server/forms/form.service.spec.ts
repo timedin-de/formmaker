@@ -1221,6 +1221,21 @@ describe('FormService.addSubmission', () => {
       await expect(submit({ people: 2, note: 'ok' })).resolves.toBeDefined();
     });
 
+    it('reads the answer of a hidden question as empty, as the runner does', async () => {
+      form = formOf([
+        page('p1', [
+          choice('show'),
+          text('people', { enabledWhen: when('show', 'yes') }),
+          text('price', {
+            readonly: true,
+            defaultValue: { kind: 'expression', expression: 'coalesce(people, 0) * 30' },
+          }),
+        ]),
+      ]);
+      expect((await submit({ show: 'yes', people: 2 })).values).toMatchObject({ price: 60 });
+      expect((await submit({ show: 'no' })).values).toEqual({ show: 'no', price: 0 });
+    });
+
     it('stores nothing for a hidden readonly question', async () => {
       form = priceForm({ enabledWhen: when('people', 'never') });
       expect((await submit({ people: 2 })).values).toEqual({ people: 2 });

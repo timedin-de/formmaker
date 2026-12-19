@@ -1,7 +1,7 @@
 import type { DefaultValueDef } from '@shared/model/form.model';
-import { choice, formWith, page, text } from '@test/helper/forms';
+import { choice, formWith, page, text, when } from '@test/helper/forms';
 import { describe, expect, it } from 'vitest';
-import { settleDefaults } from './defaults';
+import { settleDefaults, settleForm } from './defaults';
 
 const expr = (expression: string): DefaultValueDef => ({ kind: 'expression', expression });
 const from = (fieldId: string): DefaultValueDef => ({ kind: 'fromField', fieldId });
@@ -131,5 +131,74 @@ describe('settleDefaults', () => {
     const values = { a: null };
     settleDefaults(form, values);
     expect(values).toEqual({ a: null });
+  });
+});
+
+describe('settleForm', () => {
+  /** `secret` is shown only while `show` is yes; `copy` copies it. */
+  const hiddenSource = () =>
+    formWith([
+      page('p', [
+        choice('show'),
+        text('secret', { enabledWhen: when('show', 'yes') }),
+        text('copy', { defaultValue: from('secret') }),
+      ]),
+    ]);
+
+  it('reads the answer of a hidden question as empty in defaults', () => {
+    const form = hiddenSource();
+    expect(settleForm(form, { show: 'yes', secret: 'x' }).values).toMatchObject({ copy: 'x' });
+    const hidden = settleForm(form, { show: 'no', secret: 'x' });
+    // The hidden answer itself is kept, so showing the question again brings it back.
+    expect(hidden.values).toEqual({ show: 'no', secret: 'x' });
+    expect([...hidden.visibility.hidden]).toEqual(['secret']);
+  });
+
+  it('evaluates again the defaults whose source was hidden or shown since `previous`', () => {
+    const form = hiddenSource();
+    const shown = settleForm(form, { show: 'yes', secret: 'x' });
+    const hidden = settleForm(
+      form,
+      { ...shown.values, show: 'no' },
+      { previous: shown.visibility.values },
+    );
+    expect(hidden.values).toMatchObject({ copy: null });
+    const again = settleForm(
+      form,
+      { ...hidden.values, show: 'yes' },
+      { previous: hidden.visibility.values },
+    );
+    expect(again.values).toMatchObject({ copy: 'x' });
+  });
+
+  it('decides visibility on the settled values and settles again what that hides', () => {
+    // `gate` defaults to no, which hides `secret`, so `copy` reads it as empty.
+    const form = formWith([
+      page('p', [
+        choice('gate', { defaultValue: { kind: 'static', value: 'no' } }),
+        text('secret', { enabledWhen: when('gate', 'yes') }),
+        text('copy', { defaultValue: from('secret') }),
+      ]),
+    ]);
+    const settled = settleForm(form, { secret: 'x' });
+    expect(settled.values).toEqual({ gate: 'no', secret: 'x' });
+    expect(settled.visibility.hidden.has('secret')).toBe(true);
+  });
+
+  it('ends when a default and a condition contradict each other', () => {
+    // `a` is shown while `b` is empty, and `b` copies `a`.
+    const form = formWith([
+      page('p', [
+        text('a', {
+          enabledWhen: {
+            logic: 'all',
+            conditions: [{ fieldId: 'b', operator: 'isEmpty' }],
+            groups: [],
+          },
+        }),
+        text('b', { defaultValue: from('a') }),
+      ]),
+    ]);
+    expect(settleForm(form, { a: 'x' }).values).toMatchObject({ a: 'x' });
   });
 });
