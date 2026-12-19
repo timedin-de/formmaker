@@ -1,8 +1,8 @@
-import { Component, computed, inject, input, linkedSignal } from '@angular/core';
+import { Component, computed, inject, input, linkedSignal, signal } from '@angular/core';
 import { FormsModule } from '@angular/forms';
 import { MatButtonModule } from '@angular/material/button';
 import { MatButtonToggleModule } from '@angular/material/button-toggle';
-import { MatCheckboxModule } from '@angular/material/checkbox';
+import { MatCheckboxModule, type MatCheckboxChange } from '@angular/material/checkbox';
 import type { ErrorStateMatcher } from '@angular/material/core';
 import { MatDividerModule } from '@angular/material/divider';
 import { MatExpansionModule } from '@angular/material/expansion';
@@ -32,6 +32,7 @@ import {
 import { emptyConditionGroup } from '@shared/model/conditions.model';
 import { VALIDATION_RULE_TYPES } from '@shared/model/validation.model';
 import type { FieldValue } from '@shared/model/values.model';
+import { ConfirmDialog } from '../core/components';
 import { I18nService } from '../core/i18n';
 import { fieldMeta } from '../core/model/field-registry';
 import { Notifier } from '../core/notifier';
@@ -58,6 +59,7 @@ function isValidScale(s: ScaleBounds): boolean {
 
 @Component({
   imports: [
+    ConfirmDialog,
     FormsModule,
     MatButtonModule,
     MatButtonToggleModule,
@@ -106,6 +108,61 @@ export class PropertyPanel {
 
   patch(patch: ElementPatch): void {
     this.store().updateElement(this.sel().id, patch);
+  }
+
+  /** The question whose move to readonly waits for the confirm dialog. */
+  protected readonly pendingReadonly = signal<{
+    elementId: string;
+    formId: string;
+    source?: MatCheckboxChange['source'];
+  } | null>(null);
+  protected readonly savingReadonly = signal(false);
+
+  /**
+   * Turning readonly on hides the required toggle and the validation editor and
+   * permanently deletes the question's validation rules, so it asks first. The write
+   * itself is one atomic server call to the captured question (see `makeReadonly`).
+   */
+  setReadonly(readonly: boolean, source?: MatCheckboxChange['source']): void {
+    const el = this.sel();
+    if (!readonly) {
+      this.patch({ readonly: false });
+      return;
+    }
+    this.pendingReadonly.set({ elementId: el.id, formId: this.store().form().id, source });
+  }
+
+  /** Runs the readonly transition the confirm dialog asked about. */
+  protected async confirmReadonly(ok: boolean): Promise<void> {
+    const pending = this.pendingReadonly();
+    this.pendingReadonly.set(null);
+    if (!pending) return;
+    if (!ok) {
+      this.restoreCheckbox(pending.elementId, pending.formId, pending.source);
+      return;
+    }
+    if (this.savingReadonly()) return;
+    this.savingReadonly.set(true);
+    try {
+      await this.store().makeReadonly(pending.elementId);
+    } catch (error) {
+      this.restoreCheckbox(pending.elementId, pending.formId, pending.source);
+      if (this.store().form().id === pending.formId) {
+        this.notifier.apiError(error, 'panel.patchElementFailed');
+      }
+    } finally {
+      this.savingReadonly.set(false);
+    }
+  }
+
+  /** Puts back the checkbox when the transition did not happen on the same question. */
+  private restoreCheckbox(
+    elementId: string,
+    formId: string,
+    source?: MatCheckboxChange['source'],
+  ): void {
+    if (!source) return;
+    if (this.store().form().id === formId && this.el()?.id === elementId) source.checked = false;
   }
 
   str(value: unknown): string {

@@ -372,6 +372,11 @@ describe('DesignerStore server-side creation', () => {
       calls.push('updateElement');
       return text('Patched');
     }),
+    makeReadonly: vi.fn(async (_formId: string, elementId: string) => {
+      calls.push('makeReadonly');
+      const el = store.form().elements[elementId] as unknown as ChoiceElement;
+      return { ...el, readonly: true, required: false, validations: [] };
+    }),
     deleteElement: vi.fn(async () => {
       calls.push('deleteElement');
     }),
@@ -752,6 +757,151 @@ describe('DesignerStore server-side creation', () => {
 
       expect(store.unsaved()).toBe(false);
       expect(repo.updateValidationRule).toHaveBeenCalledTimes(1);
+    });
+
+    it('makes a question readonly only after pending rule additions settle', async () => {
+      const choice = choiceWithRule();
+      let release!: () => void;
+      repo.addValidationRule.mockImplementationOnce(async (_formId, _elementId, request) => {
+        calls.push('addValidationRule');
+        await new Promise<void>((resolve) => (release = resolve));
+        return { id: 'rule-new', ...request };
+      });
+
+      const added = store.addValidationRule(choice.id, { rule: 'custom', message: 'Needed' });
+      const readonly = store.makeReadonly(choice.id);
+      await vi.advanceTimersByTimeAsync(0);
+      expect(calls).toEqual(['addValidationRule']);
+      release();
+      await Promise.all([added, readonly]);
+
+      expect(calls).toEqual(['addValidationRule', 'makeReadonly']);
+      expect(repo.makeReadonly).toHaveBeenCalledWith(store.form().id, choice.id);
+      const stored = store.form().elements[choice.id] as ChoiceElement;
+      expect(stored.readonly).toBe(true);
+      expect(stored.required).toBe(false);
+      expect(stored.validations).toEqual([]);
+    });
+
+    it('makes a question readonly in one call and drops its rule edits', async () => {
+      const choice = choiceWithRule();
+      repo.updateValidationRule.mockRejectedValueOnce(new ApiError('invalid', 400));
+      store.patchValidationRule(choice.id, 'r1', { message: 'Please answer' });
+      await vi.advanceTimersByTimeAsync(0);
+      expect(store.unsaved()).toBe(true);
+
+      await store.makeReadonly(choice.id);
+      await vi.advanceTimersByTimeAsync(0);
+
+      expect(repo.makeReadonly).toHaveBeenCalledWith(store.form().id, choice.id);
+      expect(repo.deleteValidationRule).not.toHaveBeenCalled();
+      expect(rulesOf(choice.id)).toEqual([]);
+      expect(store.unsaved()).toBe(false);
+    });
+
+    it('counts a readonly transition as in flight while leaving', async () => {
+      const choice = choiceWithRule();
+      let release!: () => void;
+      repo.makeReadonly.mockImplementationOnce(async (_formId, elementId) => {
+        const el = store.form().elements[elementId] as unknown as ChoiceElement;
+        await new Promise<void>((resolve) => (release = resolve));
+        return { ...el, readonly: true, required: false, validations: [] };
+      });
+
+      const pending = store.makeReadonly(choice.id);
+      expect(store.interruptLeave()).toBe(true);
+      expect(store.unsaved()).toBe(true);
+      await vi.advanceTimersByTimeAsync(0);
+      release();
+      await pending;
+
+      expect(store.unsaved()).toBe(false);
+      expect(store.interruptLeave()).toBe(false);
+    });
+
+    it('keeps unrelated field edits made while making a question readonly', async () => {
+      const choice = choiceWithRule();
+      let release!: () => void;
+      repo.makeReadonly.mockImplementationOnce(async (_formId, elementId) => {
+        const el = store.form().elements[elementId] as unknown as ChoiceElement;
+        await new Promise<void>((resolve) => (release = resolve));
+        return { ...el, readonly: true, required: false, validations: [] };
+      });
+
+      const pending = store.makeReadonly(choice.id);
+      await vi.advanceTimersByTimeAsync(0);
+      store.updateElement(choice.id, { label: 'New' });
+      release();
+      await pending;
+
+      const stored = store.form().elements[choice.id] as ChoiceElement;
+      expect(stored.label).toBe('New');
+      expect(stored.readonly).toBe(true);
+      await vi.advanceTimersByTimeAsync(PATCH_DELAY_MS);
+      expect(repo.updateElement).toHaveBeenLastCalledWith(
+        store.form().id,
+        choice.id,
+        { label: 'New' },
+        { keepalive: false },
+      );
+    });
+
+    it('clears a failed required edit superseded by making a question readonly', async () => {
+      const choice = choiceWithRule();
+      repo.updateElement.mockRejectedValueOnce(new ApiError('invalid', 400));
+      store.updateElement(choice.id, { required: true });
+      await vi.advanceTimersByTimeAsync(PATCH_DELAY_MS);
+      expect(store.unsaved()).toBe(true);
+
+      await store.makeReadonly(choice.id);
+
+      expect(store.unsaved()).toBe(false);
+      expect(repo.updateElement).toHaveBeenCalledTimes(1);
+      const stored = store.form().elements[choice.id] as ChoiceElement;
+      expect(stored.readonly).toBe(true);
+      expect(stored.required).toBe(false);
+    });
+
+    it('keeps unrelated failed element edits when making a question readonly', async () => {
+      const choice = choiceWithRule();
+      repo.updateElement.mockRejectedValueOnce(new ApiError('invalid', 400));
+      store.updateElement(choice.id, { required: true, label: 'Failed label' });
+      await vi.advanceTimersByTimeAsync(PATCH_DELAY_MS);
+      expect(store.unsaved()).toBe(true);
+
+      await store.makeReadonly(choice.id);
+      expect(store.unsaved()).toBe(true);
+      expect(repo.updateElement).toHaveBeenCalledTimes(1);
+
+      await store.retryFailed();
+      expect(repo.updateElement).toHaveBeenLastCalledWith(
+        store.form().id,
+        choice.id,
+        { label: 'Failed label' },
+        { keepalive: false },
+      );
+      expect(store.unsaved()).toBe(false);
+    });
+
+    it('rejects a readonly transition once another form is loaded', async () => {
+      const choice = choiceWithRule();
+      const other = newForm('Other');
+      other.pages = [createPage('Other page')];
+      let release!: () => void;
+      repo.makeReadonly.mockImplementationOnce(async (_formId, _elementId) => {
+        await new Promise<void>((resolve) => (release = resolve));
+        return { ...choice, readonly: true, required: false, validations: [] };
+      });
+
+      const pending = store.makeReadonly(choice.id);
+      await vi.advanceTimersByTimeAsync(0);
+      expect(release).toBeTypeOf('function');
+      store.load(other);
+      release();
+
+      await expect(pending).rejects.toThrow('form changed');
+      expect(store.form()).toBe(other);
+      expect(repo.makeReadonly).toHaveBeenCalledTimes(1);
     });
 
     it('removes a rule locally only after the server deleted it', async () => {
