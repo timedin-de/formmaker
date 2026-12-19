@@ -188,6 +188,27 @@ describe('RunnerStore draft persistence', () => {
     expect(reloaded.answers.get(note.id)?.value).toBe('none');
   });
 
+  it('keeps a cleared number from a draft empty instead of reapplying its default', () => {
+    const form = newForm('Draft Numbers');
+    const page = createPage('Details');
+    const count = createElement('number', 'Count');
+    count.defaultValue = { kind: 'static', value: 3 };
+    const note = createElement('text', 'Note');
+    note.defaultValue = { kind: 'expression', expression: `coalesce(${count.id}, 'none')` };
+    addToGroup([count, note], page, form);
+    form.pages = [page];
+    store.init(form);
+
+    store.setAnswer(count.id, null);
+    expect(store.answers.get(note.id)?.value).toBe('none');
+    store.saveDraft();
+
+    const reloaded = createStore();
+    reloaded.init(form);
+    expect(reloaded.answers.get(count.id)?.value).toBeNull();
+    expect(reloaded.answers.get(note.id)?.value).toBe('none');
+  });
+
   it('does not save unedited fields in the draft', () => {
     const form = draftForm();
     store.init(form);

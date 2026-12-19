@@ -191,7 +191,7 @@ export class RunnerStore {
    * defaults, then dynamic defaults. Dynamic defaults can read each other in
    * any form order, so they are re-evaluated until nothing changes (bounded,
    * in case of a reference cycle). Restored values are read as submitted, like
-   * `rawValues()`, but a restored answer, even a cleared date, keeps its default off.
+   * `rawValues()`, but a restored answer, even a cleared date or number, keeps its default off.
    */
   private resolveInitialValues(form: FormDefinition, restored: ValuesMap): ValuesMap {
     const submitted = dict<FieldValue>();
@@ -202,7 +202,7 @@ export class RunnerStore {
     return this.withDefaults(
       form,
       { ...this.rawValues(), ...submitted },
-      (id) => !!this.answers.get(id) || (restored[id] ?? null) !== null,
+      (id) => !!this.answers.get(id) || Object.hasOwn(restored, id),
     );
   }
 
