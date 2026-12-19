@@ -55,6 +55,11 @@ export function isChoice<T extends ElementDefinition>(
   return ['choice', 'dropdown', 'multiChoice'].includes(object.type);
 }
 
+/** A readonly question: its answer always comes from its default, never from the respondent. */
+export function isReadonlyQuestion(el: ElementDefinition | undefined): boolean {
+  return !!el && isQuestion(el) && el.readonly;
+}
+
 export function isQuestionOrGroup<T extends ElementDefinition>(
   object: T,
 ): object is Extract<T, QuestionDefinition | GroupElement> {

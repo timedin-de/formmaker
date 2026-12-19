@@ -9,6 +9,12 @@ type ExprFunction = (...args: ExprValue[]) => ExprValue | string[] | number[];
 
 type FunctionLibrary = Record<string, ExprFunction>;
 
+/**
+ * The most characters a default or `replace` may compute: a default with a longer result leaves
+ * the question empty, a custom validation rule whose `replace` exceeds it fails.
+ */
+export const MAX_COMPUTED_TEXT = 100_000;
+
 const DEFAULT_FUNCTIONS: FunctionLibrary = {
   // -- aggregation / arithmetic -------------------------------------------------
   sum: (...ns) => sumNum(numbers(flatten(ns))),
@@ -57,9 +63,13 @@ const DEFAULT_FUNCTIONS: FunctionLibrary = {
   trim: (x) => (x == null ? null : String(x).trim()),
   replace: (x, from, to) => {
     if (x == null || from == null) return x == null ? null : String(x);
-    return String(x)
-      .split(String(from))
-      .join(to == null ? '' : String(to));
+    const text = String(x);
+    const parts = text.split(String(from));
+    const by = to == null ? '' : String(to);
+    // The only function whose result can grow with the product of its arguments: check first.
+    const length = text.length + (parts.length - 1) * (by.length - String(from).length);
+    if (length > text.length && length > MAX_COMPUTED_TEXT) throw new Error('Text too long');
+    return parts.join(by);
   },
   toText: (x) => (x == null ? '' : String(x)),
 

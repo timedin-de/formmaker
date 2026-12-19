@@ -2,6 +2,7 @@ import type { DefaultValueDef } from '@shared/model/form.model';
 import { choice, formWith, page, text } from '@test/helper/forms';
 import { describe, expect, it } from 'vitest';
 import { settleDefaults } from './defaults';
+import { MAX_COMPUTED_TEXT } from './expression/evaluator';
 
 const expr = (expression: string): DefaultValueDef => ({ kind: 'expression', expression });
 const from = (fieldId: string): DefaultValueDef => ({ kind: 'fromField', fieldId });
@@ -122,6 +123,40 @@ describe('settleDefaults', () => {
   it('leaves a default that does not fit its question empty', () => {
     const form = formWith([page('p', [text('a', { defaultValue: expr('unknown(') })])]);
     expect(settleDefaults(form, { a: 'kept?' })).toEqual({ a: null });
+  });
+
+  it('leaves a default that computes too much text empty', () => {
+    const form = formWith([
+      page('p', [
+        text('a'),
+        text('copy', { defaultValue: from('a') }),
+        text('twice', { defaultValue: expr('concat(a, a)') }),
+        text('replaced', { defaultValue: expr("replace(a, 'x', a)") }),
+        text('size', { defaultValue: expr('length(a)') }),
+      ]),
+    ]);
+    const fits = 'x'.repeat(MAX_COMPUTED_TEXT);
+    expect(settleDefaults(form, { a: fits })).toEqual({
+      a: fits,
+      copy: fits,
+      size: MAX_COMPUTED_TEXT,
+    });
+    const tooLong = `${fits}x`;
+    expect(settleDefaults(form, { a: tooLong })).toEqual({
+      a: tooLong,
+      size: MAX_COMPUTED_TEXT + 1,
+    });
+  });
+
+  it('leaves a copy of a choice answer with too much label text empty', () => {
+    const form = formWith([
+      page('p', [
+        { ...choice('many'), type: 'multiChoice' },
+        text('copy', { defaultValue: from('many') }),
+      ]),
+    ]);
+    const many = Array<string>(MAX_COMPUTED_TEXT).fill('yes');
+    expect(settleDefaults(form, { many })).toEqual({ many });
   });
 
   it('does not change the values passed in', () => {

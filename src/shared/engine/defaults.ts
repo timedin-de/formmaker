@@ -3,7 +3,7 @@ import { walkElements } from '@shared/model/form-tree';
 import type { ElementDefinition, FormDefinition } from '@shared/model/form.model';
 import type { FieldValue, ValuesMap } from '@shared/model/values.model';
 import { defaultAnswer } from './default-answer';
-import { evalExpression, expressionReferences } from './expression/evaluator';
+import { evalExpression, expressionReferences, MAX_COMPUTED_TEXT } from './expression/evaluator';
 import { choiceValueFromLabels, templateValues } from './expression/template';
 
 /** An element with a default and the field ids that default reads (empty for a static one). */
@@ -122,6 +122,7 @@ function rawDefault(
   let value: FieldValue;
   if (dv.kind === 'fromField') {
     value = values[dv.fieldId] ?? null;
+    if (isTooLong(value)) return null;
     const source = form.elements[dv.fieldId];
     if (source && asText && (el.type === 'text' || el.type === 'longText')) {
       value = asText(source, value);
@@ -132,8 +133,22 @@ function rawDefault(
     } catch {
       return null;
     }
+    if (isTooLong(value)) return null;
   }
   return isChoice(el) ? choiceValueFromLabels(el, value) : value;
+}
+
+/**
+ * Whether a computed value holds more text than a default may. Defaults can repeat what they
+ * read and build on each other, so without a limit a small submission could make the server
+ * compute and store any amount of text.
+ */
+function isTooLong(value: FieldValue): boolean {
+  if (typeof value === 'string') return value.length > MAX_COMPUTED_TEXT;
+  if (!Array.isArray(value)) return false;
+  let length = 0;
+  for (const item of value) if (typeof item === 'string') length += item.length;
+  return length > MAX_COMPUTED_TEXT;
 }
 
 /** Answers keep their value object until it changes, so identity settles most checks. */
