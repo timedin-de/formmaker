@@ -1,7 +1,7 @@
 import { BadRequestException, Inject, Injectable, NotFoundException } from '@nestjs/common';
-import { evaluateVisibility, validateElementValue } from '@shared/engine';
+import { evaluateVisibility, settleDefaults, validateElementValue } from '@shared/engine';
 import { compileRegex } from '@shared/engine/regex';
-import { canManage, isChoice, isQuestion } from '@shared/helper';
+import { canManage, dict, isChoice, isQuestion } from '@shared/helper';
 import {
   addPage,
   type ChoiceElement,
@@ -13,6 +13,7 @@ import {
   type ElementClone,
   type ElementDefinition,
   elementId,
+  type FieldValue,
   FORM_SCHEMA_VERSION,
   type FormDefinition,
   getElement,
@@ -441,26 +442,42 @@ export class FormService {
     );
   }
 
-  /** Validates and stores a submission; 404 for unknown forms and drafts (the preview sends none). */
+  /**
+   * Validates and stores a submission; 404 for unknown forms and drafts (the preview sends none).
+   * Readonly questions are computed here from their defaults, never taken from the client: a
+   * value sent for one is rejected.
+   */
   async addSubmission(submission: SubmissionCreate) {
     // Submitting is public, so only forms everyone may view take submissions (no drafts).
     const form = await this.viewableForm(submission.formId);
 
-    const saved = {
-      ...submission,
-      id: elementId('submission'),
-      formName: form.name,
-      submittedAt: new Date().toISOString(),
+    const isReadonly = (id: string) => {
+      const el = form.elements[id];
+      return !!el && isQuestion(el) && el.readonly;
     };
+    const sentReadonly = Object.keys(submission.values).find(isReadonly);
+    if (sentReadonly) {
+      throw new BadRequestException({
+        error: `submission contains value for readonly element: ${sentReadonly}`,
+      });
+    }
 
-    const values = submission.values;
+    // Editable answers stay as sent; readonly ones are settled from them.
+    const settled = settleDefaults(form, submission.values, { locked: (id) => !isReadonly(id) });
+    const values = dict<FieldValue>();
     const seen: string[] = [];
     // The same decision the runner made: only shown questions may carry answers.
-    const { hidden, values: shownValues } = evaluateVisibility(form, values);
+    const { hidden, values: shownValues } = evaluateVisibility(form, settled);
 
     walkElements(form, (e) => {
       if (!isQuestion(e)) return;
-      const value = values[e.id];
+      if (e.readonly) {
+        // Not validated, as in the runner: the respondent could not change it anyway.
+        if (!hidden.has(e.id)) values[e.id] = settled[e.id] ?? null;
+        return;
+      }
+      const value = submission.values[e.id];
+      if (value !== undefined) values[e.id] = value;
       if (!hidden.has(e.id)) {
         if (value !== undefined) {
           seen.push(e.id);
@@ -483,7 +500,7 @@ export class FormService {
           error: `submission contains value for invisible element: ${e.id}`,
         });
     });
-    const unknown = Object.keys(values).find((valueId) => !seen.includes(valueId));
+    const unknown = Object.keys(submission.values).find((valueId) => !seen.includes(valueId));
 
     if (unknown) {
       throw new BadRequestException({
@@ -491,6 +508,13 @@ export class FormService {
       });
     }
 
+    const saved = {
+      ...submission,
+      values,
+      id: elementId('submission'),
+      formName: form.name,
+      submittedAt: new Date().toISOString(),
+    };
     await this.repository.addSubmission(saved);
     return saved;
   }

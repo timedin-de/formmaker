@@ -144,6 +144,25 @@ describe('RunnerStore draft persistence', () => {
     expect(saved.values).not.toHaveProperty(ageEl.id);
   });
 
+  it('recomputes a readonly answer instead of restoring it from a draft', () => {
+    const form = draftForm();
+    const [, ageEl] = getElements(form.pages[0], form);
+    const price = createElement('number', 'Price');
+    price.readonly = true;
+    price.defaultValue = { kind: 'expression', expression: `30 * ${ageEl.id}` };
+    addToGroup([price], form.pages[0], form);
+    const draft = { savedAt: Date.now(), values: { [ageEl.id]: 2, [price.id]: 10 } };
+    localStorage.setItem(`formmaker.draft.${form.id}`, JSON.stringify(draft));
+
+    store.init(form);
+    expect(store.answers.get(price.id)?.value).toBe(60);
+    store.setAnswer(ageEl.id, 3);
+    expect(store.answers.get(price.id)?.value).toBe(90);
+    store.saveDraft();
+    const saved = JSON.parse(localStorage.getItem(`formmaker.draft.${form.id}`) ?? '{}');
+    expect(saved.values).toEqual({ [ageEl.id]: 3 });
+  });
+
   it('ignores corrupted draft data', () => {
     const form = draftForm();
     localStorage.setItem(`formmaker.draft.${form.id}`, 'not json {');
@@ -595,6 +614,24 @@ describe('RunnerStore submission', () => {
     const result = store.submit();
     expect(Object.keys(result?.submission.values ?? {})).toEqual([name.id]);
     expect(result?.visibleAnswerKeys).toEqual([name.id]);
+  });
+
+  it('leaves readonly answers out of the submission, as the server computes them', () => {
+    const form = newForm('Readonly');
+    const page = createPage('Details');
+    const name = createElement('text', 'Full name');
+    const greeting = createElement('text', 'Greeting');
+    greeting.readonly = true;
+    greeting.defaultValue = { kind: 'fromField', fieldId: name.id };
+    addToGroup([name, greeting], page, form);
+    form.pages = [page];
+
+    const store = createStore();
+    store.init(form);
+    store.setAnswer(name.id, 'Ada');
+
+    expect(store.answers.get(greeting.id)?.value).toBe('Ada');
+    expect(store.submit()?.submission.values).toEqual({ [name.id]: 'Ada' });
   });
 
   it('does not require hidden fields', () => {

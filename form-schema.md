@@ -53,6 +53,10 @@ Every element: `id`, `type`, `label` (required); `description` (default `''`, Ma
 **Questions** additionally have `required` (default false), `validations` (default []),
 `readonly` (default false), `defaultValue` (default null).
 
+- A `readonly` question always holds its `defaultValue`, computed from the other answers. The
+  server computes it on submit and stores the result; a submission that sends a value for a
+  readonly question is rejected with 400. Drafts don't keep readonly answers.
+
 - `width` = 12-column fraction: `n/12` (`1/12`…`12/12`), default `1` = full row.
 - `label`, `description`, `placeholder`, validation `message`s support **piping**:
   `{{fieldId}}` or `{{fieldId | filter[:arg]}}`. Filters: `upper`, `lower`, `trim`,

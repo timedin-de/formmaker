@@ -97,7 +97,8 @@ export class RunnerStore {
 
     const draft = drafts ? this.draft.load(form) : null;
     this.restoredDraft.set(!!draft && Object.keys(draft).length > 0);
-    const restored = initialValues ?? draft ?? dict<FieldValue>();
+    // Readonly answers always come from their defaults, never from a draft.
+    const restored = editableValues(form, initialValues ?? draft ?? dict<FieldValue>());
 
     this.rebuildControls(form);
     // Drafts hold only edited fields, so restored values stay safe from
@@ -123,7 +124,7 @@ export class RunnerStore {
   saveDraft(): void {
     const form = this.form();
     if (!form || !this.draftsEnabled) return;
-    this.draft.save(form, this.editedValues());
+    this.draft.save(form, editableValues(form, this.editedValues()));
   }
 
   /** Values of fields the user edited; unedited ones recalculate their defaults on restore. */
@@ -383,9 +384,11 @@ export class RunnerStore {
     // An element's view is hidden too when its page or a group around it is.
     walkElements(form, (el) => {
       if (!isQuestion(el) || !evalResult.byId.get(el.id)?.visible) return;
+      visibleAnswerKeys.push(el.id);
+      // The server computes readonly answers itself and rejects them from the client.
+      if (el.readonly) return;
       const control = this.answers.get(el.id);
       values[el.id] = submitValue(el, control ? control.getRawValue() : null);
-      visibleAnswerKeys.push(el.id);
     });
 
     const submission: SubmissionCreate = {
@@ -505,6 +508,16 @@ export class RunnerStore {
 function submitValue(el: QuestionDefinition, value: unknown): FieldValue {
   if (value === '' && isDateType(el.type)) return null;
   return (value as FieldValue | undefined) ?? null;
+}
+
+/** `values` without the answers of readonly questions. */
+function editableValues(form: FormDefinition, values: ValuesMap): ValuesMap {
+  const out = dict<FieldValue>();
+  for (const [id, value] of Object.entries(values)) {
+    const el = form.elements[id];
+    if (!el || !isQuestion(el) || !el.readonly) out[id] = value;
+  }
+  return out;
 }
 
 /** Ids whose value differs between `before` and `after`; a missing value counts as empty. */

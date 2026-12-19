@@ -1161,6 +1161,77 @@ describe('FormService.addSubmission', () => {
     });
   });
 
+  describe('readonly fields', () => {
+    /** "People" and a readonly price of 30 per person. */
+    const priceForm = (extra: Partial<TextElement> = {}) =>
+      formOf([
+        page('p1', [
+          text('people'),
+          text('price', {
+            readonly: true,
+            defaultValue: { kind: 'expression', expression: '30 * people' },
+            ...extra,
+          }),
+        ]),
+      ]);
+
+    it('computes a readonly value from the submitted answers', async () => {
+      form = priceForm();
+      const saved = await submit({ people: 2 });
+      expect(saved.values).toEqual({ people: 2, price: 60 });
+      expect(addSubmission).toHaveBeenCalledWith(saved);
+    });
+
+    it('rejects a value sent for a readonly question, even a correct one', async () => {
+      form = priceForm();
+      await expectRejected({ people: 2, price: 10 });
+      await expectRejected({ people: 2, price: 60 });
+      await expectRejected({ people: 2, price: null });
+    });
+
+    it('computes readonly values that read each other', async () => {
+      form = formOf([
+        page('p1', [
+          text('people'),
+          text('total', {
+            readonly: true,
+            defaultValue: { kind: 'expression', expression: 'price + 5' },
+          }),
+          text('price', {
+            readonly: true,
+            defaultValue: { kind: 'expression', expression: '30 * people' },
+          }),
+        ]),
+      ]);
+      expect((await submit({ people: 2 })).values).toEqual({ people: 2, total: 65, price: 60 });
+    });
+
+    it('lets conditions and rules read a computed value', async () => {
+      form = formOf([
+        page('p1', [
+          text('people'),
+          text('price', {
+            readonly: true,
+            defaultValue: { kind: 'expression', expression: '30 * people' },
+          }),
+          text('note', { required: true, enabledWhen: isNotEmpty('price') }),
+        ]),
+      ]);
+      await expectRejected({ people: 2 });
+      await expect(submit({ people: 2, note: 'ok' })).resolves.toBeDefined();
+    });
+
+    it('stores nothing for a hidden readonly question', async () => {
+      form = priceForm({ enabledWhen: when('people', 'never') });
+      expect((await submit({ people: 2 })).values).toEqual({ people: 2 });
+    });
+
+    it('does not validate a readonly question the respondent cannot change', async () => {
+      form = priceForm({ required: true, defaultValue: null });
+      expect((await submit({ people: 2 })).values).toEqual({ people: 2, price: null });
+    });
+  });
+
   describe('unexpected values', () => {
     it('rejects keys that are not elements of the form', async () => {
       form = formOf([page('p1', [text('q1')])]);

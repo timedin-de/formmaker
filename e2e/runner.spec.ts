@@ -438,3 +438,57 @@ test('picks a scale value from its radio group', async ({ page, request }) => {
 
   await deleteForm(session, formId);
 });
+
+test('stores readonly answers as the server computes them, never as sent', async ({
+  page,
+  request,
+}) => {
+  const peopleId = elementId();
+  const priceId = elementId();
+  const session = await loginApi(request);
+  const { id: formId, ids } = await importForm(
+    session,
+    makeForm(
+      uniqueName('runner-readonly'),
+      [{ title: 'Booking', children: [peopleId, priceId] }],
+      [
+        seedField('number', peopleId, 'People'),
+        {
+          ...seedField('number', priceId, 'Price'),
+          readonly: true,
+          defaultValue: { kind: 'expression', expression: `30 * ${peopleId}` },
+        },
+      ],
+    ),
+  );
+  const people = ids[peopleId];
+  const price = ids[priceId];
+
+  // A tampered draft can't pin the price: it is recalculated on load.
+  await page.goto(`/runner/${formId}`);
+  await page.evaluate(
+    ([key, values]) => localStorage.setItem(key, JSON.stringify({ savedAt: Date.now(), values })),
+    [`formmaker.draft.${formId}`, { [people]: 2, [price]: 10 }] as const,
+  );
+  await page.reload();
+  await expect(page.getByLabel('People')).toHaveValue('2');
+  await expect(page.getByLabel('Price')).toHaveValue('60');
+  await page.getByRole('button', { name: 'Submit' }).click();
+  await expect(page.getByRole('heading', { name: 'Thank you!' })).toBeVisible();
+
+  // A request that sends the price itself is rejected, even with the right value.
+  for (const sent of [10, 60]) {
+    const res = await request.post(`/api/forms/${formId}/submissions`, {
+      data: { formId, durationMs: 1000, values: { [people]: 3, [price]: sent } },
+    });
+    expect(res.status()).toBe(400);
+  }
+
+  const res = await session.request.get(`/api/forms/${formId}/submissions`, {
+    headers: { Authorization: `Bearer ${session.token}` },
+  });
+  const subs = (await res.json()) as { values: Record<string, unknown> }[];
+  expect(subs.map((s) => s.values)).toEqual([{ [people]: 2, [price]: 60 }]);
+
+  await deleteForm(session, formId);
+});
