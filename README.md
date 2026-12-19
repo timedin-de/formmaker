@@ -58,13 +58,13 @@ SQLite is used by default at `src/server/data/formmaker.sqlite`. To use MySQL in
 
 ## Getting started
 
-Requires Node ≥ 24.22.1 (or ≥ 26.12.1).
+Requires Node 24 (≥ 24.22.1) or Node ≥ 26.12.1; Node 25 is not supported.
 
 ```bash
 npm install
-npm start        # dev UI on http://localhost:4200 (proxies /api → :3000)
-npm run start:api   # Nest/Express API on http://localhost:3000
-npm run start:all   # both at once
+npm start               # UI on http://localhost:4200 (proxies /api) + API on http://localhost:3000
+npm run start:frontend  # UI only
+npm run start:api       # Nest/Express API only
 ```
 
 Other scripts:
@@ -74,6 +74,7 @@ npm run lint        # ESLint
 npm run typecheck   # tsc for app + specs
 npm run typecheck:server  # tsc for the API
 npm run test:ci     # unit tests (Vitest)
+npm run e2e:install # install the Playwright browsers (once, before the first e2e run)
 npm run e2e         # Playwright end-to-end tests (chromium/firefox/webkit)
 npm run build       # production build into dist/
 npm run check       # full gate: lint + format:check + typecheck (+server) + tests + build
@@ -112,6 +113,25 @@ FORMMAKER_PASSWORD=secret docker compose up -d --build
 The container serves both the built Angular SPA (with SPA fallback) and the API on port 3000; persist the SQLite database through a mounted volume, or configure MySQL via the environment variables above. Alternatively, serve the static `dist/` build with **nginx** and reverse-proxy `/api/` to the Node backend — see `deploy/nginx/form-maker.conf`.
 
 API requests are rate limited per client IP over 15 minutes: `RATELIMIT` (default 300) for `/api`, and `RATELIMIT_AUTH` (default 20) for login and registration. Behind a reverse proxy, set `TRUST_PROXY` (e.g. `TRUST_PROXY=1` for one proxy hop) so the limits apply to the real client IP instead of the proxy's.
+
+## Contributing
+
+Contributions are welcome. Read [CONTRIBUTING.md](CONTRIBUTING.md) first: pull requests
+can only be merged after you have agreed to the [Contributor License Agreement](CLA.md).
+
+## License
+
+FormMaker is free software: you can redistribute it and/or modify it under the terms of the
+[GNU Affero General Public License](LICENSE) as published by the Free Software Foundation,
+either version 3 of the License, or (at your option) any later version
+(`AGPL-3.0-or-later`).
+
+If you run a modified version of FormMaker as a network service, the AGPL requires you to
+offer its source code to the users of that service.
+
+FormMaker is distributed in the hope that it will be useful, but WITHOUT ANY WARRANTY;
+without even the implied warranty of MERCHANTABILITY or FITNESS FOR A PARTICULAR PURPOSE.
+See the [LICENSE](LICENSE) for details.
 
 ## Note on AI
 

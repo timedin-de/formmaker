@@ -31,6 +31,7 @@
     "check": "npm run lint && npm run format:check && npm run i18n:check && npm run typecheck && npm run typecheck:server && npm run test:ci && npm run test:server && npm run build"
   },
   "private": true,
+  "license": "AGPL-3.0-or-later",
   "engines": {
     "node": "^24.22.1 || >=26.12.1"
   },

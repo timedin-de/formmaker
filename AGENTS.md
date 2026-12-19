@@ -7,7 +7,7 @@ API with TypeORM persistence (SQLite by default, MySQL optional).
 
 ## Commands
 
-Node ≥ 24.22.1 is required (Angular 22 CLI needs ≥ 24.15; 24.22.1 / 26.12.1 fix CVE-2026-111497).
+Node 24 (≥ 24.22.1) or ≥ 26.12.1 is required, not Node 25 (Angular 22 CLI needs ≥ 24.15; 24.22.1 / 26.12.1 fix CVE-2026-111497).
 
 | Task                  | Command                                                                                                    |
 | --------------------- | ---------------------------------------------------------------------------------------------------------- |
