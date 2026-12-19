@@ -5,6 +5,7 @@ import type { FieldValue, ValuesMap } from '@shared/model/values.model';
 import { defaultAnswer } from './default-answer';
 import { evalExpression, expressionReferences, MAX_COMPUTED_TEXT } from './expression/evaluator';
 import { choiceValueFromLabels, templateValues } from './expression/template';
+import { evaluateVisibility, type Visibility } from './visibility';
 
 /** An element with a default and the field ids that default reads (empty for a static one). */
 interface Candidate {
@@ -25,6 +26,8 @@ export interface SettleOptions {
    * Without it the answer is copied as is.
    */
   asText?: (source: ElementDefinition, value: FieldValue) => FieldValue;
+  /** Hidden pages and elements: their answers read as empty, as in conditions. */
+  hidden?: ReadonlySet<string>;
 }
 
 const candidatesByForm = new WeakMap<FormDefinition, Candidate[]>();
@@ -69,14 +72,16 @@ function safeReferences(expression: string): string[] {
 export function settleDefaults(
   form: FormDefinition,
   values: ValuesMap,
-  { locked = () => false, changed, asText }: SettleOptions = {},
+  { locked = () => false, changed, asText, hidden }: SettleOptions = {},
 ): ValuesMap {
   const out = Object.assign(dict<FieldValue>(), values);
   const candidates = candidatesOf(form).filter(({ el }) => !locked(el.id));
   let dirty: ReadonlySet<string> | null = changed ? new Set(changed) : null;
 
   for (let pass = 0; pass <= candidates.length && (!dirty || dirty.size > 0); pass++) {
-    const display = templateValues(out, form.elements);
+    const read = Object.assign(dict<FieldValue>(), out);
+    for (const id of hidden ?? []) delete read[id];
+    const display = templateValues(read, form.elements);
     const next = new Set<string>();
     for (const { el, refs } of candidates) {
       if (dirty && ![...refs].some((id) => dirty!.has(id))) continue;
@@ -88,6 +93,47 @@ export function settleDefaults(
     dirty = next;
   }
   return out;
+}
+
+export interface SettledForm {
+  /** All answers, those of hidden questions included, with the defaults applied. */
+  values: ValuesMap;
+  /** Which pages and elements these answers show and hide. */
+  visibility: Visibility;
+}
+
+/**
+ * Applies the defaults and decides visibility together, as both runner and server must. Like
+ * conditions, defaults read the answers of hidden questions as empty. As defaults can show or
+ * hide questions and hiding one changes what defaults read, the two repeat until the shown
+ * answers stay the same (bounded, for defaults and conditions that contradict each other).
+ *
+ * `previous` holds the shown answers the defaults last read (`visibility.values` of the last
+ * result): then only defaults reading one that changed are evaluated, otherwise all of them.
+ * `changed` and `hidden` of `options` are worked out here.
+ */
+export function settleForm(
+  form: FormDefinition,
+  values: ValuesMap,
+  options: Omit<SettleOptions, 'changed' | 'hidden'> & { previous?: ValuesMap } = {},
+): SettledForm {
+  const { previous, ...settle } = options;
+  const maxPasses = form.pages.length + Object.keys(form.elements).length + 1;
+  let out = values;
+  let read = previous;
+  for (let pass = 1; ; pass++) {
+    const visibility = evaluateVisibility(form, out);
+    const changed = read ? changedIds(read, visibility.values) : undefined;
+    if ((changed && changed.length === 0) || pass > maxPasses) return { values: out, visibility };
+    out = settleDefaults(form, out, { ...settle, changed, hidden: visibility.hidden });
+    read = visibility.values;
+  }
+}
+
+/** Ids whose value differs between `before` and `after`; a missing value counts as empty. */
+export function changedIds(before: ValuesMap, after: ValuesMap): string[] {
+  const ids = new Set([...Object.keys(before), ...Object.keys(after)]);
+  return [...ids].filter((id) => !equalValues(before[id] ?? null, after[id] ?? null));
 }
 
 /**

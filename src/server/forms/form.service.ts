@@ -1,5 +1,5 @@
 import { BadRequestException, Inject, Injectable, NotFoundException } from '@nestjs/common';
-import { evaluateVisibility, settleDefaults, validateElementValue } from '@shared/engine';
+import { settleForm, validateElementValue } from '@shared/engine';
 import { compileRegex } from '@shared/engine/regex';
 import { canManage, dict, isChoice, isQuestion } from '@shared/helper';
 import {
@@ -495,11 +495,13 @@ export class FormService {
     }
 
     // Editable answers stay as sent; readonly ones are settled from them.
-    const settled = settleDefaults(form, submission.values, { locked: (id) => !isReadonly(id) });
+    // The same decisions the runner made: only shown questions may carry answers.
+    const {
+      values: settled,
+      visibility: { hidden, values: shownValues },
+    } = settleForm(form, submission.values, { locked: (id) => !isReadonly(id) });
     const values = dict<FieldValue>();
     const seen: string[] = [];
-    // The same decision the runner made: only shown questions may carry answers.
-    const { hidden, values: shownValues } = evaluateVisibility(form, settled);
 
     walkElements(form, (e) => {
       if (!isQuestion(e)) return;

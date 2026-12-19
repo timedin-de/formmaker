@@ -45,7 +45,8 @@ export class FormEvaluator {
 
     const form = this.form;
     const { hidden, values: shownValues } = evaluateVisibility(form, values);
-    const display = templateValues(values, form.elements);
+    // Like conditions, piped texts read the answers of hidden questions as empty.
+    const display = templateValues(shownValues, form.elements);
     const evaluate = (el: ElementDefinition) =>
       this.evaluateElement(el, !hidden.has(el.id), values, display);
     for (const page of form.pages) {
