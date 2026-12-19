@@ -31,16 +31,22 @@ export class ExpressionSyntaxError extends Error {
   }
 }
 
-export function tokenize(src: string): Token[] {
+/**
+ * Splits `src` into tokens. Throws an `ExpressionSyntaxError` on malformed input, unless
+ * `tolerant` is set (e.g. for text still being typed): then an unterminated string runs to the
+ * end, malformed numbers are kept, and unexpected characters are skipped.
+ */
+export function tokenize(src: string, { tolerant = false } = {}): Token[] {
   const tokens: Token[] = [];
   let i = 0;
   const n = src.length;
 
-  const fail = (msg: string, pos = i): never => {
-    throw new ExpressionSyntaxError(msg, pos);
+  const fail = (msg: string, pos = i): void => {
+    if (!tolerant) throw new ExpressionSyntaxError(msg, pos);
   };
   /** Adds the token from `i` to `end` and moves past it. */
   const emit = (kind: TokenKind, end: number): void => {
+    end = Math.min(end, n);
     tokens.push({ ...kind, start: i, end });
     i = end;
   };
@@ -150,6 +156,7 @@ export function tokenize(src: string): Token[] {
     }
 
     fail(`Unexpected character '${ch}'`);
+    i += 1;
   }
 
   tokens.push({ type: 'eof', start: n, end: n });

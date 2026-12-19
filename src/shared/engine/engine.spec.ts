@@ -2,7 +2,7 @@ import { dict } from '@shared/helper';
 import { elementId } from '@shared/model';
 import { describe, expect, it } from 'vitest';
 import { evalExpression, type EvalContext } from './expression/evaluator';
-import { ExpressionSyntaxError, renameReferences } from './expression/lexer';
+import { ExpressionSyntaxError, renameReferences, tokenize } from './expression/lexer';
 import { parse } from './expression/parser';
 import { collectReferences } from './expression/parser';
 
@@ -207,5 +207,27 @@ describe('renameReferences', () => {
 
   it('throws for an expression it cannot tokenize', () => {
     expect(() => renameReferences("age == 'open", names)).toThrow(ExpressionSyntaxError);
+  });
+});
+
+describe('tokenize (tolerant)', () => {
+  const idents = (src: string) =>
+    tokenize(src, { tolerant: true })
+      .filter((t) => t.type === 'ident')
+      .map((t) => src.slice(t.start, t.end));
+
+  it('skips unexpected characters instead of throwing', () => {
+    expect(() => tokenize('{{age} + 1')).toThrow(ExpressionSyntaxError);
+    expect(idents('{{age} + 1')).toEqual(['age']);
+  });
+
+  it('runs an unterminated string to the end of the text', () => {
+    const tokens = tokenize("age == 'open \\", { tolerant: true });
+    expect(tokens.at(-2)).toMatchObject({ type: 'str', start: 7, end: 14 });
+    expect(tokens.at(-1)).toMatchObject({ type: 'eof', start: 14 });
+  });
+
+  it('keeps a number still being typed', () => {
+    expect(tokenize('1. + age', { tolerant: true })[0]).toMatchObject({ type: 'num', end: 2 });
   });
 });

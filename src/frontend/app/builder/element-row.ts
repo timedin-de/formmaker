@@ -1,5 +1,13 @@
 import { CdkDrag, type CdkDragDrop, CdkDragHandle, CdkDropList } from '@angular/cdk/drag-drop';
-import { Component, computed, inject, input, output } from '@angular/core';
+import {
+  afterRenderEffect,
+  Component,
+  computed,
+  ElementRef,
+  inject,
+  input,
+  output,
+} from '@angular/core';
 import { MatButtonModule } from '@angular/material/button';
 import { MatIconModule } from '@angular/material/icon';
 import { MatTooltipModule } from '@angular/material/tooltip';
@@ -40,9 +48,19 @@ export class ElementRow {
 
   protected meta = computed(() => fieldMeta(this.el().type));
   protected selected = computed(() => this.store().selectedId() === this.el().id);
+  /** The caret of the expression being edited is on this question. */
+  protected referenced = computed(() => this.store().referencedId() === this.el().id);
   protected elEnabledWhen = computed(
     () => !!this.el().enabledWhen?.conditions?.length || !!this.el().enabledWhen?.groups?.length,
   );
+  private readonly host = inject<ElementRef<HTMLElement>>(ElementRef);
+
+  constructor() {
+    // A referenced question may be off screen, e.g. right after its page was switched to.
+    afterRenderEffect(() => {
+      if (this.referenced()) this.host.nativeElement.scrollIntoView?.({ block: 'nearest' });
+    });
+  }
 
   select(): void {
     this.store().select(this.el().id);

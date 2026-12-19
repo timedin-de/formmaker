@@ -252,6 +252,8 @@ export class DesignerStore {
     return f;
   });
   readonly selectedId = signal<string | null>(null);
+  /** Question the caret of an expression editor is on, lit up on the canvas. */
+  readonly referencedId = signal<string | null>(null);
   readonly activePageId = signal<string | null>(null);
   /** Last failed element or option edit, read and cleared by the property panel. */
   readonly patchError = signal<PatchError | null>(null);
@@ -754,6 +756,7 @@ export class DesignerStore {
     const previous = this.selectedId();
     if (previous && previous !== id) this.sendEditsOf(previous);
     this.selectedId.set(id);
+    this.referencedId.set(null);
   }
 
   /** Sends the unsent edits of the element or page `id` (and its options) right away. */

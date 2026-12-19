@@ -23,6 +23,12 @@
   border-color: var(--mat-sys-primary);
   box-shadow: 0 0 0 2px color-mix(in srgb, var(--mat-sys-primary) 25%, transparent);
 }
+// Referenced by the caret in the expression editor: same colour as its chip there.
+.row.referenced {
+  border: 1px dashed green;
+  background: color-mix(in srgb, green 8%, var(--mat-sys-surface));
+  box-shadow: 0 0 0 2px color-mix(in srgb, green 25%, transparent);
+}
 .row.muted {
   background: color-mix(in srgb, var(--mat-sys-primary) 6%, var(--mat-sys-surface));
 }
