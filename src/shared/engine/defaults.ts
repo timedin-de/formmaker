@@ -5,8 +5,9 @@ import type { Lang } from '@shared/model/lang';
 import type { FieldValue, ValuesMap } from '@shared/model/values.model';
 import { answerAsText } from './as-text';
 import { defaultAnswer } from './default-answer';
-import { evalExpression, expressionReferences, MAX_COMPUTED_TEXT } from './expression/evaluator';
+import { evalExpression, MAX_COMPUTED_TEXT } from './expression/evaluator';
 import { choiceValueFromLabels, templateValues } from './expression/template';
+import { elementReferenceSites, referencedIds } from './references';
 import { evaluateVisibility, type Visibility } from './visibility';
 
 /** An element with a default and the field ids that default reads (empty for a static one). */
@@ -43,26 +44,12 @@ function candidatesOf(form: FormDefinition): Candidate[] {
   if (candidates) return candidates;
   candidates = [];
   walkElements(form, (el) => {
-    const dv = 'defaultValue' in el && el.defaultValue;
-    if (!dv) return;
-    const refs =
-      dv.kind === 'static'
-        ? []
-        : dv.kind === 'fromField'
-          ? [dv.fieldId]
-          : safeReferences(dv.expression);
-    candidates.push({ el, refs: new Set(refs) });
+    if (!('defaultValue' in el && el.defaultValue)) return;
+    const sites = elementReferenceSites(el).filter((s) => s.path[0] === 'defaultValue');
+    candidates.push({ el, refs: new Set(referencedIds(sites)) });
   });
   candidatesByForm.set(form, candidates);
   return candidates;
-}
-
-function safeReferences(expression: string): string[] {
-  try {
-    return expressionReferences(expression);
-  } catch {
-    return [];
-  }
 }
 
 /**

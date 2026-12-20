@@ -1,5 +1,7 @@
 import { has } from '@shared/helper';
 import type { ConditionGroup, ElementDefinition } from '@shared/model';
+import { expressionReferences } from './expression/evaluator';
+import { templateReferences } from './expression/template';
 
 /**
  * A place in an element (or page) that may refer to other elements: a field id, a piped
@@ -51,6 +53,22 @@ export function elementReferenceSites(el: ElementDefinition): ReferenceSite[] {
   }
   if (el.enabledWhen) sites.push(...conditionReferenceSites(el.enabledWhen, ['enabledWhen']));
   return sites;
+}
+
+/** The field ids `sites` read, each once. */
+export function referencedIds(sites: ReferenceSite[]): string[] {
+  const refs = new Set<string>();
+  for (const { kind, value } of sites) {
+    if (kind === 'field') refs.add(value);
+    else if (kind === 'template') templateReferences(value).forEach((r) => refs.add(r));
+    else expressionReferences(value).forEach((r) => refs.add(r));
+  }
+  return [...refs];
+}
+
+/** The field ids the validation rules of `el` read: custom expressions and piped messages. */
+export function collectValidationRefs(el: ElementDefinition): string[] {
+  return referencedIds(elementReferenceSites(el).filter((s) => s.path[0] === 'validations'));
 }
 
 /** The field ids `group` and its nested groups test or compare with; unset ones are left out. */
