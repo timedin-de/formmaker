@@ -265,6 +265,25 @@ describe('RunnerStore dynamic defaults', () => {
     return { form, color, echo, copy };
   }
 
+  it('leaves a date input the respondent is typing in as it is', () => {
+    const form = newForm('Typing');
+    const page = createPage('Details');
+    const day = createElement('date', 'Day');
+    const copy = createElement('text', 'Copy');
+    copy.defaultValue = { kind: 'fromField', fieldId: day.id };
+    addToGroup([day, copy], page, form);
+    form.pages = [page];
+    const store = createStore();
+    store.init(form);
+
+    store.setAnswer(day.id, '2026-12-20');
+    expect(store.answers.get(copy.id)?.value).toBeTruthy();
+    // A native date input reads '' while one of its parts is cleared.
+    store.setAnswer(day.id, '');
+    expect(store.answers.get(day.id)?.value).toBe('');
+    expect(store.answers.get(copy.id)?.value).toBeNull();
+  });
+
   it('fills text fields with the option label of a choice source', () => {
     const { form, color, echo } = choiceSourceForm();
     const store = createStore();

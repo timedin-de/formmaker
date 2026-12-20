@@ -178,9 +178,11 @@ export class RunnerStore {
   }
 
   /**
-   * `values` with the defaults applied to every field the respondent has not edited (dirty),
-   * written to the controls. Touched alone is not enough: blurring a field or a failed submit
-   * marks it touched to show errors. With `previous` (the shown answers of the last
+   * `values` with the defaults applied to every field the respondent has not edited (dirty).
+   * Only the defaults that changed are written to the controls: `values` holds answers as
+   * submitted, so writing back the rest would turn a date input the respondent is typing in
+   * (`''`) into null and clear it. Touched alone is not enough: blurring a field or a failed
+   * submit marks it touched to show errors. With `previous` (the shown answers of the last
    * evaluation), only defaults reading a changed one are evaluated again.
    */
   private settle(form: FormDefinition, values: ValuesMap, previous?: ValuesMap): ValuesMap {
@@ -189,7 +191,9 @@ export class RunnerStore {
       asText: (source, value) => this.asText(source, value),
       previous,
     }).values;
-    this.writeValues(settled);
+    const changed = dict<FieldValue>();
+    for (const id of changedIds(values, settled)) changed[id] = settled[id] ?? null;
+    this.writeValues(changed);
     return settled;
   }
 
