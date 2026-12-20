@@ -80,15 +80,40 @@ describe('settleDefaults', () => {
     expect(settleDefaults(form, once, { changed: ['a'] })).toEqual(once);
   });
 
-  it('ends on a reference cycle', () => {
+  it('breaks a reference cycle in form order: a default reads later ones of it as empty', () => {
+    // Without that, both answers would double on every pass.
     const form = formWith([
       page('p', [
-        text('a', { defaultValue: expr("concat(b, 'a')") }),
-        text('b', { defaultValue: expr("concat(a, 'b')") }),
+        text('a', { defaultValue: expr("concat(b, b, 'a')") }),
+        text('b', { defaultValue: expr("concat(a, a, 'b')") }),
       ]),
     ]);
-    const settled = settleDefaults(form, {});
-    expect(settled).toEqual({ a: expect.any(String), b: expect.any(String) });
+    expect(settleDefaults(form, {})).toEqual({ a: 'a', b: 'aab' });
+    expect(settleDefaults(form, { a: 'old', b: 'old' })).toEqual({ a: 'a', b: 'aab' });
+  });
+
+  it('lets a readonly default of a cycle read the editable answers, wherever they are placed', () => {
+    // The server takes editable answers as sent, so a readonly copy must read them.
+    const readonlyFirst = formWith([
+      page('p', [
+        text('a', { readonly: true, defaultValue: from('b') }),
+        text('b', { defaultValue: from('a') }),
+      ]),
+    ]);
+    const readonlyLast = formWith([
+      page('p', [
+        text('b', { defaultValue: from('a') }),
+        text('a', { readonly: true, defaultValue: from('b') }),
+      ]),
+    ]);
+    for (const form of [readonlyFirst, readonlyLast]) {
+      expect(settleDefaults(form, { b: 'mine' }, { locked: (id) => id === 'b' })).toEqual({
+        a: 'mine',
+        b: 'mine',
+      });
+      // Unanswered, the editable default reads the readonly one as empty: both stay empty.
+      expect(settleDefaults(form, {})).toEqual({});
+    }
   });
 
   it('copies choices as labels and maps them to the options of a choice target', () => {
@@ -244,6 +269,77 @@ describe('settleForm', () => {
     const settled = settleForm(form, { secret: 'x' });
     expect(settled.values).toEqual({ gate: 'no', secret: 'x' });
     expect(settled.visibility.hidden.has('secret')).toBe(true);
+  });
+
+  it('settles a reference cycle the same, whatever the defaults held before', () => {
+    // The runner settles from its last answers, the server from scratch: both must agree.
+    const form = formWith([
+      page('p', [
+        text('source'),
+        text('a', { defaultValue: expr('coalesce(b, source)') }),
+        text('b', { defaultValue: from('a') }),
+      ]),
+    ]);
+    const old = settleForm(form, { source: 'old' });
+    expect(old.values).toMatchObject({ a: 'old', b: 'old' });
+    const changed = settleForm(
+      form,
+      { ...old.values, source: 'new' },
+      { previous: old.visibility.values },
+    );
+    expect(changed.values).toEqual(settleForm(form, { source: 'new' }).values);
+    expect(changed.values).toMatchObject({ a: 'new', b: 'new' });
+  });
+
+  it('starts readonly answers empty, as the server does, not from those shown before', () => {
+    // `source` is shown while `toggle` is yes or its readonly copy is not empty.
+    const form = formWith([
+      page('p', [
+        choice('toggle'),
+        text('source', {
+          enabledWhen: {
+            logic: 'any',
+            conditions: [
+              ...when('toggle', 'yes').conditions,
+              { fieldId: 'copy', operator: 'isNotEmpty' },
+            ],
+            groups: [],
+          },
+        }),
+        text('copy', { readonly: true, defaultValue: from('source') }),
+      ]),
+    ]);
+    const shown = settleForm(form, { toggle: 'yes', source: 'yes' });
+    expect(shown.values).toMatchObject({ copy: 'yes' });
+    const off = settleForm(
+      form,
+      { ...shown.values, toggle: 'no' },
+      { previous: shown.visibility.values },
+    );
+    const server = settleForm(form, { toggle: 'no' }, { locked: (id) => id !== 'copy' });
+    expect(off.values).toMatchObject({ copy: null });
+    expect([...off.visibility.hidden]).toEqual(['source']);
+    expect([...server.visibility.hidden]).toEqual(['source']);
+  });
+
+  it('evaluates readonly defaults on every settle, also when they were hidden before', () => {
+    const form = formWith([
+      page('p', [
+        choice('show'),
+        text('copy', {
+          readonly: true,
+          defaultValue: { kind: 'static', value: 'x' },
+          enabledWhen: when('show', 'yes'),
+        }),
+      ]),
+    ]);
+    const hidden = settleForm(form, { show: 'no', copy: null });
+    const shown = settleForm(
+      form,
+      { ...hidden.values, show: 'yes' },
+      { previous: hidden.visibility.values },
+    );
+    expect(shown.values).toEqual({ show: 'yes', copy: 'x' });
   });
 
   it('ends when a default and a condition contradict each other', () => {
