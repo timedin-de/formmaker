@@ -1,3 +1,4 @@
+import { isDateType, localizeDate } from '@shared/engine';
 import { dict, isChoice } from '@shared/helper';
 import { childrenOf, type ElementParent } from '@shared/model/form-tree';
 import type { ElementDefinition, FormDefinition } from '@shared/model/form.model';
@@ -95,41 +96,6 @@ export function displayValue(
   const label = (id: unknown): string =>
     element.options.find((o) => o.id === id)?.label ?? ctx.t('export.removedOption');
   return Array.isArray(value) ? value.map(label) : label(value);
-}
-
-type DateType = 'date' | 'time' | 'dateTime';
-
-export function isDateType(type: string): type is DateType {
-  return type === 'date' || type === 'time' || type === 'dateTime';
-}
-
-/**
- * Date answers are wall-clock strings without a time zone (`yyyy-MM-dd`,
- * `HH:mm[:ss]`, `yyyy-MM-ddTHH:mm[:ss]`). Parse and format them in UTC so the
- * browser's time zone never shifts them: a local `Date` would move the day, or a
- * time skipped by a DST jump (`02:30` → `03:30`). Keep the stored text if it
- * cannot be parsed. Seconds are shown only when the value has them.
- */
-export function localizeDate(value: string, type: DateType, locale: string | undefined): string {
-  const time: Intl.DateTimeFormatOptions = {
-    hour: '2-digit',
-    minute: '2-digit',
-    second: /\d{2}:\d{2}:\d{2}/.test(value) ? '2-digit' : undefined,
-    timeZone: 'UTC',
-  };
-  if (type === 'date') {
-    const date = new Date(`${value}T00:00Z`);
-    return isNaN(date.getTime()) ? value : date.toLocaleDateString(locale, { timeZone: 'UTC' });
-  }
-  if (type === 'time') {
-    const date = new Date(`1970-01-01T${value}Z`);
-    return isNaN(date.getTime()) ? value : date.toLocaleTimeString(locale, time);
-  }
-  // The answer schema also accepts a trailing `Z`: don't add a second one.
-  const date = new Date(value.endsWith('Z') ? value : `${value}Z`);
-  return isNaN(date.getTime())
-    ? value
-    : date.toLocaleString(locale, { year: 'numeric', month: 'numeric', day: 'numeric', ...time });
 }
 
 /** Without an `element`, values are formatted as stored (no option labels). */

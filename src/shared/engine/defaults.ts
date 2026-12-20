@@ -1,7 +1,9 @@
 import { dict, isChoice, isQuestion } from '@shared/helper';
 import { walkElements } from '@shared/model/form-tree';
 import type { ElementDefinition, FormDefinition } from '@shared/model/form.model';
+import type { Lang } from '@shared/model/lang';
 import type { FieldValue, ValuesMap } from '@shared/model/values.model';
+import { answerAsText } from './as-text';
 import { defaultAnswer } from './default-answer';
 import { evalExpression, expressionReferences, MAX_COMPUTED_TEXT } from './expression/evaluator';
 import { choiceValueFromLabels, templateValues } from './expression/template';
@@ -21,11 +23,14 @@ export interface SettleOptions {
    * or through other defaults) are evaluated again. Without it, every default is evaluated.
    */
   changed?: Iterable<string>;
+  /** Language of copies into text questions, e.g. yes/no and dates (see `answerAsText`). */
+  lang?: Lang;
   /**
-   * A copied answer as a text question shows it, e.g. labels joined or a date in the locale.
-   * Without it the answer is copied as is.
+   * The respondent's IANA time zone: zoned date-times, such as `now()`, become wall-clock
+   * answers in it. Defaults to the zone of this process, which is right in the runner but not
+   * on the server.
    */
-  asText?: (source: ElementDefinition, value: FieldValue) => FieldValue;
+  timeZone?: string;
   /** Hidden pages and elements: their answers read as empty, as in conditions. */
   hidden?: ReadonlySet<string>;
 }
@@ -72,7 +77,7 @@ function safeReferences(expression: string): string[] {
 export function settleDefaults(
   form: FormDefinition,
   values: ValuesMap,
-  { locked = () => false, changed, asText, hidden }: SettleOptions = {},
+  { locked = () => false, changed, hidden, lang = 'en', timeZone }: SettleOptions = {},
 ): ValuesMap {
   const out = Object.assign(dict<FieldValue>(), values);
   const candidates = candidatesOf(form).filter(({ el }) => !locked(el.id));
@@ -85,7 +90,7 @@ export function settleDefaults(
     const next = new Set<string>();
     for (const { el, refs } of candidates) {
       if (dirty && ![...refs].some((id) => dirty!.has(id))) continue;
-      const value = evalDefault(form, el, display, asText);
+      const value = evalDefault(form, el, display, lang, timeZone);
       if (equalValues(out[el.id] ?? null, value)) continue;
       out[el.id] = value;
       next.add(el.id);
@@ -144,10 +149,11 @@ function evalDefault(
   form: FormDefinition,
   el: ElementDefinition,
   display: ValuesMap,
-  asText: SettleOptions['asText'],
+  lang: Lang,
+  timeZone: string | undefined,
 ): FieldValue {
-  const value = rawDefault(form, el, display, asText);
-  return isQuestion(el) ? defaultAnswer(el, value) : value;
+  const value = rawDefault(form, el, display, lang);
+  return isQuestion(el) ? defaultAnswer(el, value, timeZone) : value;
 }
 
 /**
@@ -159,7 +165,7 @@ function rawDefault(
   form: FormDefinition,
   el: ElementDefinition,
   display: ValuesMap,
-  asText: SettleOptions['asText'],
+  lang: Lang,
 ): FieldValue {
   const dv = 'defaultValue' in el && el.defaultValue;
   if (!dv) return null;
@@ -170,8 +176,10 @@ function rawDefault(
     value = values[dv.fieldId] ?? null;
     if (isTooLong(value)) return null;
     const source = form.elements[dv.fieldId];
-    if (source && asText && (el.type === 'text' || el.type === 'longText')) {
-      value = asText(source, value);
+    if (source && (el.type === 'text' || el.type === 'longText')) {
+      value = answerAsText(source, value, lang);
+      // Joining a list adds separators.
+      if (isTooLong(value)) return null;
     }
   } else {
     try {

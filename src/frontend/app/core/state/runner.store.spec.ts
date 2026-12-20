@@ -392,6 +392,29 @@ describe('RunnerStore dynamic defaults', () => {
     expect(store.answers.get(okText.id)?.value).toBe('Nein');
   });
 
+  it('writes a copy into a text target again in the language switched to', async () => {
+    // The server computes readonly copies in the language sent, so the shown one must match.
+    const form = newForm('Yes/no');
+    const page = createPage('Details');
+    const ok = createElement('boolean', 'OK');
+    const okText = createElement('text', 'OK text');
+    okText.defaultValue = { kind: 'fromField', fieldId: ok.id };
+    okText.readonly = true;
+    addToGroup([ok, okText], page, form);
+    form.pages = [page];
+    const i18n = TestBed.inject(I18nService);
+    await i18n.setLang('en', false);
+    const store = createStore();
+    store.init(form);
+    store.setAnswer(ok.id, true);
+    expect(store.answers.get(okText.id)?.value).toBe('Yes');
+
+    await i18n.setLang('de', false);
+    TestBed.tick();
+    expect(store.answers.get(okText.id)?.value).toBe('Ja');
+    expect(store.answers.get(ok.id)?.value).toBe(true);
+  });
+
   it('selects a single choice source as the one option of a multiple choice target', () => {
     const { form, color } = choiceSourceForm();
     const tags = createElement('multiChoice', 'Tags') as ChoiceElement;
@@ -788,6 +811,21 @@ describe('RunnerStore submission', () => {
 
     expect(store.answers.get(greeting.id)?.value).toBe('Ada');
     expect(store.submit()?.submission.values).toEqual({ [name.id]: 'Ada' });
+  });
+
+  it('sends the language and time zone that readonly answers are shown in', () => {
+    const form = newForm('Context');
+    const page = createPage('Details');
+    addToGroup([createElement('text', 'Name')], page, form);
+    form.pages = [page];
+
+    const store = createStore();
+    store.init(form);
+
+    expect(store.submit()?.submission.clientData).toEqual({
+      lang: TestBed.inject(I18nService).lang(),
+      timeZone: Intl.DateTimeFormat().resolvedOptions().timeZone,
+    });
   });
 
   it('does not require hidden fields', () => {

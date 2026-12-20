@@ -57,7 +57,10 @@ runner disables the field and the respondent cannot fix the value.
 
 - A `readonly` question always holds its `defaultValue`, computed from the other answers. The
   server computes it on submit and stores the result; a submission that sends a value for a
-  readonly question is rejected with 400. Drafts don't keep readonly answers.
+  readonly question is rejected with 400. Drafts don't keep readonly answers. The runner sends
+  its language and time zone with the submission, so the server writes copies into text
+  (yes/no, dates) and clock defaults such as `now()` as the respondent saw them; `now()` is
+  taken at submit time.
 
 - `width` = 12-column fraction: `n/12` (`1/12`…`12/12`), default `1` = full row.
 - `label`, `description`, `placeholder`, validation `message`s support **piping**:
