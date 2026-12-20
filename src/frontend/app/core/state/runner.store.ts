@@ -3,6 +3,7 @@ import { FormControl, FormGroup } from '@angular/forms';
 import {
   changedIds,
   equalValues,
+  isDateType,
   settleForm,
   validateElementValue,
   type ValidationFailure,
@@ -18,7 +19,6 @@ import type { SubmissionCreate } from '@shared/model/submission.model';
 import type { FieldValue, ValuesMap } from '@shared/model/values.model';
 import { debounceTime } from 'rxjs';
 import { collectValidationRefs } from '../engine/dependencies';
-import { isDateType, localizeDate } from '../export/columns';
 import { I18nService } from '../i18n/translation.service';
 import { type FormEvaluation, FormEvaluator } from './form-evaluator';
 import { RunnerDraft } from './runner-draft';
@@ -70,10 +70,16 @@ export class RunnerStore {
   private draftSub: { unsubscribe: () => void } | null = null;
 
   constructor() {
-    // Failures hold date limits formatted in the UI language, so a language switch rebuilds them.
+    // Copies into text questions (yes/no, dates) are written in the UI language, and the server
+    // computes readonly ones in it: a language switch settles all defaults again. That also
+    // rebuilds the failures, which hold date limits formatted in the UI language.
     effect(() => {
       this.i18n.lang();
-      this.revalidate('all');
+      untracked(() => {
+        const form = this.form();
+        if (form) this.evaluate(this.settle(form, this.rawValues()), 'all');
+        else this.revalidate('all');
+      });
     });
   }
 
@@ -188,7 +194,7 @@ export class RunnerStore {
   private settle(form: FormDefinition, values: ValuesMap, previous?: ValuesMap): ValuesMap {
     const settled = settleForm(form, values, {
       locked: (id) => !!this.answers.get(id)?.dirty,
-      asText: (source, value) => this.asText(source, value),
+      lang: this.i18n.lang(),
       previous,
     }).values;
     const changed = dict<FieldValue>();
@@ -210,7 +216,8 @@ export class RunnerStore {
   private validateControl(el: QuestionDefinition, value: FieldValue) {
     // Untracked, so validators run in effects track no signal.
     const values = untracked(this.evaluation)?.shownValues ?? dict<FieldValue>();
-    const result = validateElementValue(el, submitValue(el, value), values, this.locale());
+    // The language code, not `common.locale`: it is a valid tag even if translations failed.
+    const result = validateElementValue(el, submitValue(el, value), values, this.i18n.lang());
     // The failure itself, so the input shows it in the current UI language.
     return result.valid ? null : { validation: result.failures[0] };
   }
@@ -413,6 +420,11 @@ export class RunnerStore {
       formId: form.id,
       durationMs: Date.now() - this.startedAt(),
       values,
+      // So the server computes readonly answers as they are shown here.
+      clientData: {
+        lang: this.i18n.lang(),
+        timeZone: Intl.DateTimeFormat().resolvedOptions().timeZone,
+      },
     };
     return { submission, visibleAnswerKeys };
   }
@@ -510,27 +522,6 @@ export class RunnerStore {
       });
     }
     return out;
-  }
-
-  /**
-   * Locale for values shown in validation messages and copied into text, such as dates. The
-   * language code, not `common.locale`: it is a valid tag even if translations failed to load.
-   */
-  private locale(): string {
-    return this.i18n.lang();
-  }
-
-  /**
-   * A copied answer as a text question shows it: labels joined, yes/no translated, dates in
-   * the locale.
-   */
-  private asText(source: ElementDefinition, value: FieldValue): FieldValue {
-    if (Array.isArray(value)) return value.join(', ');
-    if (typeof value === 'boolean') return this.i18n.t(value ? 'value.yes' : 'value.no');
-    if (typeof value === 'string' && isDateType(source.type)) {
-      return localizeDate(value, source.type, this.locale());
-    }
-    return value;
   }
 }
 

@@ -1,3 +1,4 @@
+export * from './as-text';
 export * from './condition-engine';
 export * from './default-answer';
 export * from './defaults';

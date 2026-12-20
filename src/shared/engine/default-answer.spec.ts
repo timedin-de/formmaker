@@ -45,6 +45,19 @@ describe('defaultAnswer', () => {
     expect(defaultAnswer(seconds, iso)).toBe('09:30:15');
   });
 
+  it('reads a zoned timestamp in a given time zone, such as the respondent’s', () => {
+    const utc = '2026-12-20T23:00:00Z';
+    expect(defaultAnswer(el('dateTime'), utc, 'Asia/Tokyo')).toBe('2026-12-21T08:00');
+    expect(defaultAnswer(el('date'), utc, 'Asia/Tokyo')).toBe('2026-12-21');
+    expect(defaultAnswer(el('time'), utc, 'America/New_York')).toBe('18:00');
+    // Summer time of the zone at that moment, not of today.
+    expect(defaultAnswer(el('time'), '2026-07-01T12:00:00Z', 'Europe/Berlin')).toBe('14:00');
+    // A wall-clock value has no zone to convert from.
+    expect(defaultAnswer(el('dateTime'), '2026-12-20T23:00', 'Asia/Tokyo')).toBe(
+      '2026-12-20T23:00',
+    );
+  });
+
   it('rounds times down to the interval', () => {
     const quarter = el<TimeElement>('time', { timeInterval: { value: 15, multiplier: '60' } });
     expect(defaultAnswer(quarter, '09:44')).toBe('09:30');

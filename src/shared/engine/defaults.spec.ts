@@ -1,5 +1,5 @@
 import type { DefaultValueDef } from '@shared/model/form.model';
-import { choice, formWith, page, text, when } from '@test/helper/forms';
+import { choice, formWith, page, question, text, when } from '@test/helper/forms';
 import { describe, expect, it } from 'vitest';
 import { settleDefaults, settleForm } from './defaults';
 import { MAX_COMPUTED_TEXT } from './expression/evaluator';
@@ -108,16 +108,27 @@ describe('settleDefaults', () => {
     expect(settleDefaults(form, { color: 'yes' })).toMatchObject({ echo: 'Yes', copy: 'y' });
   });
 
-  it('formats a copy into a text question with asText', () => {
+  it('writes a copy into a text question as text, in the given language', () => {
     const form = formWith([
       page('p', [
-        choice('ok'),
-        text('t', { defaultValue: from('ok') }),
-        choice('c', { defaultValue: from('ok') }),
+        { ...choice('many'), type: 'multiChoice' },
+        question('ok', 'boolean'),
+        question('day', 'date'),
+        text('manyText', { defaultValue: from('many') }),
+        text('okText', { defaultValue: from('ok') }),
+        text('dayText', { defaultValue: from('day') }),
       ]),
     ]);
-    const settled = settleDefaults(form, { ok: 'yes' }, { asText: (_, v) => `<${String(v)}>` });
-    expect(settled).toMatchObject({ t: '<Yes>', c: 'yes' });
+    const values = { many: ['yes', 'no'], ok: true, day: '2026-12-20' };
+    expect(settleDefaults(form, values)).toMatchObject({
+      manyText: 'Yes, No',
+      okText: 'Yes',
+      dayText: '12/20/2026',
+    });
+    expect(settleDefaults(form, values, { lang: 'de' })).toMatchObject({
+      okText: 'Ja',
+      dayText: '20.12.2026',
+    });
   });
 
   it('leaves a default that does not fit its question empty', () => {
@@ -156,6 +167,21 @@ describe('settleDefaults', () => {
       ]),
     ]);
     const many = Array<string>(MAX_COMPUTED_TEXT).fill('yes');
+    expect(settleDefaults(form, { many })).toEqual({ many });
+  });
+
+  it('counts the separators of a copied choice answer as text', () => {
+    const form = formWith([
+      page('p', [
+        { ...choice('many', { options: [{ id: 'y', label: 'Y' }] }), type: 'multiChoice' },
+        text('copy', { defaultValue: from('many') }),
+      ]),
+    ]);
+    // `Y, Y, … Y`: three characters per item, but one for the last.
+    const items = Math.floor((MAX_COMPUTED_TEXT + 2) / 3);
+    const fits = Array<string>(items).fill('y');
+    expect(settleDefaults(form, { many: fits })['copy']).toHaveLength(items * 3 - 2);
+    const many = [...fits, 'y'];
     expect(settleDefaults(form, { many })).toEqual({ many });
   });
 

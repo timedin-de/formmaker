@@ -2,6 +2,7 @@ import { BadRequestException, NotFoundException } from '@nestjs/common';
 import {
   childrenOf,
   type ChoiceElement,
+  type ClientData,
   type ConditionGroup,
   type FieldValue,
   FORM_SCHEMA_VERSION,
@@ -18,6 +19,7 @@ import {
   id,
   page,
   type PageNode,
+  question,
   text,
   when,
 } from '@test/helper/forms';
@@ -1018,8 +1020,8 @@ describe('FormService.addSubmission', () => {
     service = new FormService(repository as unknown as Repository);
   });
 
-  const submit = (values: Record<string, FieldValue>) =>
-    service.addSubmission({ formId: 'form-1', durationMs: 1000, values });
+  const submit = (values: Record<string, FieldValue>, clientData?: ClientData) =>
+    service.addSubmission({ formId: 'form-1', durationMs: 1000, values, clientData });
 
   const expectRejected = async (values: Record<string, FieldValue>) => {
     addSubmission.mockClear();
@@ -1282,6 +1284,36 @@ describe('FormService.addSubmission', () => {
     it('stores nothing for a hidden readonly question', async () => {
       form = priceForm({ enabledWhen: when('people', 'never') });
       expect((await submit({ people: 2 })).values).toEqual({ people: 2 });
+    });
+
+    it('writes copies into readonly text in the language of the respondent', async () => {
+      form = formOf([
+        page('p1', [
+          question('ok', 'boolean'),
+          text('okText', { readonly: true, defaultValue: { kind: 'fromField', fieldId: 'ok' } }),
+        ]),
+      ]);
+      const saved = await submit({ ok: true }, { lang: 'de' });
+      expect(saved.values).toEqual({ ok: true, okText: 'Ja' });
+      expect(saved).not.toHaveProperty('clientData');
+    });
+
+    it('computes readonly date-times in the time zone of the respondent', async () => {
+      vi.useFakeTimers({ now: new Date('2026-12-20T23:00:00Z'), toFake: ['Date'] });
+      try {
+        form = formOf([
+          page('p1', [
+            question<TimeElement>('at', 'dateTime', {
+              readonly: true,
+              defaultValue: { kind: 'expression', expression: 'now()' },
+            }),
+          ]),
+        ]);
+        const saved = await submit({}, { timeZone: 'Asia/Tokyo' });
+        expect(saved.values).toEqual({ at: '2026-12-21T08:00' });
+      } finally {
+        vi.useRealTimers();
+      }
     });
 
     it('does not store text that readonly defaults multiply without bound', async () => {

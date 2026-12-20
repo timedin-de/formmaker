@@ -10,6 +10,7 @@ import {
 import { type ValidationErrors } from '@angular/forms';
 import { MatSnackBar } from '@angular/material/snack-bar';
 import { catchFn } from '@shared/helper';
+import type { Lang } from '@shared/model/lang';
 import { SNACK_TIME_ERROR } from '../consts';
 import type en from './lang/en';
 
@@ -124,6 +125,5 @@ export function getErrorKey(
   return [undefined];
 }
 
-type Lang = 'en' | 'de';
 type Dict = Record<string, string>;
 export type TranslationKey = keyof typeof en;

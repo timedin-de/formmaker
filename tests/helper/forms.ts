@@ -8,11 +8,12 @@ import {
   type FormDocument,
   type GroupElement,
   type PageDefinition,
+  type QuestionDefinition,
   type TextElement,
   elementId,
   uuid,
 } from '@shared/model';
-import { createPage } from '@shared/model/form-factory';
+import { createElement, createPage } from '@shared/model/form-factory';
 
 const namedIds = new Map<string, string>();
 
@@ -87,6 +88,15 @@ export function text(id: string, extra: Partial<TextElement> = {}): TextElement 
     placeholder: '',
     ...extra,
   };
+}
+
+/** A question of any type with readable id and label, as `createElement` makes it. */
+export function question<T extends QuestionDefinition>(
+  id: string,
+  type: T['type'],
+  extra: Partial<T> = {},
+): T {
+  return { ...createElement(type, id), id, ...extra } as T;
 }
 
 /** A choice question with the options `yes` and `no`. */

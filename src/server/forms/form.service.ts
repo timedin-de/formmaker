@@ -1,7 +1,7 @@
 import { BadRequestException, Inject, Injectable, NotFoundException } from '@nestjs/common';
 import { settleForm, validateElementValue } from '@shared/engine';
 import { compileRegex } from '@shared/engine/regex';
-import { canManage, dict, isChoice, isQuestion } from '@shared/helper';
+import { canManage, dict, isChoice, isQuestion, isReadonlyQuestion } from '@shared/helper';
 import {
   addPage,
   type ChoiceElement,
@@ -483,34 +483,34 @@ export class FormService {
     // Submitting is public, so only forms everyone may view take submissions (no drafts).
     const form = await this.viewableForm(submission.formId);
 
-    const isReadonly = (id: string) => {
-      const el = form.elements[id];
-      return !!el && isQuestion(el) && el.readonly;
-    };
-    const sentReadonly = Object.keys(submission.values).find(isReadonly);
-    if (sentReadonly) {
-      throw new BadRequestException({
-        error: `submission contains value for readonly element: ${sentReadonly}`,
-      });
-    }
-
-    // Editable answers stay as sent; readonly ones are settled from them.
-    // The same decisions the runner made: only shown questions may carry answers.
+    // Editable answers stay as sent; readonly ones are settled from them, in the language and
+    // time zone of the respondent. The same decisions the runner made: only shown questions
+    // may carry answers.
+    const { clientData } = submission;
     const {
       values: settled,
       visibility: { hidden, values: shownValues },
-    } = settleForm(form, submission.values, { locked: (id) => !isReadonly(id) });
+    } = settleForm(form, submission.values, {
+      locked: (id) => !isReadonlyQuestion(form.elements[id]),
+      lang: clientData?.lang,
+      timeZone: clientData?.timeZone,
+    });
     const values = dict<FieldValue>();
     const seen: string[] = [];
 
     walkElements(form, (e) => {
       if (!isQuestion(e)) return;
+      const value = submission.values[e.id];
       if (e.readonly) {
+        if (value !== undefined) {
+          throw new BadRequestException({
+            error: `submission contains value for readonly element: ${e.id}`,
+          });
+        }
         // Not validated, as in the runner: the respondent could not change it anyway.
         if (!hidden.has(e.id)) values[e.id] = settled[e.id] ?? null;
         return;
       }
-      const value = submission.values[e.id];
       if (value !== undefined) values[e.id] = value;
       if (!hidden.has(e.id)) {
         if (value !== undefined) {
@@ -542,8 +542,10 @@ export class FormService {
       });
     }
 
+    // Named fields, so what the client reports, such as `clientData`, is not stored by accident.
     const saved = {
-      ...submission,
+      formId: submission.formId,
+      durationMs: submission.durationMs,
       values,
       id: elementId('submission'),
       formName: form.name,
