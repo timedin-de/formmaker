@@ -16,30 +16,31 @@
       <mat-icon svgIcon="close"></mat-icon>
     </button>
   </div>
-  <form>
-    <textarea
-      class="json-input"
-      cols="80"
-      rows="16"
-      [placeholder]="i18n.t('landing.import.placeholder')"
-      [formControl]="jsonControl"
-    ></textarea>
-    @if (jsonControl.invalid) {
-      <p class="error">{{ showError() }}</p>
-    }
-    <div class="modal-actions">
-      <button type="button" mat-button (click)="formSubmit.emit(null)">
-        {{ i18n.t('landing.import.cancel') }}
-      </button>
-      <button
-        type="button"
-        mat-flat-button
-        color="primary"
-        [disabled]="jsonControl.invalid"
-        (click)="importText()"
-      >
-        {{ i18n.t('landing.import.submit') }}
-      </button>
-    </div>
-  </form>
+  <textarea
+    class="json-input"
+    cols="80"
+    rows="16"
+    [placeholder]="i18n.t('landing.import.placeholder')"
+    #textField
+    (input)="onInput($event, textField)"
+    [formField]="form"
+  ></textarea>
+  @if (!form().invalid()) {
+    <p class="error">{{ errors() }}</p>
+  }
+  <button mat-button (click)="formatJson(textField)">Format JSON</button>
+  <div class="modal-actions">
+    <button type="button" mat-button (click)="formSubmit.emit(null)">
+      {{ i18n.t('landing.import.cancel') }}
+    </button>
+    <button
+      type="button"
+      mat-flat-button
+      color="primary"
+      [disabled]="form().invalid()"
+      (click)="importText()"
+    >
+      {{ i18n.t('landing.import.submit') }}
+    </button>
+  </div>
 </dialog>
