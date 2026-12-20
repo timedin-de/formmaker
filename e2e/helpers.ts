@@ -174,8 +174,6 @@ export async function deleteForm(session: ApiSession, formId: string): Promise<v
   });
 }
 
-const EMPTY_GROUP = { logic: 'all', conditions: [], groups: [] } as const;
-
 export type SeedElement = Record<string, unknown> & { id: string };
 
 /** A single-condition group that is satisfied when `fieldId` equals `value`. */
@@ -213,7 +211,6 @@ export function makeForm(
       id: uuid(),
       title: page.title,
       subtitle: page.subtitle ?? '',
-      enabledWhen: EMPTY_GROUP,
       children: page.children,
     })),
     elements: Object.fromEntries(elements.map((el) => [el.id, el])),
@@ -226,7 +223,6 @@ export function seedField(type: string, id: string, label: string): SeedElement 
     type,
     label,
     width: 1,
-    enabledWhen: EMPTY_GROUP,
     ...(type === 'text' ? { inputType: 'text' } : {}),
   };
 }
@@ -237,7 +233,6 @@ export function seedGroup(id: string, label: string, children: string[]): SeedEl
     type: 'group',
     label,
     width: 1,
-    enabledWhen: EMPTY_GROUP,
     children,
   };
 }

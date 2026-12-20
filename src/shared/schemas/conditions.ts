@@ -39,7 +39,7 @@ const conditionSchema = z.strictObject({
 export const conditionGroupSchema: z.ZodMiniType<ConditionGroup> = z.lazy(() =>
   z.strictObject({
     logic: z.union([z.literal('all'), z.literal('any')]),
-    conditions: z.array(conditionSchema),
-    groups: z.array(conditionGroupSchema),
+    conditions: z._default(z.array(conditionSchema), []),
+    groups: z._default(z.array(conditionGroupSchema), []),
   }),
 ) satisfies z.ZodMiniType<ConditionGroup>;

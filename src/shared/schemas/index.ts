@@ -6,5 +6,6 @@ export * from './draft';
 export * from './elements';
 export * from './fieldValue';
 export * from './form';
+export * from './minify';
 export * from './submission';
 export * from './validations';

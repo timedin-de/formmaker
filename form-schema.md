@@ -3,7 +3,9 @@
 Authoritative validator: `importFormSchema` in `src/shared/schemas/form.ts`, used by
 `parseFormData(json)`. (Stored forms go through `formDefinitionSchema`, which only accepts
 generated element ids.) Every object is strict: an unknown key is an error. Missing
-optional keys get their defaults. `ownerId` / `owner` are dropped on import. Element ids
+optional keys get their defaults, and an export leaves every key out that holds its
+default (`minifyForm`), so leave them out when writing a form by hand or with an LLM.
+`ownerId` / `owner` are dropped on import. Element ids
 are plain strings too, but to be referenced from both expressions and `{{…}}` pipes an id
 must start with a letter, consist of letters, digits and `_` (`first_name`) and not be one
 of `true`, `false`, `null`, `and`, `or`, `not`, which expressions read as keywords. In
@@ -124,7 +126,7 @@ children then copy their counterparts.
 ## Conditions (`enabledWhen` of elements and pages)
 
 `ConditionGroup` = `{ logic: "all"|"any", conditions: Condition[], groups: ConditionGroup[] }`
-(groups nest AND/OR; an empty group ⇒ always true).
+(`conditions` and `groups` default to []; groups nest AND/OR; an empty group ⇒ always true).
 
 `Condition`:
 

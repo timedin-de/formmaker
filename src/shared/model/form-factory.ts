@@ -1,4 +1,3 @@
-import { emptyConditionGroup } from './conditions.model';
 import type {
   ElementDefinition,
   ElementType,
@@ -16,7 +15,6 @@ export function createPage(title = 'New page'): PageDefinition {
     title,
     subtitle: '',
     children: [],
-    enabledWhen: emptyConditionGroup(),
   };
 }
 
@@ -60,7 +58,6 @@ export function createElement(
     description: '',
     id: elementId('q'),
     label,
-    enabledWhen: emptyConditionGroup(),
     width: 1,
   };
   const qBase = {

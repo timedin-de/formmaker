@@ -37,8 +37,7 @@
       "title": "Done",
       "enabledWhen": {
         "logic": "all",
-        "conditions": [{ "fieldId": "q_bio", "operator": "isNotEmpty" }],
-        "groups": []
+        "conditions": [{ "fieldId": "q_bio", "operator": "isNotEmpty" }]
       },
       "children": ["sec_end", "td_end"]
     }
@@ -47,18 +46,13 @@
     "sec_main": {
       "id": "sec_main",
       "type": "section",
-      "width": 1,
-      "label": "Primary fields",
-      "description": ""
+      "label": "Primary fields"
     },
     "q_name": {
       "id": "q_name",
       "type": "text",
       "label": "Full name",
-      "description": "",
-      "width": 1,
       "required": true,
-      "readonly": false,
       "validations": [
         { "id": "v1", "rule": "minLength", "value": 2, "message": "Name too short" },
         { "id": "v2", "rule": "pattern", "pattern": "^[A-Za-z ,.'-]+$" },
@@ -88,7 +82,6 @@
         { "id": "v4", "rule": "phone" },
         { "id": "v5", "rule": "maxLength", "value": 20 }
       ],
-      "defaultValue": null,
       "placeholder": "+1 ...",
       "inputType": "phone",
       "enabledWhen": {
@@ -99,17 +92,14 @@
             "operator": "in",
             "operand": { "kind": "literal", "value": ["US", "UK"] }
           }
-        ],
-        "groups": []
+        ]
       }
     },
     "q_website": {
       "id": "q_website",
       "type": "text",
       "label": "Website",
-      "width": 1,
       "validations": [{ "id": "v6", "rule": "url" }],
-      "defaultValue": null,
       "placeholder": "https://…",
       "inputType": "url",
       "enabledWhen": {
@@ -120,8 +110,7 @@
             "operator": "eq",
             "operand": { "kind": "literal", "value": true }
           }
-        ],
-        "groups": []
+        ]
       }
     },
     "q_dob": {
@@ -148,17 +137,13 @@
       "id": "q_when",
       "type": "dateTime",
       "label": "Event start",
-      "width": 1,
-      "defaultValue": null,
       "timeInterval": { "value": 30, "multiplier": "60" }
     },
     "q_terms": {
       "id": "q_terms",
       "type": "boolean",
       "label": "Accept terms",
-      "width": 1,
       "required": true,
-      "validations": [],
       "defaultValue": { "kind": "static", "value": true }
     },
     "q_favorite": {
@@ -166,7 +151,6 @@
       "type": "choice",
       "label": "Favorite color",
       "width": 0.5,
-      "validations": [],
       "defaultValue": { "kind": "static", "value": "choc" },
       "options": [
         { "id": "blue", "label": "Blue" },
@@ -180,8 +164,6 @@
       "label": "Country",
       "width": 0.5,
       "required": true,
-      "validations": [],
-      "defaultValue": null,
       "options": [
         { "id": "DE", "label": "Germany" },
         { "id": "US", "label": "United States" },
@@ -192,7 +174,6 @@
       "id": "q_tags",
       "type": "multiChoice",
       "label": "Interests",
-      "width": 1,
       "required": true,
       "validations": [
         { "id": "v10", "rule": "minCount", "value": 1 },
@@ -235,7 +216,6 @@
         { "id": "v17", "rule": "min", "value": 1 },
         { "id": "v18", "rule": "max", "value": 99 }
       ],
-      "defaultValue": null,
       "placeholder": "1",
       "inputType": "number"
     },
@@ -243,12 +223,10 @@
       "id": "q_bio",
       "type": "longText",
       "label": "Bio",
-      "width": 1,
       "required": true,
       "validations": [
         { "id": "v19", "rule": "maxLength", "value": 1000, "message": "Max 1000 chars" }
       ],
-      "defaultValue": null,
       "placeholder": "About you…",
       "rows": 6,
       "enabledWhen": {
@@ -259,16 +237,13 @@
             "operator": "gte",
             "operand": { "kind": "literal", "value": 5 }
           }
-        ],
-        "groups": []
+        ]
       }
     },
     "q_rating": {
       "id": "q_rating",
       "type": "scale",
       "label": "Overall rating",
-      "width": 1,
-      "validations": [],
       "defaultValue": { "kind": "expression", "expression": "round(avg(q_rating), 0)" },
       "min": 1,
       "max": 5,
@@ -280,14 +255,12 @@
       "id": "q_upload",
       "type": "file",
       "label": "Documents",
-      "width": 1,
       "validations": [
         { "id": "v20", "rule": "minFiles", "value": 1 },
         { "id": "v21", "rule": "maxFiles", "value": 5 },
         { "id": "v22", "rule": "fileSizeMaxMb", "value": 10 },
         { "id": "v23", "rule": "fileType", "accept": "image/png,.pdf" }
       ],
-      "defaultValue": null,
       "enabledWhen": {
         "logic": "all",
         "conditions": [
@@ -306,8 +279,7 @@
                 "operator": "gt",
                 "operand": { "kind": "literal", "value": 10 }
               }
-            ],
-            "groups": []
+            ]
           }
         ]
       }
@@ -315,16 +287,12 @@
     "td_signed": {
       "id": "td_signed",
       "type": "textdisplay",
-      "width": 1,
-      "label": "Dear {{q_name | title}}, thank you for choosing {{q_favorite | upper}}.",
-      "description": ""
+      "label": "Dear {{q_name | title}}, thank you for choosing {{q_favorite | upper}}."
     },
     "grp_addr": {
       "id": "grp_addr",
       "type": "group",
       "label": "Address group",
-      "width": 1,
-      "defaultValue": null,
       "collapsible": true,
       "children": ["q_street", "q_city"]
     },
@@ -332,8 +300,6 @@
       "id": "q_street",
       "type": "text",
       "label": "Street",
-      "width": 1,
-      "defaultValue": null,
       "placeholder": "…",
       "inputType": "text"
     },
@@ -342,7 +308,6 @@
       "type": "text",
       "label": "City",
       "width": 0.5,
-      "defaultValue": null,
       "placeholder": "City in {{q_country | lower}}",
       "inputType": "text"
     },
@@ -350,8 +315,6 @@
       "id": "grp_sign",
       "type": "group",
       "label": "Attestation",
-      "width": 1,
-      "defaultValue": null,
       "collapsible": false,
       "children": ["q_sign"]
     },
@@ -359,18 +322,13 @@
       "id": "q_sign",
       "type": "signature",
       "label": "Signature",
-      "width": 1,
-      "required": true,
-      "validations": [],
-      "defaultValue": null
+      "required": true
     },
-    "sec_end": { "id": "sec_end", "type": "section", "width": 1, "label": "", "description": "" },
+    "sec_end": { "id": "sec_end", "type": "section", "label": "" },
     "td_end": {
       "id": "td_end",
       "type": "textdisplay",
-      "width": 1,
-      "label": "We'll contact you at {{q_email}}.",
-      "description": ""
+      "label": "We'll contact you at {{q_email}}."
     }
   }
 }

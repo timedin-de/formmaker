@@ -1,4 +1,5 @@
 import { type FormDefinition, toPortableForm } from '@shared/model/form.model';
+import { minifyForm } from '@shared/schemas';
 
 export function downloadBlob(blob: Blob, filename: string): void {
   const url = URL.createObjectURL(blob);
@@ -25,11 +26,11 @@ export function downloadJSON(data: unknown, filename: string): void {
 }
 
 /**
- * Download a form as a portable JSON file named after it. Its status stays out: every
- * import starts as a draft.
+ * Download a form as a portable JSON file named after it. Its status stays out (every
+ * import starts as a draft), and so do the fields import fills in (see `minifyForm`).
  */
 export function downloadFormJson(form: FormDefinition, name: string): void {
-  const { status: _status, ...exported } = toPortableForm(form);
+  const { status: _status, ...exported } = minifyForm(toPortableForm(form));
   downloadJSON(exported, toSlug(name) + '.json');
 }
 
