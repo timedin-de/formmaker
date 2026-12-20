@@ -2,6 +2,7 @@ import { computed, effect, inject, Injectable, signal, untracked } from '@angula
 import { FormControl, FormGroup } from '@angular/forms';
 import {
   changedIds,
+  collectValidationRefs,
   equalValues,
   isDateType,
   settleForm,
@@ -18,7 +19,6 @@ import {
 import type { SubmissionCreate } from '@shared/model/submission.model';
 import type { FieldValue, ValuesMap } from '@shared/model/values.model';
 import { debounceTime } from 'rxjs';
-import { collectValidationRefs } from '../engine/dependencies';
 import { I18nService } from '../i18n/translation.service';
 import { type FormEvaluation, FormEvaluator } from './form-evaluator';
 import { RunnerDraft } from './runner-draft';
