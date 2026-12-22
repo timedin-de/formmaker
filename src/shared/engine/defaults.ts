@@ -32,8 +32,8 @@ export interface SettleOptions {
   lang?: Lang;
   /**
    * The respondent's IANA time zone: zoned date-times, such as `now()`, become wall-clock
-   * answers in it. Defaults to the zone of this process, which is right in the runner but not
-   * on the server.
+   * answers in it, and `dateDiff` counts its calendar days. Defaults to the zone of this
+   * process, which is right in the runner but not on the server.
    */
   timeZone?: string;
   /** Hidden pages and elements: their answers read as empty, as in conditions. */
@@ -203,7 +203,7 @@ function evalDefault(
   lang: Lang,
   timeZone: string | undefined,
 ): FieldValue {
-  const value = rawDefault(form, el, read, lang);
+  const value = rawDefault(form, el, read, lang, timeZone);
   return isQuestion(el) ? defaultAnswer(el, value, timeZone) : value;
 }
 
@@ -216,6 +216,7 @@ function rawDefault(
   el: ElementDefinition,
   read: ValuesMap,
   lang: Lang,
+  timeZone: string | undefined,
 ): FieldValue {
   const dv = 'defaultValue' in el && el.defaultValue;
   if (!dv) return null;
@@ -232,7 +233,7 @@ function rawDefault(
     }
   } else {
     try {
-      value = evalExpression(dv.expression, values) as FieldValue;
+      value = evalExpression(dv.expression, values, timeZone) as FieldValue;
     } catch {
       return null;
     }
