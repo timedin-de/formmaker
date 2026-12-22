@@ -29,7 +29,7 @@ Built with Angular 22 + Angular Material 22 on the frontend and a TypeScript Exp
 - **Draft autosave** — a respondent's answers are restored if they reload, cleared on submit or reset.
 - **Import / export** — save forms to JSON and re-import them (with schema validation) to continue editing.
 - **i18n** — the whole UI ships in English and German (auto-detected, or toggled manually).
-- **Persistence** — forms, submissions, users, and durable sessions are stored server-side through TypeORM. SQLite is the default; MySQL is supported through configuration. The browser keeps short-lived cached API responses and local respondent drafts to reduce repeated requests; it never treats that cache as an offline write store.
+- **Persistence** — forms, submissions, uploaded files, users, and durable sessions are stored server-side through TypeORM. SQLite is the default; MySQL is supported through configuration. The browser keeps short-lived cached API responses and local respondent drafts to reduce repeated requests; it never treats that cache as an offline write store.
 
 ## Backend & auth
 
@@ -38,7 +38,8 @@ The Express API (`src/server/`) exposes:
 - `POST /api/auth/login`, `POST /api/auth/register` — email/password login and self-registration. Self-registration is disabled by default (403); set `ALLOW_REGISTRATION=true` to enable it. New registrations receive the `editor` role; sessions are durable, expire after 24 hours, and bearer tokens are stored as hashes. Both `email` and `password` are required.
 - `GET/POST /api/users`, `PATCH /api/users/:id` — administrator-only user provisioning; the patch updates email, role and/or password (a new password ends that user's sessions). Forms are isolated by owner; admins retain access to all forms.
 - `GET /api/forms`, `GET/PATCH/DELETE /api/forms/:id` — form CRUD; the patch renames the form. `POST /api/forms` creates an empty form (`{ pageTitle? }`), `POST /api/forms/import` imports a full form definition as a new draft, with fresh ids for the form, its pages and its elements. Pages, elements, options and validation rules are changed through their own endpoints below `/api/forms/:id`.
-- `GET/POST/DELETE /api/forms/:id/submissions[ /:submissionId]` — submissions per form. A posted submission holds only the answers of editable questions: the server computes readonly ones from their defaults and rejects values sent for them (400). An optional `clientData` (`{ lang?, timeZone? }`: UI language `en`/`de`, IANA time zone) makes copies into text and date-time defaults such as `now()` come out as the respondent saw them; it is not stored.
+- `GET/POST/DELETE /api/forms/:id/submissions[ /:submissionId]` — submissions per form. A posted submission holds only the answers of editable questions: the server computes readonly ones from their defaults and rejects values sent for them (400). An optional `clientData` (`{ lang?, timeZone? }`: UI language `en`/`de`, IANA time zone) makes copies into text and date-time defaults such as `now()` come out as the respondent saw them; it is not stored. Files are posted as base64 `dataUrl`s; answers and listings hold only their `id`, `name`, `size` and `mimeType`.
+- `GET /api/forms/:id/submissions/:submissionId/files/:fileId` — downloads an uploaded file; for those who may manage the form.
 - `GET /api/health` — liveness probe.
 
 The first start creates an admin account `admin@formmaker.local` (override with `FORMMAKER_ADMIN_EMAIL`). Its password comes from `FORMMAKER_PASSWORD`; if that is unset or shorter than 8 characters, a random password is generated and printed to the server log.

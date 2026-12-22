@@ -3,6 +3,7 @@ import { createPage, FORM_SCHEMA_VERSION, type FormDefinition } from '@shared/mo
 import { DataSource } from 'typeorm';
 import { afterEach, beforeEach, describe, expect, it } from 'vitest';
 import { FormEntity, SubmissionEntity } from './entities/form.js';
+import { SubmissionFileEntity } from './entities/submission-file.js';
 import { SessionEntity, UserEntity } from './entities/user.js';
 import { migrations } from './migrations/index.js';
 import { Repository } from './repository.js';
@@ -23,7 +24,7 @@ async function openDb(): Promise<DataSource> {
   const ds = await new DataSource({
     type: 'better-sqlite3',
     database: ':memory:',
-    entities: [UserEntity, SessionEntity, FormEntity, SubmissionEntity],
+    entities: [UserEntity, SessionEntity, FormEntity, SubmissionEntity, SubmissionFileEntity],
     migrations,
   }).initialize();
   await ds.runMigrations();
@@ -57,15 +58,14 @@ describe('Repository users and sessions', () => {
     expect(await repository.userCount()).toBe(1);
   });
 
-  it('deletes a user with their forms, submissions and sessions', async () => {
+  it('deletes a user with their forms, submissions, files and sessions', async () => {
     await repository.saveForm('u1', form);
-    await repository.addSubmission({
-      id: 's1',
-      formId: 'f1',
-      submittedAt: 'now',
-      durationMs: 0,
-      values: {},
-    });
+    const file = { id: 'file-1', name: 'a.txt', mimeType: 'text/plain', size: 2 };
+    await repository.addSubmission(
+      { id: 's1', formId: 'f1', submittedAt: 'now', durationMs: 0, values: { q: [file] } },
+      [{ ...file, data: Buffer.from('hi') }],
+    );
+    expect(await ds.getRepository(SubmissionFileEntity).count()).toBe(1);
     await repository.createSession('t', 'u1', new Date(Date.now() + 60_000).toISOString());
 
     await repository.deleteUserWithData('u1');
@@ -73,6 +73,7 @@ describe('Repository users and sessions', () => {
     expect(await repository.userById('u1')).toBeNull();
     expect(await repository.form('f1')).toBeNull();
     expect(await ds.getRepository(SubmissionEntity).count()).toBe(0);
+    expect(await ds.getRepository(SubmissionFileEntity).count()).toBe(0);
     expect(await ds.getRepository(SessionEntity).count()).toBe(0);
   });
 });

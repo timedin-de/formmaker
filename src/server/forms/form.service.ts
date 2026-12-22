@@ -57,6 +57,7 @@ import {
   type UpdateValidationRuleRequest,
 } from '@shared/schemas';
 import { Repository, type User } from '../repository';
+import { extractFiles } from './file-store';
 
 /** A stored form together with its owner, as loaded by `Repository.form`. */
 export interface OwnedForm {
@@ -542,16 +543,17 @@ export class FormService {
       });
     }
 
+    const { values: stored, files } = extractFiles(values);
     // Named fields, so what the client reports, such as `clientData`, is not stored by accident.
     const saved = {
       formId: submission.formId,
       durationMs: submission.durationMs,
-      values,
+      values: stored,
       id: elementId('submission'),
       formName: form.name,
       submittedAt: new Date().toISOString(),
     };
-    await this.repository.addSubmission(saved);
+    await this.repository.addSubmission(saved, files);
     return saved;
   }
 }

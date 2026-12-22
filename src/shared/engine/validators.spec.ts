@@ -176,8 +176,9 @@ describe('validateElementValue', () => {
         { id: 'b', rule: 'fileType', accept: '.pdf', message: '' },
       ],
     });
-    const onePdf = [{ name: 'a.pdf', size: 10, mimeType: 'application/pdf' }];
-    const twoPdf = [...onePdf, { name: 'b.pdf', size: 20, mimeType: 'application/pdf' }];
+    const pdf = { size: 1, mimeType: 'application/pdf', dataUrl: 'data:;base64,AA==' };
+    const onePdf = [{ ...pdf, name: 'a.pdf' }];
+    const twoPdf = [...onePdf, { ...pdf, name: 'b.pdf' }];
     expect(validateElementValue(el, onePdf, {}).valid).toBe(false); // minFiles
     expect(validateElementValue(el, twoPdf, {}).valid).toBe(true);
   });

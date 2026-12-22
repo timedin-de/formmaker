@@ -3,7 +3,7 @@ import { dict, isChoice } from '@shared/helper';
 import { childrenOf, type ElementParent } from '@shared/model/form-tree';
 import type { ElementDefinition, FormDefinition } from '@shared/model/form.model';
 import type { Submission } from '@shared/model/submission.model';
-import type { FieldValue } from '@shared/model/values.model';
+import type { StoredFieldValue } from '@shared/model/values.model';
 import type { ExportContext } from './context';
 
 export interface ExportColumn {
@@ -84,10 +84,10 @@ function buildLabel(pageNum: number, path: string[]): string {
  * Answers whose option was removed from the form after submitting show `export.removedOption`.
  */
 export function displayValue(
-  value: FieldValue | undefined,
+  value: StoredFieldValue | undefined,
   element: ElementDefinition | undefined,
   ctx: ExportContext,
-): FieldValue | undefined {
+): StoredFieldValue | undefined {
   if (!element || value === null || value === undefined || value === '') return value;
   if (typeof value === 'string' && isDateType(element.type)) {
     return localizeDate(value, element.type, ctx.t('common.locale'));
@@ -100,7 +100,7 @@ export function displayValue(
 
 /** Without an `element`, values are formatted as stored (no option labels). */
 export function formatValueForExport(
-  raw: FieldValue | undefined,
+  raw: StoredFieldValue | undefined,
   element: ElementDefinition | undefined,
   ctx: ExportContext,
 ): {

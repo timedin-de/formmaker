@@ -10,6 +10,7 @@ import { DropBuiltInRuleMessages1796432943007 } from './1796432943007-DropBuiltI
 import { RemoveMultipleFiles1796432943008 } from './1796432943008-RemoveMultipleFiles.js';
 import { CompactElementIds1796432943009 } from './1796432943009-CompactElementIds.js';
 import { ClearReadonlyRules1796432943010 } from './1796432943010-ClearReadonlyRules.js';
+import { StoreSubmissionFiles1796432943011 } from './1796432943011-StoreSubmissionFiles.js';
 
 /**
  * Listed explicitly (no glob): the server is bundled with ncc, which cannot
@@ -27,4 +28,5 @@ export const migrations: (new () => MigrationInterface)[] = [
   RemoveMultipleFiles1796432943008,
   CompactElementIds1796432943009,
   ClearReadonlyRules1796432943010,
+  StoreSubmissionFiles1796432943011,
 ];

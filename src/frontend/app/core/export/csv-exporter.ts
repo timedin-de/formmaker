@@ -1,7 +1,7 @@
 import { buildColumns } from './columns';
 import type { ElementDefinition, FormDefinition } from '@shared/model/form.model';
 import type { Submission } from '@shared/model/submission.model';
-import type { FieldValue } from '@shared/model/values.model';
+import type { StoredFieldValue } from '@shared/model/values.model';
 import { formatValueForExport } from './columns';
 import type { ExportContext } from './context';
 
@@ -30,7 +30,7 @@ function escapeCell(value: string | number | boolean | null): string {
 }
 
 export type CsvFormatter = (
-  value: FieldValue | undefined,
+  value: StoredFieldValue | undefined,
   element: ElementDefinition | undefined,
 ) => { text: string };
 

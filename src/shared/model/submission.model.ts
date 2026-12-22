@@ -1,6 +1,6 @@
 import type { ElementId, FormId } from './ids';
 import type { Lang } from './lang';
-import type { FieldValue } from './values.model';
+import type { FieldValue, StoredFieldValue } from './values.model';
 
 export interface SubmissionCreate {
   formId: FormId;
@@ -25,5 +25,5 @@ export interface Submission {
   formId: FormId;
   submittedAt: string;
   durationMs: number;
-  values: Record<ElementId, FieldValue>;
+  values: Record<ElementId, StoredFieldValue>;
 }

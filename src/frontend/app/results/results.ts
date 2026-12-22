@@ -8,6 +8,7 @@ import { MatTooltipModule } from '@angular/material/tooltip';
 import { ActivatedRoute, Router } from '@angular/router';
 import type { FormDefinition } from '@shared/model/form.model';
 import type { Submission } from '@shared/model/submission.model';
+import { isStoredFiles, type StoredFileValue } from '@shared/model/values.model';
 import {
   buildColumns,
   downloadBlob,
@@ -18,6 +19,7 @@ import {
 import { ConfirmDialog } from '../core/components';
 import { formName, I18nService } from '../core/i18n';
 import { Notifier } from '../core/notifier';
+import { ApiError } from '../core/state/api-error';
 import { FormsRepository } from '../core/state/forms.repository';
 
 @Component({
@@ -84,7 +86,26 @@ export class Results {
     return this.cell(sub, fieldId)?.text || '—';
   }
 
-  /** Opens an uploaded file or signature of a cell in a new tab. */
+  /** The uploaded files of a cell; empty for every other answer. */
+  protected filesOf(sub: Submission, fieldId: string): StoredFileValue[] {
+    const value = sub.values[fieldId];
+    return isStoredFiles(value) ? value : [];
+  }
+
+  /**
+   * Loads an uploaded file and saves it. It is not opened in a tab: respondents choose what it
+   * holds, and a page among them would run with the rights of this app.
+   */
+  protected async downloadFile(sub: Submission, file: StoredFileValue): Promise<void> {
+    try {
+      downloadBlob(await this.repo.submissionFile(sub.formId, sub.id, file.id), file.name);
+    } catch (error) {
+      if (!(error instanceof ApiError && error.handled))
+        this.notifier.error('results.downloadFailed');
+    }
+  }
+
+  /** Opens the signature of a cell in a new tab. */
   openValue(sub: Submission, fieldId: string): void {
     const additional = this.cell(sub, fieldId)?.additional as { dataUrl?: string } | undefined;
     if (additional?.dataUrl) window.open(additional.dataUrl, '_blank');

@@ -16,6 +16,12 @@ import {
 } from '../shared/schemas/index.js';
 import { FormEntity, SubmissionEntity, type FormEntityModel } from './entities/form.js';
 import { SessionEntity, UserEntity, type UserEntityModel } from './entities/user.js';
+import {
+  DatabaseFileStore,
+  type FileStore,
+  type SubmissionFile,
+  type SubmissionRef,
+} from './forms/file-store.js';
 
 export interface User {
   id: string;
@@ -26,7 +32,10 @@ export interface User {
 }
 
 export class Repository {
-  constructor(private readonly source: DataSource) {}
+  constructor(
+    private readonly source: DataSource,
+    private readonly files: FileStore = new DatabaseFileStore(source),
+  ) {}
 
   async users(): Promise<User[]> {
     return this.source.getRepository(UserEntity).find({ order: { email: 'ASC' } });
@@ -81,7 +90,9 @@ export class Repository {
         where: { ownerId: id },
       });
       if (forms.length > 0) {
-        await em.getRepository(SubmissionEntity).delete({ formId: In(forms.map((f) => f.id)) });
+        const formIds = forms.map((f) => f.id);
+        await this.files.remove(em, { formIds });
+        await em.getRepository(SubmissionEntity).delete({ formId: In(formIds) });
       }
       await em.getRepository(FormEntity).delete({ ownerId: id });
       await em.getRepository(SessionEntity).delete({ userId: id });
@@ -204,7 +215,10 @@ export class Repository {
   }
 
   async deleteForm(id: string): Promise<boolean> {
-    return (await this.source.getRepository(FormEntity).delete(id)).affected === 1;
+    return this.source.transaction(async (em) => {
+      await this.files.remove(em, { formIds: [id] });
+      return (await em.getRepository(FormEntity).delete(id)).affected === 1;
+    });
   }
 
   async submissions(formId: string): Promise<Submission[]> {
@@ -216,24 +230,36 @@ export class Repository {
     return rows.map((row) => submissionSchema.parse(JSON.parse(row.document)));
   }
 
-  async addSubmission(submission: Submission): Promise<void> {
-    await this.source.getRepository(SubmissionEntity).insert({
-      id: submission.id,
-      formId: submission.formId,
-      document: JSON.stringify(submission),
-      submittedAt: submission.submittedAt,
+  /** Stores a submission together with the content of its `files`. */
+  async addSubmission(submission: Submission, files: SubmissionFile[] = []): Promise<void> {
+    const { id, formId, submittedAt } = submission;
+    await this.source.transaction(async (em) => {
+      await em
+        .getRepository(SubmissionEntity)
+        .insert({ id, formId, document: JSON.stringify(submission), submittedAt });
+      await this.files.save(em, { formId, submissionId: id }, files);
     });
   }
 
+  submissionFile(submission: SubmissionRef, fileId: string): Promise<SubmissionFile | null> {
+    return this.files.load(submission, fileId);
+  }
+
   async clearSubmissions(formId: string): Promise<void> {
-    await this.source.getRepository(SubmissionEntity).delete({ formId });
+    await this.source.transaction(async (em) => {
+      await this.files.remove(em, { formIds: [formId] });
+      await em.getRepository(SubmissionEntity).delete({ formId });
+    });
   }
 
   async deleteSubmission(formId: string, submissionId: string): Promise<boolean> {
-    return (
-      (await this.source.getRepository(SubmissionEntity).delete({ id: submissionId, formId }))
-        .affected === 1
-    );
+    return this.source.transaction(async (em) => {
+      await this.files.remove(em, { formId, submissionId });
+      return (
+        (await em.getRepository(SubmissionEntity).delete({ id: submissionId, formId })).affected ===
+        1
+      );
+    });
   }
 }
 

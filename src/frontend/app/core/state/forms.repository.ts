@@ -46,8 +46,8 @@ import {
 } from './api-cache';
 import { ApiClient } from './api-client';
 
-/** How long importing a form may take; see `importForm`. */
-const IMPORT_TIMEOUT_MS = 5 * 60_000;
+/** How long importing a form or downloading a file may take: both may hold many MB. */
+const TRANSFER_TIMEOUT_MS = 5 * 60_000;
 
 /** `/api/forms/:formId/elements`, or the element `elementId` below it. */
 function elementUrl(formId: string, elementId?: string): string {
@@ -142,7 +142,7 @@ export class FormsRepository {
       method: 'POST',
       body: JSON.stringify(form),
       // A form with large images may take longer to upload than `REQUEST_TIMEOUT_MS`.
-      signal: AbortSignal.timeout(IMPORT_TIMEOUT_MS),
+      signal: AbortSignal.timeout(TRANSFER_TIMEOUT_MS),
     });
     this.upsert([saved]);
     writeCache(FORM_CACHE_PREFIX + saved.id, saved);
@@ -428,6 +428,14 @@ export class FormsRepository {
       writeCache(key, list);
     }
     return list;
+  }
+
+  /** The content of an uploaded file, which submissions hold only the id of. */
+  submissionFile(formId: string, submissionId: string, fileId: string): Promise<Blob> {
+    return this.api.download(
+      `/api/forms/${encodeURIComponent(formId)}/submissions/${encodeURIComponent(submissionId)}/files/${encodeURIComponent(fileId)}`,
+      { signal: AbortSignal.timeout(TRANSFER_TIMEOUT_MS) },
+    );
   }
 
   async addSubmission(submission: SubmissionCreate): Promise<Submission> {

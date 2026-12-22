@@ -91,6 +91,18 @@ describe('api-client request', () => {
     await expect(request(undefined, '/x')).resolves.toBeUndefined();
   });
 
+  it('downloads a file as it is, with the token and the same errors', async () => {
+    sessionStorage.setItem('formmaker.token', 'secret-token');
+    const download = (path: string) => TestBed.inject(ApiClient).download(path);
+    fetchMock.mockResolvedValue(new Response('content'));
+
+    expect(await (await download('/file')).text()).toBe('content');
+    expect(fetchMock.mock.calls[0][1].headers).toEqual({ Authorization: 'Bearer secret-token' });
+
+    fetchMock.mockResolvedValue(jsonResponse({ error: 'not found' }, 404, false));
+    await expect(download('/file')).rejects.toMatchObject({ message: 'not found', status: 404 });
+  });
+
   it('rejects with the server message on a non-2xx JSON response', async () => {
     fetchMock.mockResolvedValue(jsonResponse({ error: 'email already exists' }, 409, false));
     await expect(request(undefined, '/x')).rejects.toMatchObject({

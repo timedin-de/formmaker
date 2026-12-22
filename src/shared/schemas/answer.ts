@@ -6,7 +6,7 @@ import * as z from 'zod/mini';
  * data URLs, and parsing a URL of many MB again would block the server for no gain.
  */
 const fileShape = z.array(
-  z.object({ name: z.string(), size: z.number(), mimeType: z.string() }),
+  z.object({ name: z.string(), size: z.number(), mimeType: z.string(), dataUrl: z.string() }),
 ) satisfies z.ZodMiniType<FieldValue>;
 const signatureShape = z.object({
   dataUrl: z.string(),

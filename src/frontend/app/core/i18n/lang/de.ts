@@ -110,6 +110,8 @@ const de: typeof en = {
   'results.fillItOut': 'Ausfüllen',
   'results.submissionDeleted': 'Einreichung gelöscht',
   'results.allCleared': 'Alle Einreichungen gelöscht',
+  'results.downloadFile': '{name} herunterladen',
+  'results.downloadFailed': 'Die Datei konnte nicht heruntergeladen werden',
   'results.deleteOne': 'Einreichung löschen',
   'results.deleteOneTitle': 'Einreichung löschen?',
   'results.deleteOneText': 'Die Einreichung vom {date} wird endgültig gelöscht.',

@@ -9,6 +9,8 @@ import {
   Param,
   Patch,
   Post,
+  Res,
+  StreamableFile,
   UnprocessableEntityException,
   UseGuards,
 } from '@nestjs/common';
@@ -23,6 +25,7 @@ import {
   type UpdateFormRequest,
   updateFormSchema,
 } from '@shared/schemas';
+import type { Response } from 'express';
 import { AuthGuard, OptionalAuthGuard } from '../auth/auth.guard';
 import { CurrentUser, OptionalUser } from '../auth/current-user.decorator';
 import { ZodValidationPipe } from '../common/zod-validation.pipe';
@@ -30,6 +33,9 @@ import { Repository, type User } from '../repository';
 import { FormService } from './form.service';
 import { type FormDefinition } from './forms.model';
 import { managedForm } from './managed-form';
+
+/** A plain `type/subtype`. The stored one is as the client sent it, maybe no valid header. */
+const MIME_TYPE_RE = /^[\w.+-]+\/[\w.+-]+$/;
 
 class ImportFormBodyPipe extends ZodValidationPipe<FormDefinition> {
   constructor() {
@@ -116,6 +122,33 @@ export class FormsController {
   async getSubmissions(@CurrentUser() user: User, @Param('id') id: string) {
     const item = await managedForm(this.repository, id, user);
     return this.repository.submissions(item.form.id);
+  }
+
+  /** The content of an uploaded file, always as a download: respondents choose what it holds. */
+  @Get(':id/submissions/:submissionId/files/:fileId')
+  @UseGuards(AuthGuard)
+  async getSubmissionFile(
+    @CurrentUser() user: User,
+    @Param('id') id: string,
+    @Param('submissionId') submissionId: string,
+    @Param('fileId') fileId: string,
+    @Res({ passthrough: true }) res: Response,
+  ) {
+    const item = await managedForm(this.repository, id, user);
+    const file = await this.repository.submissionFile(
+      { formId: item.form.id, submissionId },
+      fileId,
+    );
+    if (!file) throw new NotFoundException({ error: 'not found' });
+
+    // Sets a type guessed from the name too, so the stored one comes after it.
+    res.attachment(file.name);
+    res.setHeader(
+      'Content-Type',
+      MIME_TYPE_RE.test(file.mimeType) ? file.mimeType : 'application/octet-stream',
+    );
+    res.setHeader('X-Content-Type-Options', 'nosniff');
+    return new StreamableFile(file.data, { length: file.data.length });
   }
 
   @Post(':id/submissions')

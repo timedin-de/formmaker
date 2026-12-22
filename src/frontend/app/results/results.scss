@@ -102,6 +102,24 @@
   text-overflow: ellipsis;
   white-space: nowrap;
 }
+.file {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  min-width: 0;
+  min-height: 24px;
+
+  mat-icon {
+    flex: none;
+    width: 18px;
+    height: 18px;
+    color: var(--mat-sys-on-surface-variant);
+  }
+
+  &:hover .cell-value {
+    text-decoration: underline;
+  }
+}
 
 @media (max-width: 760px) {
   .btn-label {

@@ -14,7 +14,12 @@ const el = <T extends QuestionDefinition>(type: QuestionType, extra: Partial<T> 
 const accepts = (q: QuestionDefinition, value: unknown) =>
   answerSchemaFor(q).safeParse(value as FieldValue).success;
 
-const file = { name: 'a.pdf', size: 1, mimeType: 'application/pdf' };
+const file = {
+  name: 'a.pdf',
+  size: 1,
+  mimeType: 'application/pdf',
+  dataUrl: 'data:application/pdf;base64,AA==',
+};
 const signature = {
   dataUrl: 'data:image/png;base64,AAAA',
   width: 1,

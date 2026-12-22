@@ -4,24 +4,26 @@ import { id } from '@test/helper/forms';
 import { DataSource } from 'typeorm';
 import { describe, expect, it } from 'vitest';
 import { FormEntity, SubmissionEntity } from '../entities/form.js';
+import { SubmissionFileEntity } from '../entities/submission-file.js';
 import { SessionEntity, UserEntity } from '../entities/user.js';
 import { RemoveUnusedFormFields1796432943004 } from './1796432943004-RemoveUnusedFormFields.js';
 import { RemoveUnusedElementFields1796432943005 } from './1796432943005-RemoveUnusedElementFields.js';
 import { RemoveMultipleFiles1796432943008 } from './1796432943008-RemoveMultipleFiles.js';
 import { CompactElementIds1796432943009 } from './1796432943009-CompactElementIds.js';
+import { StoreSubmissionFiles1796432943011 } from './1796432943011-StoreSubmissionFiles.js';
 import { migrations } from './index.js';
 
 function source(synchronize: boolean): DataSource {
   return new DataSource({
     type: 'better-sqlite3',
     database: ':memory:',
-    entities: [UserEntity, SessionEntity, FormEntity, SubmissionEntity],
+    entities: [UserEntity, SessionEntity, FormEntity, SubmissionEntity, SubmissionFileEntity],
     migrations,
     synchronize,
   });
 }
 
-const tables = ['forms', 'sessions', 'submissions', 'users'];
+const tables = ['forms', 'sessions', 'submission_file', 'submissions', 'users'];
 
 /** The fields every stored question had in schema version 2. */
 const question = {
@@ -663,6 +665,66 @@ describe('migrations', () => {
         ],
       ).toEqual([false, true, 1]);
     });
+  });
+
+  it('moves uploaded files out of the submissions, and back on revert', async () => {
+    const [files, sign, tags] = [id('files'), id('sign'), id('tags')];
+    const png = 'data:image/png;base64,AAEC/w==';
+    const signature = { dataUrl: png, width: 1, height: 1, mimeType: 'image/png' };
+    const values = {
+      [files]: [
+        { name: 'a.png', size: 4, mimeType: 'image/png', dataUrl: png },
+        // Older versions took any data URL, and files without one.
+        { name: 'b.txt', size: 9, mimeType: 'text/plain', dataUrl: 'data:text/plain,h%C3%A4' },
+        { name: 'c.txt', size: 9, mimeType: '' },
+      ],
+      [sign]: signature,
+      [tags]: ['x', 'y'],
+    };
+    await withMigratedForm(
+      {},
+      async (_read, ds) => {
+        const answers = async () =>
+          JSON.parse((await ds.query(`SELECT document FROM submissions`))[0].document).values;
+        const file = (name: string, size: number, mimeType: string) => ({
+          id: expect.any(String),
+          name,
+          size,
+          mimeType,
+        });
+
+        const expected = {
+          [files]: [
+            file('a.png', 4, 'image/png'),
+            file('b.txt', 3, 'text/plain'),
+            file('c.txt', 0, ''),
+          ],
+          [sign]: signature,
+          [tags]: ['x', 'y'],
+        };
+        const migrated = await answers();
+        expect(migrated).toEqual(expected);
+        const stored = await ds.getRepository(SubmissionFileEntity).find();
+        const byId = new Map(stored.map((f) => [f.id, f]));
+        const contents = migrated[files].map((f: { id: string }) => byId.get(f.id)?.data);
+        expect(contents).toEqual([Buffer.from([0, 1, 2, 255]), Buffer.from('hä'), Buffer.alloc(0)]);
+        for (const f of stored) expect(f).toMatchObject({ submissionId: 's1', formId: 'f1' });
+
+        const migration = new StoreSubmissionFiles1796432943011();
+        await migration.down(ds.createQueryRunner());
+        expect((await answers())[files]).toEqual([
+          { name: 'a.png', size: 4, mimeType: 'image/png', dataUrl: png },
+          expect.objectContaining({ name: 'b.txt', dataUrl: 'data:text/plain;base64,aMOk' }),
+          expect.objectContaining({ dataUrl: 'data:application/octet-stream;base64,' }),
+        ]);
+        expect(await ds.createQueryRunner().hasTable('submission_file')).toBe(false);
+
+        await migration.up(ds.createQueryRunner());
+        // The files get new ids.
+        expect(await answers()).toEqual(expected);
+      },
+      values,
+    );
   });
 
   it('gives a generated id a fresh uuid when its compact one is taken', async () => {
