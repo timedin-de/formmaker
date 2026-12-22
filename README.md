@@ -58,7 +58,7 @@ SQLite is used by default at `src/server/data/formmaker.sqlite`. To use MySQL in
 
 ## Getting started
 
-Requires Node 24 (≥ 24.22.1) or Node ≥ 26.12.1; Node 25 is not supported.
+Requires Node 24 (≥ 24.22.1) or Node ≥ 26.15.1; Node 25 is not supported.
 
 ```bash
 npm install

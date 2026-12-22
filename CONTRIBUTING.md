@@ -25,7 +25,7 @@ You only need to sign once.
 
 ## Development setup
 
-You need Node 24 (≥ 24.22.1) or Node ≥ 26.12.1; Node 25 is not supported. See
+You need Node 24 (≥ 24.22.1) or Node ≥ 26.15.1; Node 25 is not supported. See
 [Getting started](README.md#getting-started) for the commands to install and run FormMaker
 locally. Before your first E2E run, install the Playwright browsers with
 `npm run e2e:install`.
