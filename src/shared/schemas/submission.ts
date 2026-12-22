@@ -1,17 +1,19 @@
 import * as z from 'zod/mini';
 import { catchFn } from '../helper';
 import { LANGS, type Submission, type SubmissionCreate } from '../model';
-import { fieldValueSchema } from './fieldValue';
+import { fieldValueSchema, storedFieldValueSchema } from './fieldValue';
 
 /** Whether `Intl` knows `timeZone`, such as `Europe/Berlin`. */
 export function isTimeZone(timeZone: string): boolean {
   return !catchFn(() => new Intl.DateTimeFormat('en-US', { timeZone })).error;
 }
 
+const idSchema = z.string().check(z.minLength(1), z.maxLength(128));
+
 export const submissionCreateSchema = z.strictObject({
-  formId: z.string().check(z.minLength(1), z.maxLength(128)),
+  formId: idSchema,
   durationMs: z.number().check(z.nonnegative()),
-  values: z.record(z.string().check(z.minLength(1), z.maxLength(128)), fieldValueSchema),
+  values: z.record(idSchema, fieldValueSchema),
   clientData: z.optional(
     z.strictObject({
       lang: z.optional(z.enum(LANGS)),
@@ -20,10 +22,11 @@ export const submissionCreateSchema = z.strictObject({
   ),
 }) satisfies z.ZodMiniType<SubmissionCreate>;
 
-/** A stored submission; `clientData` is not stored. */
+/** A stored submission; `clientData` is not stored, and files are without their content. */
 export const submissionSchema = z.object({
-  ...z.omit(submissionCreateSchema, { clientData: true }).shape,
-  id: z.string().check(z.minLength(1), z.maxLength(128)),
+  ...z.omit(submissionCreateSchema, { clientData: true, values: true }).shape,
+  values: z.record(idSchema, storedFieldValueSchema),
+  id: idSchema,
   submittedAt: z.iso.datetime(),
 }) satisfies z.ZodMiniType<Submission>;
 

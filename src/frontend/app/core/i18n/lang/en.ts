@@ -105,6 +105,8 @@ const en = {
   'results.fillItOut': 'Fill it out',
   'results.submissionDeleted': 'Submission deleted',
   'results.allCleared': 'All submissions cleared',
+  'results.downloadFile': 'Download {name}',
+  'results.downloadFailed': 'The file could not be downloaded',
   'results.deleteOne': 'Delete submission',
   'results.deleteOneTitle': 'Delete submission?',
   'results.deleteOneText': 'The submission from {date} will be deleted permanently.',

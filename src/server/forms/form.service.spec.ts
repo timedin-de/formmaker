@@ -1059,7 +1059,7 @@ describe('FormService.addSubmission', () => {
       values: { q1: 'hello' },
     });
     expect(saved.id).toBeTruthy();
-    expect(addSubmission).toHaveBeenCalledWith(saved);
+    expect(addSubmission).toHaveBeenCalledWith(saved, []);
   });
 
   describe('visible fields', () => {
@@ -1224,7 +1224,7 @@ describe('FormService.addSubmission', () => {
       form = priceForm();
       const saved = await submit({ people: 2 });
       expect(saved.values).toEqual({ people: 2, price: 60 });
-      expect(addSubmission).toHaveBeenCalledWith(saved);
+      expect(addSubmission).toHaveBeenCalledWith(saved, []);
     });
 
     it('rejects a value sent for a readonly question, even a correct one', async () => {

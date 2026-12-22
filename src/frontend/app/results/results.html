@@ -80,13 +80,26 @@
               @for (col of columns(); track col.fieldId) {
                 <div class="cell">
                   <span class="cell-label">{{ col.label }}</span>
-                  <button
-                    type="button"
-                    class="btn-reset cell-value"
-                    (click)="openValue(sub, col.fieldId)"
-                  >
-                    {{ valueFor(sub, col.fieldId) }}
-                  </button>
+                  @for (file of filesOf(sub, col.fieldId); track file.id) {
+                    <button
+                      type="button"
+                      class="btn-reset file"
+                      [matTooltip]="i18n.t('results.downloadFile', { name: file.name })"
+                      [attr.aria-label]="i18n.t('results.downloadFile', { name: file.name })"
+                      (click)="downloadFile(sub, file)"
+                    >
+                      <mat-icon svgIcon="download"></mat-icon>
+                      <span class="cell-value">{{ file.name }}</span>
+                    </button>
+                  } @empty {
+                    <button
+                      type="button"
+                      class="btn-reset cell-value"
+                      (click)="openValue(sub, col.fieldId)"
+                    >
+                      {{ valueFor(sub, col.fieldId) }}
+                    </button>
+                  }
                 </div>
               } @empty {
                 <div class="muted">{{ i18n.t('results.noQuestions') }}</div>

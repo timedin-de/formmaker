@@ -7,7 +7,7 @@ import {
   type NamedFormDefinition,
 } from '@shared/model/form.model';
 import type { Submission } from '@shared/model/submission.model';
-import type { FieldValue } from '@shared/model/values.model';
+import type { StoredFieldValue } from '@shared/model/values.model';
 import { addToGroup, newForm } from '@test/helper';
 import { afterEach, describe, expect, it, vi } from 'vitest';
 import { EXPORT_CHANNELS } from './channels';
@@ -119,7 +119,7 @@ describe('buildColumnBlocks', () => {
 
 describe('formatValueForExport', () => {
   it('formats kinds of values', () => {
-    const format = (value: FieldValue): { text: string } =>
+    const format = (value: StoredFieldValue): { text: string } =>
       formatValueForExport(value, undefined, ctx);
     expect(format(null)).toEqual({ text: '' });
     expect(format('x')).toEqual({ text: 'x' });
@@ -127,9 +127,8 @@ describe('formatValueForExport', () => {
     expect(format(true)).toEqual({ text: 'export.yes', additional: { boolean: true } });
     expect(format(false)).toEqual({ text: 'export.no', additional: { boolean: false } });
     expect(format(['a', 'b'])).toEqual({ text: 'a, b' });
-    expect(format([{ name: 'f.pdf', size: 2, mimeType: 'application/pdf' }])).toEqual({
-      text: 'f.pdf',
-    });
+    const file = { id: 'file-1', name: 'f.pdf', size: 2, mimeType: 'application/pdf' };
+    expect(format([file])).toEqual({ text: 'f.pdf' });
     expect(
       format({ dataUrl: 'data:image/png;base64,AA', width: 1, height: 1, mimeType: 'image/png' }),
     ).toMatchObject({ text: 'export.signature' });

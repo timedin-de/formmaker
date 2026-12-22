@@ -12,7 +12,8 @@ export function isObject(value: unknown): value is JsonObject {
   return !!value && typeof value === 'object' && !Array.isArray(value);
 }
 
-function parse(document: string): JsonObject | null {
+/** A stored document, or null when it is no JSON object. */
+export function parse(document: string): JsonObject | null {
   try {
     const parsed: unknown = JSON.parse(document);
     return isObject(parsed) ? parsed : null;

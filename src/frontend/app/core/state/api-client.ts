@@ -28,6 +28,19 @@ export class ApiClient {
     path: string,
     init?: RequestInit,
   ): Promise<T | undefined> {
+    const res = await this.send(path, init);
+    if (!schema) return;
+
+    return schema.parse(await res.json());
+  }
+
+  /** The body of a file response as it is, instead of JSON. */
+  async download(path: string, init?: RequestInit): Promise<Blob> {
+    return (await this.send(path, init)).blob();
+  }
+
+  /** Sends a request with the session's token; throws an `ApiError` unless it succeeds. */
+  private async send(path: string, init?: RequestInit): Promise<Response> {
     const sentToken = sessionStorage.getItem(TOKEN_KEY);
     const res = await fetch(path, {
       ...init,
@@ -38,9 +51,7 @@ export class ApiClient {
       },
     });
     if (!res.ok) throw await this.handleError(res, path, sentToken);
-    if (!schema) return;
-
-    return schema.parse(await res.json());
+    return res;
   }
 
   private async handleError(

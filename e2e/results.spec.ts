@@ -1,12 +1,17 @@
+import { readFileSync } from 'node:fs';
 import { expect, test } from './fixtures';
 import {
   addSubmission,
   countSubmissions,
   createForm,
   deleteForm,
+  elementId,
+  importForm,
   login,
   loginApi,
   makeForm,
+  seedField,
+  storedValues,
   uniqueName,
   type ApiSession,
 } from './helpers';
@@ -23,6 +28,38 @@ test.beforeEach(async ({ request }) => {
 
 test.afterEach(async () => {
   await deleteForm(session, formId);
+});
+
+test('downloads an uploaded file', async ({ page }) => {
+  const upload = seedField('file', elementId(), 'Documents');
+  const { id, ids } = await importForm(
+    session,
+    makeForm(uniqueName('files'), [{ title: 'Files', children: [upload.id] }], [upload]),
+  );
+  try {
+    const file = (name: string, content: string) => ({
+      name,
+      size: content.length,
+      mimeType: 'text/plain',
+      dataUrl: `data:text/plain;base64,${Buffer.from(content).toString('base64')}`,
+    });
+    const answers = { [upload.id]: [file('a.txt', 'first'), file('b.txt', 'second')] };
+    await addSubmission(session, id, storedValues(answers, ids));
+
+    await login(page);
+    await page.goto(`/results/${id}`);
+    const downloading = page.waitForEvent('download');
+    await page.getByRole('button', { name: 'Download b.txt' }).click();
+    const download = await downloading;
+    expect(download.suggestedFilename()).toBe('b.txt');
+    expect(readFileSync(await download.path(), 'utf8')).toBe('second');
+
+    await page.route('**/files/*', (route) => route.fulfill({ status: 404, json: {} }));
+    await page.getByRole('button', { name: 'Download a.txt' }).click();
+    await expect(page.getByText('The file could not be downloaded')).toBeVisible();
+  } finally {
+    await deleteForm(session, id);
+  }
 });
 
 test('deletes a submission only after confirming', async ({ page }) => {
