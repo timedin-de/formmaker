@@ -56,17 +56,14 @@ function localDateTime(value: string, timeZone?: string): string | undefined {
   // Zoned first: the local schema accepts a trailing `Z` as well.
   if (zonedIsoDateTime.safeParse(value).success) {
     const time = Date.parse(value);
-    if (Number.isNaN(time)) return undefined;
-    if (timeZone) return wallClock(time, timeZone);
-    const offset = new Date(time).getTimezoneOffset() * 60_000;
-    return new Date(time - offset).toISOString().slice(0, 19);
+    return Number.isNaN(time) ? undefined : wallClock(time, timeZone);
   }
   // Up to the seconds: a fraction is dropped.
   return localIsoDateTime.safeParse(value).success ? value.slice(0, 19) : undefined;
 }
 
-/** `yyyy-MM-ddTHH:mm:ss` of `time` on a clock in the IANA `timeZone`. */
-function wallClock(time: number, timeZone: string): string {
+/** `yyyy-MM-ddTHH:mm:ss` of `time` on a clock in the IANA `timeZone`, by default that of this process. */
+function wallClock(time: number, timeZone?: string): string {
   const parts = new Intl.DateTimeFormat('en-US', {
     timeZone,
     hourCycle: 'h23',

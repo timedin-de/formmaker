@@ -3,8 +3,8 @@ import { FormControl, FormGroup } from '@angular/forms';
 import {
   changedIds,
   collectValidationRefs,
-  equalValues,
   isDateType,
+  type SettledForm,
   settleForm,
   validateElementValue,
   type ValidationFailure,
@@ -18,6 +18,7 @@ import {
 } from '@shared/model/form.model';
 import type { SubmissionCreate } from '@shared/model/submission.model';
 import type { FieldValue, ValuesMap } from '@shared/model/values.model';
+import { isTimeZone } from '@shared/schemas';
 import { debounceTime } from 'rxjs';
 import { I18nService } from '../i18n/translation.service';
 import { type FormEvaluation, FormEvaluator } from './form-evaluator';
@@ -77,8 +78,7 @@ export class RunnerStore {
       this.i18n.lang();
       untracked(() => {
         const form = this.form();
-        if (form) this.evaluate(this.settle(form, this.rawValues()), 'all');
-        else this.revalidate('all');
+        if (form) this.update(form, this.rawValues());
       });
     });
   }
@@ -112,7 +112,6 @@ export class RunnerStore {
     // stays dirty and so keeps its default off.
     this.writeValues(restored);
     for (const id of Object.keys(restored)) this.answers.get(id)?.markAsDirty();
-    const settled = this.settle(form, this.rawValues());
 
     this.changeSub?.unsubscribe();
     this.changeSub = this.answers.valueChanges.subscribe(() => this.onValuesChanged());
@@ -122,7 +121,7 @@ export class RunnerStore {
       ? this.answers.valueChanges.pipe(debounceTime(300)).subscribe(() => this.saveDraft())
       : null;
 
-    this.evaluate(settled, 'all');
+    this.update(form, this.rawValues());
   }
 
   // ---- draft persistence (temporary localStorage autosave) -------------------
@@ -191,25 +190,22 @@ export class RunnerStore {
    * submit marks it touched to show errors. With `previous` (the shown answers of the last
    * evaluation), only defaults reading a changed one are evaluated again.
    */
-  private settle(form: FormDefinition, values: ValuesMap, previous?: ValuesMap): ValuesMap {
+  private settle(form: FormDefinition, values: ValuesMap, previous?: ValuesMap): SettledForm {
     const settled = settleForm(form, values, {
       locked: (id) => !!this.answers.get(id)?.dirty,
       lang: this.i18n.lang(),
       previous,
-    }).values;
+    });
     const changed = dict<FieldValue>();
-    for (const id of changedIds(values, settled)) changed[id] = settled[id] ?? null;
+    for (const id of changedIds(values, settled.values)) changed[id] = settled.values[id] ?? null;
     this.writeValues(changed);
     return settled;
   }
 
-  /** Writes the values that differ from their control's, without change events. */
+  /** Writes `values` to their controls, without change events. */
   private writeValues(values: ValuesMap): void {
     for (const [id, value] of Object.entries(values)) {
-      const control = this.answers.get(id);
-      if (control && !equalValues(control.getRawValue() ?? null, value ?? null)) {
-        control.setValue(value, { emitEvent: false });
-      }
+      this.answers.get(id)?.setValue(value, { emitEvent: false });
     }
   }
 
@@ -245,20 +241,21 @@ export class RunnerStore {
     const form = this.form();
     if (!form) return;
     const now = this.rawValues();
-    const diff = changedIds(this.previousValues, now);
-    if (diff.length === 0) return;
-    const settled = this.settle(form, now, untracked(this.evaluation)?.shownValues);
-    this.evaluate(settled, diff);
+    if (changedIds(this.previousValues, now).length === 0) return;
+    this.update(form, now, untracked(this.evaluation)?.shownValues);
   }
 
-  /** Evaluates `values` (settled already) and revalidates what the change affects. */
-  private evaluate(values: ValuesMap, diff: string[] | 'all'): void {
-    this.previousValues = values;
-    const previous = untracked(this.evaluation)?.shownValues ?? dict<FieldValue>();
-    const evaluation = this.evaluator.compute(values);
+  /**
+   * Settles and evaluates `values` and revalidates: with `previous` (the shown answers of the
+   * last evaluation) only what the change since affects, otherwise everything.
+   */
+  private update(form: FormDefinition, values: ValuesMap, previous?: ValuesMap): void {
+    const settled = this.settle(form, values, previous);
+    this.previousValues = settled.values;
+    const evaluation = this.evaluator.compute(settled);
     this.evaluation.set(evaluation);
     // Rules read the shown answers, which also change when a question is shown or hidden.
-    this.revalidate(diff === 'all' ? 'all' : changedIds(previous, evaluation.shownValues));
+    this.revalidate(previous ? changedIds(previous, evaluation.shownValues) : 'all');
   }
 
   /**
@@ -416,6 +413,7 @@ export class RunnerStore {
       values[el.id] = answers[el.id] ?? null;
     });
 
+    const { timeZone } = Intl.DateTimeFormat().resolvedOptions();
     const submission: SubmissionCreate = {
       formId: form.id,
       durationMs: Date.now() - this.startedAt(),
@@ -423,7 +421,8 @@ export class RunnerStore {
       // So the server computes readonly answers as they are shown here.
       clientData: {
         lang: this.i18n.lang(),
-        timeZone: Intl.DateTimeFormat().resolvedOptions().timeZone,
+        // Left out when the browser can't tell (`Etc/Unknown`): the server would reject it.
+        timeZone: isTimeZone(timeZone) ? timeZone : undefined,
       },
     };
     return { submission, visibleAnswerKeys };
@@ -440,7 +439,7 @@ export class RunnerStore {
     this.clearDraft();
     const form = this.form();
     if (!form) return;
-    this.evaluate(this.settle(form, this.rawValues()), 'all');
+    this.update(form, this.rawValues());
   }
 
   /**

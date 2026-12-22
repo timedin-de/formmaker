@@ -1,4 +1,4 @@
-import { evaluateVisibility, interpolateTemplate, templateValues } from '@shared/engine';
+import { interpolateTemplate, type SettledForm, templateValues } from '@shared/engine';
 import { dict, has } from '@shared/helper';
 import { childrenOf, walkElements } from '@shared/model/form-tree';
 import type { ElementDefinition, FormDefinition, PageDefinition } from '@shared/model/form.model';
@@ -29,7 +29,7 @@ export interface FormEvaluation {
   shownValues: ValuesMap;
 }
 
-/** Evaluates a form against a set of raw field values. */
+/** Evaluates a form against its settled answers. */
 export class FormEvaluator {
   constructor(private form?: FormDefinition) {}
 
@@ -37,14 +37,14 @@ export class FormEvaluator {
     this.form = form;
   }
 
-  compute(values: ValuesMap): FormEvaluation {
+  compute({ values, visibility }: SettledForm): FormEvaluation {
     const byId = new Map<string, ElementView>();
     const pages: PageView[] = [];
 
     if (!this.form) return { pages, byId, shownValues: dict<FieldValue>() };
 
     const form = this.form;
-    const { hidden, values: shownValues } = evaluateVisibility(form, values);
+    const { hidden, values: shownValues } = visibility;
     // Like conditions, piped texts read the answers of hidden questions as empty.
     const display = templateValues(shownValues, form.elements);
     const evaluate = (el: ElementDefinition) =>

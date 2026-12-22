@@ -4,6 +4,7 @@ import {
   createForm,
   deleteForm,
   elementId,
+  getSubmissions,
   importForm,
   login,
   loginApi,
@@ -613,10 +614,7 @@ test('stores readonly answers as the server computes them, never as sent', async
     expect(res.status()).toBe(400);
   }
 
-  const res = await session.request.get(`/api/forms/${formId}/submissions`, {
-    headers: { Authorization: `Bearer ${session.token}` },
-  });
-  const subs = (await res.json()) as { values: Record<string, unknown> }[];
+  const subs = await getSubmissions(session, formId);
   expect(subs.map((s) => s.values)).toEqual([{ [people]: 2, [price]: 60 }]);
 
   await deleteForm(session, formId);

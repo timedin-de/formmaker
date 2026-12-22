@@ -129,7 +129,8 @@ children then copy their counterparts.
 Defaults may read each other in any order. Where they read each other in a cycle, a default
 reads those that come later in the cycle as empty: editable questions come before `readonly`
 ones, wherever they are placed, and form order decides within each kind. An expression or copy
-that gives more than 100,000 characters of text leaves the question empty.
+that gives more than 100,000 characters of text, or reads a multiple choice answer whose
+labels add up to more, leaves the question empty.
 
 `FieldValue`: `string | number | boolean | string[] | FileValue[] | SignatureValue | null`.
 `FileValue`: `{name, size, mimeType, dataUrl?}`.

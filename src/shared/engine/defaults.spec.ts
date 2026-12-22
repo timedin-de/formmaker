@@ -195,6 +195,22 @@ describe('settleDefaults', () => {
     expect(settleDefaults(form, { many })).toEqual({ many });
   });
 
+  it('checks the label text of a choice answer before a default uses it', () => {
+    const label = 'x'.repeat(1_000_000);
+    const form = formWith([
+      page('p', [
+        { ...choice('many', { options: [{ id: 'y', label }] }), type: 'multiChoice' },
+        text('copy', { defaultValue: from('many') }),
+        text('joined', { defaultValue: expr("concat(many, '')") }),
+        // Its result is short, so only the check of what it reads leaves it empty.
+        text('size', { defaultValue: expr('count(many)') }),
+      ]),
+    ]);
+    // Joined, this is longer than a string can be, so joining it would throw.
+    const many = Array<string>(600).fill('y');
+    expect(settleDefaults(form, { many })).toEqual({ many });
+  });
+
   it('counts the separators of a copied choice answer as text', () => {
     const form = formWith([
       page('p', [
