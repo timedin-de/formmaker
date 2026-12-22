@@ -8,6 +8,7 @@
       multiple
       [aria-label]="ariaLabel() ?? ''"
       [value]="selectedIds()"
+      [disabled]="disabled()"
       (valueChange)="emitMultiple($event)"
     >
       @for (opt of options(); track opt.id) {
@@ -21,6 +22,7 @@
     <mat-select
       [aria-label]="ariaLabel() ?? ''"
       [value]="single()"
+      [disabled]="disabled()"
       (valueChange)="emitSingle($event)"
     >
       <mat-option [value]="null">{{ i18n.t('panel.none') }}</mat-option>

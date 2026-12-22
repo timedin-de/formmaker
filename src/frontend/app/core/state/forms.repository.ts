@@ -274,6 +274,20 @@ export class FormsRepository {
     return element;
   }
 
+  /**
+   * Makes a question read only on the server, clearing its `required` flag and validation
+   * rules in one call; returns the element as stored there.
+   */
+  async makeReadonly(formId: string, elementId: string): Promise<ElementDefinition> {
+    const element = await this.api.request(
+      elementDefinitionSchema,
+      `${elementUrl(formId, elementId)}/readonly`,
+      { method: 'POST' },
+    );
+    removeCache(FORM_CACHE_PREFIX + formId);
+    return element;
+  }
+
   /** Moves an element with everything below it on the server (see `MoveElementRequest`). */
   async moveElement(formId: string, elementId: string, request: MoveElementRequest) {
     await this.api.request(undefined, `${elementUrl(formId, elementId)}/move`, {

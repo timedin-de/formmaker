@@ -1,4 +1,12 @@
 <div class="panel">
+  @if (pendingReadonly()) {
+    <fm-confirm-dialog
+      [title]="i18n.t('panel.readonlyConfirmTitle')"
+      [message]="i18n.t('panel.readonlyConfirmText')"
+      [confirmLabel]="i18n.t('panel.readonlyConfirmLabel')"
+      (closed)="confirmReadonly($event)"
+    />
+  }
   @if (el(); as el) {
     <div class="head">
       <mat-icon [svgIcon]="meta().icon"></mat-icon>
@@ -176,9 +184,10 @@
         }
 
         <div class="opt-row">
-          @if (has(el, 'required')) {
+          @if (has(el, 'required') && !el.readonly) {
             <mat-checkbox
               [checked]="el.required ?? false"
+              [disabled]="savingReadonly()"
               (change)="patch({ required: $event.checked })"
             >
               {{ i18n.t('panel.required') }}
@@ -187,7 +196,8 @@
           @if (has(el, 'readonly')) {
             <mat-checkbox
               [checked]="el.readonly ?? false"
-              (change)="patch({ readonly: $event.checked })"
+              [disabled]="savingReadonly()"
+              (change)="setReadonly($event.checked, $event.source)"
             >
               {{ i18n.t('panel.readOnly') }}
             </mat-checkbox>
@@ -329,8 +339,12 @@
           </button>
         }
       </div>
-      @if (has(el, 'validations')) {
-        <fm-validation-editor [validations]="el.validations" [element]="el"></fm-validation-editor>
+      @if (has(el, 'validations') && !el.readonly) {
+        <fm-validation-editor
+          [validations]="el.validations"
+          [element]="el"
+          [disabled]="savingReadonly()"
+        ></fm-validation-editor>
       }
     </div>
   } @else {
