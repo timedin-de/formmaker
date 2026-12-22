@@ -1,7 +1,7 @@
 import { dict } from '@shared/helper';
 import { elementId } from '@shared/model';
 import { describe, expect, it } from 'vitest';
-import { evalExpression, type EvalContext } from './expression/evaluator';
+import { DEFAULT_FUNCTIONS, evalExpression, type EvalContext } from './expression/evaluator';
 import { ExpressionSyntaxError, renameReferences } from './expression/lexer';
 import { parse } from './expression/parser';
 import { collectReferences } from './expression/parser';
@@ -167,6 +167,46 @@ describe('ExpressionEvaluator', () => {
     expect(evalExpression('round(3.456)', {})).toBe(3);
     expect(evalExpression('floor(3.7)', {})).toBe(3);
     expect(evalExpression('ceil(3.2)', {})).toBe(4);
+  });
+
+  describe('calls every function by its documented name', () => {
+    /** Arguments and expected result per function. */
+    const calls: Record<string, [args: string, expected: unknown]> = {
+      sum: ['1, 2', 3],
+      avg: ['1, 3', 2],
+      min: ['1, 2', 1],
+      max: ['1, 2', 2],
+      count: ['1, null', 1],
+      round: ['1.26, 1', 1.3],
+      floor: ['1.7', 1],
+      ceil: ['1.2', 2],
+      abs: ['-1', 1],
+      concat: ['"a", 1', 'a1'],
+      length: ['"abc"', 3],
+      lower: ['"Ab"', 'ab'],
+      upper: ['"Ab"', 'AB'],
+      trim: ['" a "', 'a'],
+      replace: ['"a-b", "-", "+"', 'a+b'],
+      toText: ['5', '5'],
+      contains: ['"Hello", "ELL"', true],
+      startsWith: ['"Hello", "He"', true],
+      endsWith: ['"Hello", "lo"', true],
+      matches: ['"abc", "^a"', true],
+      isEmpty: ['""', true],
+      isNotEmpty: ['""', false],
+      if: ['true, 1, 2', 1],
+      coalesce: ['null, 2', 2],
+      now: ['', expect.stringMatching(/^\d{4}-\d{2}-\d{2}T/)],
+      dateDiff: ['"2026-01-01", "2026-01-31"', 30],
+      yearsBetween: ['"2000-06-15", "2026-06-15"', 26],
+      msg: ['"a", "b"', 'a b'],
+      required: ['"a"', true],
+    };
+
+    it.each(Object.keys(DEFAULT_FUNCTIONS))('%s', (name) => {
+      const [args, expected] = calls[name];
+      expect(evalExpression(`${name}(${args})`, {})).toEqual(expected);
+    });
   });
 
   it('evaluates coalesce', () => {

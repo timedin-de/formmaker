@@ -198,12 +198,13 @@ Which rules a question type offers: `ValidationsByQuestionType` in
 Operators: `+ - * / % ^` , comparisons `== != ~= < <= > >=`, logic `&& || !`.
 Functions: `sum avg min max count round floor ceil abs concat length lower upper trim
 replace toText contains startsWith endsWith matches isEmpty isNotEmpty if coalesce now
-dateDiff yearsBetween msg required`. Identifiers = field ids (null when empty); they
-start with a letter or `_` and consist of letters, digits and `_`, so `a-b` is a
-subtraction (`.` is reserved). `true`, `false`, `null` and, in any case, `and`, `or`,
-`not` are keywords, not identifiers. `{{…}}` pipes take the same names, except that
-they start with a letter and keywords are names there. Generated ids look like
-`q_0a1b2c3d4e5f4a6b8c7d9e0f1a2b3c4d`.
+dateDiff yearsBetween msg required`, written exactly like this (case-sensitive). A default
+whose expression cannot be evaluated (syntax error, unknown function) stays empty.
+Identifiers = field ids (null when empty); they start with a letter or `_` and consist of
+letters, digits and `_`, so `a-b` is a subtraction (`.` is reserved). `true`, `false`,
+`null` and, in any case, `and`, `or`, `not` are keywords, not identifiers.
+`{{…}}` pipes take the same names, except that they start with a letter and keywords are
+names there. Generated ids look like `q_0a1b2c3d4e5f4a6b8c7d9e0f1a2b3c4d`.
 `~=` = loose case-insensitive equality. A `custom` rule whose expression cannot be evaluated
 (unknown function, `replace` result over 100,000 characters) counts as failed.
 
