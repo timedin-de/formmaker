@@ -15,7 +15,7 @@ type FunctionLibrary = Record<string, ExprFunction>;
  */
 export const MAX_COMPUTED_TEXT = 100_000;
 
-const DEFAULT_FUNCTIONS: FunctionLibrary = {
+export const DEFAULT_FUNCTIONS: FunctionLibrary = {
   // -- aggregation / arithmetic -------------------------------------------------
   sum: (...ns) => sumNum(numbers(flatten(ns))),
   avg: (...ns) => {
@@ -230,9 +230,9 @@ class ExpressionEvaluator {
   }
 
   private evaluateCall(expr: Extract<Expr, { type: 'call' }>): ExprValue {
-    const name = expr.name.toLowerCase();
+    const { name } = expr;
     const fn = Object.hasOwn(this.functions, name) ? this.functions[name] : undefined;
-    if (!fn) throw new Error(`Unknown function '${expr.name}'`);
+    if (!fn) throw new Error(`Unknown function '${name}'`);
     const args = expr.args.map((a) => this.evaluate(a));
     return fn(...args) as ExprValue;
   }
