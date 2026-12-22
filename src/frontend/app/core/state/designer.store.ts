@@ -535,6 +535,57 @@ export class DesignerStore {
   }
 
   /**
+   * Makes the question `elementId` read only with one server call that also clears its
+   * `required` flag and validation rules (see `FormsRepository.makeReadonly`). It waits in
+   * the creation queue, so earlier rule additions settle first; a later addition is then
+   * refused by the server because the question is read only. Once another form is loaded
+   * it rejects without changing that form.
+   */
+  async makeReadonly(elementId: ElementId): Promise<void> {
+    await this.whileSending(() =>
+      this.createOnServer(
+        async (form) => {
+          const el = getElement(form, elementId);
+          if (!el || !isQuestion(el)) return undefined;
+          const updated = await this.repository.makeReadonly(form.id, elementId);
+          return isQuestion(updated) ? updated : undefined;
+        },
+        (updated) => {
+          if (!updated) return;
+          this.applyServerChange((f) =>
+            updateElement(f, elementId, {
+              readonly: updated.readonly,
+              required: updated.required,
+              validations: updated.validations,
+            }),
+          );
+          for (const edit of [...this.edits.values()]) {
+            if (edit.targetId !== elementId) continue;
+            if (edit.key.startsWith('rule:')) {
+              clearTimeout(edit.timer);
+              edit.timer = undefined;
+              edit.fields.clear();
+              this.setFailed(edit, false);
+              this.forgetIfSent(edit);
+              continue;
+            }
+            if (edit.key !== elementKey(edit.formId, elementId) || !edit.fields.has('required')) {
+              continue;
+            }
+            edit.fields.delete('required');
+            if (edit.fields.size === 0) {
+              clearTimeout(edit.timer);
+              edit.timer = undefined;
+              this.setFailed(edit, false);
+              this.forgetIfSent(edit);
+            }
+          }
+        },
+      ),
+    );
+  }
+
+  /**
    * Moves the option at `index` of a choice element one step up (-1) or down (1).
    * Applies it locally right away and sends it to the server; if that fails, the
    * option moves back (see `sendMove`).

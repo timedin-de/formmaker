@@ -635,6 +635,36 @@ describe('migrations', () => {
     }
   });
 
+  it('clears required and validation rules from readonly questions', async () => {
+    const elements = generated({
+      locked: {
+        ...textQuestion,
+        readonly: true,
+        required: true,
+        validations: [{ id: 'v1', rule: 'minLength', value: 3, message: 'Too short' }],
+      },
+      editable: {
+        ...textQuestion,
+        required: true,
+        validations: [{ id: 'v2', rule: 'minLength', value: 3, message: 'Too short' }],
+      },
+    });
+    await withMigratedForm(elements, async (read) => {
+      const form = formDefinitionSchema.parse(await read());
+      const [locked, editable] = childrenOf(form, form.pages[0]);
+      expect(
+        locked.type === 'text' && [locked.readonly, locked.required, locked.validations],
+      ).toEqual([true, false, []]);
+      expect(
+        editable.type === 'text' && [
+          editable.readonly,
+          editable.required,
+          editable.validations?.length,
+        ],
+      ).toEqual([false, true, 1]);
+    });
+  });
+
   it('gives a generated id a fresh uuid when its compact one is taken', async () => {
     const hyphenated = (first: string) => `q_${first}1b2c3d-4e5f-4a6b-8c7d-9e0f1a2b3c4d`;
     const compact = (first: string) => hyphenated(first).replaceAll('-', '');

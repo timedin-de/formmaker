@@ -9,6 +9,7 @@ import { MergeRequiredRule1796432943006 } from './1796432943006-MergeRequiredRul
 import { DropBuiltInRuleMessages1796432943007 } from './1796432943007-DropBuiltInRuleMessages.js';
 import { RemoveMultipleFiles1796432943008 } from './1796432943008-RemoveMultipleFiles.js';
 import { CompactElementIds1796432943009 } from './1796432943009-CompactElementIds.js';
+import { ClearReadonlyRules1796432943010 } from './1796432943010-ClearReadonlyRules.js';
 
 /**
  * Listed explicitly (no glob): the server is bundled with ncc, which cannot
@@ -25,4 +26,5 @@ export const migrations: (new () => MigrationInterface)[] = [
   DropBuiltInRuleMessages1796432943007,
   RemoveMultipleFiles1796432943008,
   CompactElementIds1796432943009,
+  ClearReadonlyRules1796432943010,
 ];

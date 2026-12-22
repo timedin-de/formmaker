@@ -43,6 +43,9 @@ export class ValidationEditor extends PendingActions {
 
   readonly validations = input.required<ValidationRule[]>();
   readonly element = input.required<ElementDefinition>();
+  readonly disabled = input(false);
+
+  protected readonly controlsDisabled = computed(() => this.isPending() || this.disabled());
 
   /** Rules offered for this question type, minus non-repeatable rules it already has. */
   protected readonly validationRuleTypes = computed(() => {
