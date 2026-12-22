@@ -3,7 +3,7 @@ import { evaluateVisibility } from '@shared/engine';
 import { createElement, createPage } from '@shared/model/form-factory';
 import type { ChoiceElement, FormDefinition, TimeElement } from '@shared/model/form.model';
 import { addToGroup, getElements, newForm, when } from '@test/helper/forms';
-import { beforeEach, describe, expect, it } from 'vitest';
+import { beforeEach, describe, expect, it, vi } from 'vitest';
 import { I18nService } from '../i18n/translation.service';
 import { RunnerStore } from './runner.store';
 
@@ -826,6 +826,25 @@ describe('RunnerStore submission', () => {
       lang: TestBed.inject(I18nService).lang(),
       timeZone: Intl.DateTimeFormat().resolvedOptions().timeZone,
     });
+  });
+
+  it('leaves out a time zone the browser cannot determine', () => {
+    const form = newForm('Context');
+    form.pages = [createPage('Details')];
+    const store = createStore();
+    store.init(form);
+
+    const options = Intl.DateTimeFormat().resolvedOptions();
+    const spy = vi
+      .spyOn(Intl.DateTimeFormat.prototype, 'resolvedOptions')
+      .mockReturnValue({ ...options, timeZone: 'Etc/Unknown' });
+    try {
+      const clientData = store.submit()?.submission.clientData;
+      expect(clientData?.lang).toBeDefined();
+      expect(clientData?.timeZone).toBeUndefined();
+    } finally {
+      spy.mockRestore();
+    }
   });
 
   it('does not require hidden fields', () => {

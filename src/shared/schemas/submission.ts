@@ -1,15 +1,11 @@
 import * as z from 'zod/mini';
+import { catchFn } from '../helper';
 import { LANGS, type Submission, type SubmissionCreate } from '../model';
 import { fieldValueSchema } from './fieldValue';
 
 /** Whether `Intl` knows `timeZone`, such as `Europe/Berlin`. */
-function isTimeZone(timeZone: string): boolean {
-  try {
-    new Intl.DateTimeFormat('en-US', { timeZone });
-    return true;
-  } catch {
-    return false;
-  }
+export function isTimeZone(timeZone: string): boolean {
+  return !catchFn(() => new Intl.DateTimeFormat('en-US', { timeZone })).error;
 }
 
 export const submissionCreateSchema = z.strictObject({

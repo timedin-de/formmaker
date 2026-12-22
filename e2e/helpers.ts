@@ -134,12 +134,19 @@ export async function addSubmission(
   expect(res.ok(), await res.text()).toBeTruthy();
 }
 
-export async function countSubmissions(session: ApiSession, formId: string): Promise<number> {
+export async function getSubmissions(
+  session: ApiSession,
+  formId: string,
+): Promise<{ values: Record<string, unknown> }[]> {
   const res = await session.request.get(`/api/forms/${formId}/submissions`, {
     headers: editorHeaders(session),
   });
   expect(res.ok()).toBeTruthy();
-  return ((await res.json()) as unknown[]).length;
+  return (await res.json()) as { values: Record<string, unknown> }[];
+}
+
+export async function countSubmissions(session: ApiSession, formId: string): Promise<number> {
+  return (await getSubmissions(session, formId)).length;
 }
 
 /** An element of a stored form; type-specific props stay `unknown` unless typed below. */

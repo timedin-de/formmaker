@@ -10,15 +10,13 @@ import { choiceValueFromLabels, templateValues } from './expression/template';
 import { elementReferenceSites, referencedIds } from './references';
 import { evaluateVisibility, type Visibility } from './visibility';
 
-/** An element with a default and the field ids that default reads (empty for a static one). */
+/**
+ * An element with a default and the field ids that default reads (none for a static one).
+ * References it reads as empty, to itself or closing a cycle, are left out.
+ */
 interface Candidate {
   el: ElementDefinition;
-  refs: ReadonlySet<string>;
-  /**
-   * Defaults placed later in the form that read this one back (a reference cycle): this
-   * default reads them as empty. Not in `refs`.
-   */
-  ignored: ReadonlySet<string>;
+  refs: readonly string[];
 }
 
 export interface SettleOptions {
@@ -46,6 +44,10 @@ const candidatesByForm = new WeakMap<FormDefinition, Candidate[]>();
 
 /**
  * The elements of `form` with a default and what each reads, computed once per form object.
+ * Each comes after the defaults it reads, so evaluating them in order settles them all.
+ *
+ * A default fills an empty answer, so it reads its own answer as empty: otherwise each
+ * evaluation would build on the last one.
  *
  * Defaults that read each other in a cycle would never settle, and could grow without bound
  * (`a = concat(b, b)`, `b = concat(a, a)`). So within a cycle an editable default reads the
@@ -58,38 +60,38 @@ const candidatesByForm = new WeakMap<FormDefinition, Candidate[]>();
 function candidatesOf(form: FormDefinition): Candidate[] {
   const cached = candidatesByForm.get(form);
   if (cached) return cached;
-  const found: { el: ElementDefinition; refs: ReadonlySet<string> }[] = [];
+  const found: Candidate[] = [];
   walkElements(form, (el) => {
     if (!('defaultValue' in el && el.defaultValue)) return;
     const sites = elementReferenceSites(el).filter((s) => s.path[0] === 'defaultValue');
-    found.push({ el, refs: new Set(referencedIds(sites)) });
+    found.push({ el, refs: referencedIds(sites) });
   });
-  const reach = reachableDefaults(found);
-  // Editable defaults first, then readonly ones, each in form order.
-  const rank = new Map(
-    found.map(({ el }, index) => [el.id, (isReadonlyQuestion(el) ? found.length : 0) + index]),
+  // A default reaches itself and all that those it reads reach, so it reaches more than they
+  // do, except within a cycle, where all reach the same: there editable defaults come first,
+  // then readonly ones, each in form order (sorting is stable).
+  const reach = reachCounts(found);
+  const ordered = found.toSorted(
+    (a, b) =>
+      reach.get(a.el.id)! - reach.get(b.el.id)! ||
+      Number(isReadonlyQuestion(a.el)) - Number(isReadonlyQuestion(b.el)),
   );
-  const candidates = found.map(({ el, refs }): Candidate => {
-    const ignored = new Set(
-      [...reach.get(el.id)!].filter(
-        (id) => rank.get(id)! > rank.get(el.id)! && reach.get(id)!.has(el.id),
-      ),
-    );
-    return { el, refs: new Set([...refs].filter((id) => !ignored.has(id))), ignored };
-  });
+  const position = new Map(ordered.map(({ el }, index) => [el.id, index]));
+  // Only a reference to itself or one closing a cycle does not point to an earlier default.
+  const candidates = ordered.map(({ el, refs }, index) => ({
+    el,
+    refs: refs.filter((id) => (position.get(id) ?? -1) < index),
+  }));
   candidatesByForm.set(form, candidates);
   return candidates;
 }
 
-/** Per default, the other defaults it reads, directly or through other defaults. */
-function reachableDefaults(
-  found: readonly { el: ElementDefinition; refs: ReadonlySet<string> }[],
-): Map<string, Set<string>> {
+/** Per default, how many defaults it reads, directly or through others, itself included. */
+function reachCounts(found: readonly Candidate[]): Map<string, number> {
   const refsOf = new Map(found.map(({ el, refs }) => [el.id, refs]));
-  const reach = new Map<string, Set<string>>();
+  const counts = new Map<string, number>();
   for (const { el } of found) {
     const seen = new Set<string>();
-    const stack = [...refsOf.get(el.id)!];
+    const stack = [el.id];
     while (stack.length > 0) {
       const id = stack.pop()!;
       const refs = refsOf.get(id);
@@ -97,19 +99,17 @@ function reachableDefaults(
       seen.add(id);
       stack.push(...refs);
     }
-    reach.set(el.id, seen);
+    counts.set(el.id, seen.size);
   }
-  return reach;
+  return counts;
 }
 
 /**
  * `values` with the defaults of all fields that are not `locked` applied. Defaults may read
- * each other in any form order, so a default that changed makes those reading it evaluate
- * again, until nothing changes (bounded, in case of a reference cycle). With `changed`, only
+ * each other in any form order: each is evaluated after those it reads. With `changed`, only
  * the defaults that depend on those fields are evaluated; static ones only without it.
  *
- * Each default reads its own answer as empty, so evaluating it again gives the same result.
- * Returns a new map; `values` is left as is.
+ * Returns `values` itself when no default changed, otherwise a new map; `values` is left as is.
  */
 export function settleDefaults(
   form: FormDefinition,
@@ -117,24 +117,22 @@ export function settleDefaults(
   { locked = () => false, changed, hidden, lang = 'en', timeZone }: SettleOptions = {},
 ): ValuesMap {
   const out = Object.assign(dict<FieldValue>(), values);
-  const candidates = candidatesOf(form).filter(({ el }) => !locked(el.id));
-  let dirty: ReadonlySet<string> | null = changed ? new Set(changed) : null;
+  const dirty = changed && new Set(changed);
+  let settled = values;
 
-  for (let pass = 0; pass <= candidates.length && (!dirty || dirty.size > 0); pass++) {
-    const read = Object.assign(dict<FieldValue>(), out);
-    for (const id of hidden ?? []) delete read[id];
-    const display = templateValues(read, form.elements);
-    const next = new Set<string>();
-    for (const { el, refs, ignored } of candidates) {
-      if (dirty && !dirty.has(el.id) && ![...refs].some((id) => dirty!.has(id))) continue;
-      const value = evalDefault(form, el, display, ignored, lang, timeZone);
-      if (equalValues(out[el.id] ?? null, value)) continue;
-      out[el.id] = value;
-      next.add(el.id);
-    }
-    dirty = next;
+  for (const { el, refs } of candidatesOf(form)) {
+    if (locked(el.id)) continue;
+    if (dirty && !dirty.has(el.id) && !refs.some((id) => dirty.has(id))) continue;
+    // Only what the default may read, so anything else is empty to it.
+    const read = dict<FieldValue>();
+    for (const id of refs) if (id in out && !hidden?.has(id)) read[id] = out[id];
+    const value = evalDefault(form, el, read, lang, timeZone);
+    if (equalValues(out[el.id] ?? null, value)) continue;
+    out[el.id] = value;
+    dirty?.add(el.id);
+    settled = out;
   }
-  return out;
+  return settled;
 }
 
 export interface SettledForm {
@@ -167,23 +165,24 @@ export function settleForm(
   const { previous, ...settle } = options;
   const maxPasses = form.pages.length + Object.keys(form.elements).length + 1;
   const derived = candidatesOf(form)
-    .map(({ el }) => el)
-    .filter((el) => isReadonlyQuestion(el) && !settle.locked?.(el.id))
-    .map((el) => el.id);
-  let out = values;
-  if (derived.length > 0) {
-    const start = Object.assign(dict<FieldValue>(), values);
-    for (const id of derived) start[id] = null;
-    out = start;
-  }
+    .filter(({ el }) => isReadonlyQuestion(el) && !settle.locked?.(el.id))
+    .map(({ el }) => el.id);
+  const start = Object.assign(dict<FieldValue>(), values);
+  for (const id of derived) start[id] = null;
+  let out: ValuesMap = start;
   let read = previous;
   for (let pass = 1; ; pass++) {
     const visibility = evaluateVisibility(form, out);
-    let changed = read ? changedIds(read, visibility.values) : undefined;
-    if (changed && pass === 1) changed = [...new Set([...changed, ...derived])];
-    if ((changed && changed.length === 0) || pass > maxPasses) return { values: out, visibility };
-    out = settleDefaults(form, out, { ...settle, changed, hidden: visibility.hidden });
-    read = visibility.values;
+    const changed = read && changedIds(read, visibility.values);
+    if (pass === 1) changed?.push(...derived);
+    if (changed?.length === 0 || pass > maxPasses) return { values: out, visibility };
+    const settled = settleDefaults(form, out, { ...settle, changed, hidden: visibility.hidden });
+    if (settled === out) return { values: out, visibility };
+    out = settled;
+    // What the defaults just read: only what is shown or hidden from here on affects them.
+    const shown = Object.assign(dict<FieldValue>(), out);
+    for (const id of visibility.hidden) delete shown[id];
+    read = shown;
   }
 }
 
@@ -200,42 +199,36 @@ export function changedIds(before: ValuesMap, after: ValuesMap): string[] {
 function evalDefault(
   form: FormDefinition,
   el: ElementDefinition,
-  display: ValuesMap,
-  ignored: ReadonlySet<string>,
+  read: ValuesMap,
   lang: Lang,
   timeZone: string | undefined,
 ): FieldValue {
-  const value = rawDefault(form, el, display, ignored, lang);
+  const value = rawDefault(form, el, read, lang);
   return isQuestion(el) ? defaultAnswer(el, value, timeZone) : value;
 }
 
 /**
  * Dynamic defaults see choice answers as option labels (option ids are unique per element).
- * Choice targets map the result back to their own ids. A default fills an empty answer, so it
- * reads its own answer as empty: otherwise each evaluation would build on the last one. For
- * the same reason it reads the `ignored` ones of a reference cycle as empty.
+ * Choice targets map the result back to their own ids. `read` holds the answers `el` may read.
  */
 function rawDefault(
   form: FormDefinition,
   el: ElementDefinition,
-  display: ValuesMap,
-  ignored: ReadonlySet<string>,
+  read: ValuesMap,
   lang: Lang,
 ): FieldValue {
   const dv = 'defaultValue' in el && el.defaultValue;
   if (!dv) return null;
   if (dv.kind === 'static') return dv.value ?? null;
-  const values = Object.assign(dict<FieldValue>(), display, { [el.id]: null });
-  for (const id of ignored) values[id] = null;
+  const values = Object.assign(dict<FieldValue>(), templateValues(read, form.elements));
+  // Before anything joins the labels: a respondent can send the same option any number of times.
+  if (Object.values(values).some((v) => Array.isArray(v) && isTooLong(v))) return null;
   let value: FieldValue;
   if (dv.kind === 'fromField') {
     value = values[dv.fieldId] ?? null;
-    if (isTooLong(value)) return null;
     const source = form.elements[dv.fieldId];
     if (source && (el.type === 'text' || el.type === 'longText')) {
       value = answerAsText(source, value, lang);
-      // Joining a list adds separators.
-      if (isTooLong(value)) return null;
     }
   } else {
     try {
@@ -243,8 +236,8 @@ function rawDefault(
     } catch {
       return null;
     }
-    if (isTooLong(value)) return null;
   }
+  if (isTooLong(value)) return null;
   return isChoice(el) ? choiceValueFromLabels(el, value) : value;
 }
 
@@ -262,6 +255,6 @@ function isTooLong(value: FieldValue): boolean {
 }
 
 /** Answers keep their value object until it changes, so identity settles most checks. */
-export function equalValues(a: FieldValue, b: FieldValue): boolean {
+function equalValues(a: FieldValue, b: FieldValue): boolean {
   return a === b || JSON.stringify(a) === JSON.stringify(b);
 }
