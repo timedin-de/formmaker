@@ -828,6 +828,7 @@ describe('FormService.addValidationRule', () => {
       'q1',
       'email',
     ],
+    ['a readonly question', formOf([page('p1', [text('q1', { readonly: true })])]), 'q1', 'email'],
   ] as const)('throws 400 without saving for %s', async (_case, form, elementId, rule) => {
     await expect(
       service.addValidationRule({ form, ownerId: 'owner-1' }, elementId, { rule, message: 'x' }),
@@ -914,6 +915,48 @@ describe('FormService validation rule edits', () => {
     await expect(service.deleteValidationRule(owned(), elementId, ruleId)).rejects.toBeInstanceOf(
       error,
     );
+    expect(saveForm).not.toHaveBeenCalled();
+  });
+});
+
+describe('FormService.makeReadonly', () => {
+  let saveForm: ReturnType<typeof vi.fn>;
+  let service: FormService;
+
+  beforeEach(() => {
+    saveForm = vi.fn();
+    service = new FormService({ saveForm } as unknown as Repository);
+  });
+
+  it('clears required and rules and sets readonly in one save', async () => {
+    const rule = { id: 'r1', rule: 'minLength' as const, value: 3 };
+    const form = formOf([page('p1', [text('q1', { required: true, validations: [rule] })])]);
+
+    const updated = await service.makeReadonly(
+      { form, ownerId: 'owner-1', revision: 'rev-1' },
+      'q1',
+    );
+
+    expect(updated).toMatchObject({ id: 'q1', readonly: true, required: false, validations: [] });
+    expect(saveForm).toHaveBeenCalledTimes(1);
+    expect(saveForm).toHaveBeenCalledWith(
+      'owner-1',
+      expect.objectContaining({ id: 'form-1' }),
+      'rev-1',
+    );
+    const saved = (saveForm.mock.calls[0][1] as FormDefinition).elements['q1'] as TextElement;
+    expect(saved).toMatchObject({ readonly: true, required: false, validations: [] });
+  });
+
+  it.each([
+    ['an unknown element', 'gone', NotFoundException],
+    ['a non-question', 'g1', BadRequestException],
+  ] as const)('throws without saving for %s', async (_case, elementId, error) => {
+    const form = formOf([page('p1', [group('g1', [text('q1')])])]);
+
+    await expect(
+      service.makeReadonly({ form, ownerId: 'owner-1' }, elementId),
+    ).rejects.toBeInstanceOf(error);
     expect(saveForm).not.toHaveBeenCalled();
   });
 });

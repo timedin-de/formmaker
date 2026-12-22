@@ -66,17 +66,28 @@ const questionAttributesSchema = z.extend(defaultValueableSchema, {
   readonly: z._default(z.boolean(), false),
 });
 
-const questionBaseSchema = z.extend(
-  elementBaseSchema,
-  questionAttributesSchema.shape,
+/**
+ * The runner disables a readonly question, so the respondent cannot satisfy `required`
+ * or any validation rule; the server would reject the hidden value. The schema refuses
+ * the combination instead of storing a form nobody can submit.
+ */
+const questionBaseSchema = z.extend(elementBaseSchema, questionAttributesSchema.shape).check(
+  z.refine((el) => !el.readonly || !el.required, {
+    path: ['required'],
+    message: 'a readonly question cannot be required',
+  }),
+  z.refine((el) => !el.readonly || (el.validations?.length ?? 0) === 0, {
+    path: ['validations'],
+    message: 'a readonly question cannot have validation rules',
+  }),
 ) satisfies z.ZodMiniType<QuestionBase>;
 
-const choiceElementSchema = z.extend(questionBaseSchema, {
+const choiceElementSchema = z.safeExtend(questionBaseSchema, {
   type: z.union([z.literal('choice'), z.literal('dropdown'), z.literal('multiChoice')]),
   options: z.array(choiceOptionSchema),
 }) satisfies z.ZodMiniType<ChoiceElement>;
 
-const numberElementSchema = z.extend(questionBaseSchema, {
+const numberElementSchema = z.safeExtend(questionBaseSchema, {
   ...placeholderableSchema.shape,
   type: z.literal('number'),
   step: z.optional(z.number()),
@@ -84,7 +95,7 @@ const numberElementSchema = z.extend(questionBaseSchema, {
 }) satisfies z.ZodMiniType<NumberElement>;
 
 const scaleElementSchema = z
-  .extend(questionBaseSchema, {
+  .safeExtend(questionBaseSchema, {
     type: z.literal('scale'),
     min: z.number(),
     max: z.number(),
@@ -102,19 +113,19 @@ const scaleElementSchema = z
     ),
   ) satisfies z.ZodMiniType<ScaleElement>;
 
-const fileElementSchema = z.extend(questionBaseSchema, {
+const fileElementSchema = z.safeExtend(questionBaseSchema, {
   type: z.literal('file'),
 }) satisfies z.ZodMiniType<FileElement>;
 
-const signatureElementSchema = z.extend(questionBaseSchema, {
+const signatureElementSchema = z.safeExtend(questionBaseSchema, {
   type: z.literal('signature'),
 }) satisfies z.ZodMiniType<SignatureElement>;
 
-const booleanElementSchema = z.extend(questionBaseSchema, {
+const booleanElementSchema = z.safeExtend(questionBaseSchema, {
   type: z.literal('boolean'),
 }) satisfies z.ZodMiniType<BooleanElement>;
 
-const dateElementSchema = z.extend(questionBaseSchema, {
+const dateElementSchema = z.safeExtend(questionBaseSchema, {
   type: z.literal('date'),
 }) satisfies z.ZodMiniType<DateElement>;
 
@@ -123,7 +134,7 @@ const timeIntervalSchema = z.strictObject({
   multiplier: z.enum(TIME_INTERVAL_MULTIPLIERS),
 }) satisfies z.ZodMiniType<TimeInterval>;
 
-const timeElementSchema = z.extend(questionBaseSchema, {
+const timeElementSchema = z.safeExtend(questionBaseSchema, {
   type: z.union([z.literal('time'), z.literal('dateTime')]),
   timeInterval: z._default(timeIntervalSchema, { ...DEFAULT_TIME_INTERVAL }),
 }) satisfies z.ZodMiniType<TimeElement>;
@@ -136,13 +147,13 @@ const inputTypeSchema = z.union([
   z.literal('number'),
 ]);
 
-const textElementSchema = z.extend(questionBaseSchema, {
+const textElementSchema = z.safeExtend(questionBaseSchema, {
   ...placeholderableSchema.shape,
   type: z.literal('text'),
   inputType: z.optional(inputTypeSchema),
 }) satisfies z.ZodMiniType<TextElement>;
 
-const longTextElementSchema = z.extend(questionBaseSchema, {
+const longTextElementSchema = z.safeExtend(questionBaseSchema, {
   ...placeholderableSchema.shape,
   type: z.literal('longText'),
   rows: z.optional(z.number()),

@@ -2,7 +2,7 @@
   <div class="sec-title">{{ i18n.t('panel.validation') }}</div>
   <mat-form-field appearance="outline" subscriptSizing="dynamic">
     <mat-select
-      [disabled]="isPending()"
+      [disabled]="controlsDisabled()"
       [placeholder]="i18n.t('panel.addRule')"
       (selectionChange)="addRule($event)"
     >
@@ -19,7 +19,7 @@
           <span class="rule-name">{{ ruleLabel(rule.rule) }}</span>
           <button
             mat-icon-button
-            [disabled]="isPending()"
+            [disabled]="controlsDisabled()"
             [matTooltip]="i18n.t('panel.remove')"
             [attr.aria-label]="i18n.t('panel.remove')"
             (click)="removeRule(rule.id)"
@@ -32,6 +32,7 @@
           <input
             matInput
             [value]="rule.message ?? ''"
+            [disabled]="controlsDisabled()"
             [placeholder]="builtInMessage(rule.rule)"
             (change)="patchRule(rule.id, { message: $event.target.value })"
           />
@@ -45,6 +46,7 @@
               [element]="element()"
               [label]="i18n.t('panel.value')"
               [value]="rule.value"
+              [disabled]="controlsDisabled()"
               (valueChange)="patchRule(rule.id, { value: $event ?? '' })"
             ></fm-question-input-field>
           }
@@ -54,6 +56,7 @@
               <input
                 matInput
                 [value]="str(rule.value)"
+                [disabled]="controlsDisabled()"
                 (change)="patchRule(rule.id, { value: $event.target.value })"
               />
             </mat-form-field>
@@ -65,6 +68,7 @@
                 [element]="element()"
                 [label]="i18n.t('panel.from')"
                 [value]="rule.value"
+                [disabled]="controlsDisabled()"
                 (valueChange)="patchRule(rule.id, { value: $event ?? '' })"
               ></fm-question-input-field>
               <fm-question-input-field
@@ -72,6 +76,7 @@
                 [element]="element()"
                 [label]="i18n.t('panel.to')"
                 [value]="rule.valueTo"
+                [disabled]="controlsDisabled()"
                 (valueChange)="patchRule(rule.id, { valueTo: $event ?? '' })"
               ></fm-question-input-field>
             </div>
@@ -82,6 +87,7 @@
               <input
                 matInput
                 [value]="rule.pattern ?? ''"
+                [disabled]="controlsDisabled()"
                 (change)="patchRule(rule.id, { pattern: $event.target.value })"
               />
             </mat-form-field>
@@ -92,6 +98,7 @@
               kind="date"
               [label]="i18n.t('panel.date')"
               [value]="rule.value"
+              [disabled]="controlsDisabled()"
               (valueChange)="patchRule(rule.id, { value: $event })"
             ></fm-question-input-field>
           }
@@ -101,6 +108,7 @@
               <input
                 matInput
                 [value]="rule.accept ?? ''"
+                [disabled]="controlsDisabled()"
                 (change)="patchRule(rule.id, { accept: $event.target.value })"
               />
             </mat-form-field>
@@ -112,6 +120,7 @@
                 matInput
                 rows="2"
                 [value]="rule.expression ?? ''"
+                [disabled]="controlsDisabled()"
                 (change)="patchRule(rule.id, { expression: $any($event.currentTarget).value })"
               ></textarea>
             </mat-form-field>

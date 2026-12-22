@@ -45,6 +45,7 @@ export class QuestionInputField {
   /** Overrides the control picked from `element`, e.g. `number` for numeric rule bounds. */
   readonly kind = input<ValueKind>();
   readonly value = input<unknown>(null);
+  readonly disabled = input(false);
   readonly label = input<string>();
   /** Accessible name when there is no visible `label`. */
   readonly ariaLabel = input<string>();
@@ -92,6 +93,13 @@ export class QuestionInputField {
   });
 
   constructor() {
+    effect(() => {
+      const disabled = this.disabled();
+      untracked(() => {
+        if (disabled) this.control.disable({ emitEvent: false });
+        else this.control.enable({ emitEvent: false });
+      });
+    });
     effect(() => {
       // The shown value now comes from the store, so an uncommitted typed edit (possibly of
       // another question, after the selection moved) must not be committed later. Tracking the
