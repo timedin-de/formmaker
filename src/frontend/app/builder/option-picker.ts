@@ -20,6 +20,7 @@ export class OptionPicker {
   /** Selected option id(s); non-string entries are ignored. */
   readonly value = input<unknown>(null);
   readonly multiple = input(false, { transform: booleanAttribute });
+  readonly disabled = input(false, { transform: booleanAttribute });
   readonly label = input<string>();
   /** Accessible name when there is no visible `label`. */
   readonly ariaLabel = input<string>();

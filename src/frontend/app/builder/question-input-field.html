@@ -12,6 +12,7 @@
       cdkAutosizeMinRows="1"
       [attr.aria-label]="aria() ?? null"
       [value]="text()"
+      [disabled]="disabled()"
       (change)="emitRaw(raw.value)"
     ></textarea>
     <mat-hint>{{
@@ -25,6 +26,7 @@
         [options]="options()"
         [multiple]="multiple()"
         [value]="value()"
+        [disabled]="disabled()"
         [label]="label()"
         [ariaLabel]="ariaLabel()"
         (valueChange)="emitOption($event)"
@@ -38,6 +40,7 @@
         <mat-select
           [aria-label]="aria() ?? ''"
           [value]="boolValue()"
+          [disabled]="disabled()"
           (valueChange)="emitPicked($event)"
         >
           <mat-option [value]="null">{{ i18n.t('panel.none') }}</mat-option>

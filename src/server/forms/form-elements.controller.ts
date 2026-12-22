@@ -96,6 +96,19 @@ export class FormElementsController {
     );
   }
 
+  /** Makes a question read only, clearing `required` and its validation rules in one save. */
+  @Post(':elementId/readonly')
+  @HttpCode(200)
+  makeReadonly(
+    @CurrentUser() user: User,
+    @Param('formId') formId: string,
+    @Param('elementId') elementId: string,
+  ) {
+    return changeManagedForm(this.repository, formId, user, (item) =>
+      this.formService.makeReadonly(item, elementId),
+    );
+  }
+
   @Delete(':elementId')
   @HttpCode(204)
   async deleteElement(

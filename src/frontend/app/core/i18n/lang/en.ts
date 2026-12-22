@@ -278,6 +278,10 @@ const en = {
   'panel.collapsible': 'Collapsible group',
   'panel.required': 'Required',
   'panel.readOnly': 'Read only',
+  'panel.readonlyConfirmTitle': 'Make question read only?',
+  'panel.readonlyConfirmText':
+    'Making this question read only permanently deletes its validation rules and clears Required. This cannot be undone.',
+  'panel.readonlyConfirmLabel': 'Make read only',
   'panel.width': 'Width',
   'panel.options': 'Options',
   'panel.optionLabel': 'Label',
