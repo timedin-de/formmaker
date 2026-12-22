@@ -1,11 +1,18 @@
 import type { FieldValue } from '@shared/model/values.model';
 import { compileRegex } from '../regex';
+import { timeOfWallClock, wallClock } from '../wall-clock';
 import type { Expr, ExprValue, Primitive } from './ast';
 import { collectReferences, parse } from './parser';
 
 export type EvalContext = Readonly<Record<string, FieldValue>>;
 
-type ExprFunction = (...args: ExprValue[]) => ExprValue | string[] | number[];
+/** What functions know besides their arguments, as `this`. */
+interface FunctionScope {
+  /** IANA zone of local dates and times, by default that of this process. */
+  timeZone?: string;
+}
+
+type ExprFunction = (this: FunctionScope, ...args: ExprValue[]) => ExprValue | string[] | number[];
 
 type FunctionLibrary = Record<string, ExprFunction>;
 
@@ -94,17 +101,22 @@ export const DEFAULT_FUNCTIONS: FunctionLibrary = {
 
   // -- dates ---------------------------------------------------------------------
   now: () => new Date().toISOString(),
-  dateDiff: (a, b) => {
-    const da = parseDate(a);
-    const db = parseDate(b);
-    if (da === null || db === null) return null;
-    return Math.round((db.getTime() - da.getTime()) / 86400000);
-  },
-  yearsBetween: (a, b) => {
-    const da = parseDate(a);
-    const db = parseDate(b);
-    if (da === null || db === null) return null;
-    return db.getFullYear() - da.getFullYear();
+  /** Completed units (see `CALENDAR_UNITS` and `ELAPSED_UNITS`) from `a` to `b`, negative when `b` is earlier. */
+  dateDiff(a, b, unit = 'days') {
+    // The singular works as well: `year` is `years`.
+    const name = String(unit).replace(/s?$/, 's');
+    const isElapsed = Object.hasOwn(ELAPSED_UNITS, name);
+    if (!isElapsed && !Object.hasOwn(CALENDAR_UNITS, name))
+      throw new Error(`Unknown date unit '${unit}'`);
+    const parseAs = isElapsed ? parseTime : parseWallClock;
+    const from = parseAs(a, this.timeZone);
+    const to = parseAs(b, this.timeZone);
+    if (from === null || to === null) return null;
+    const diff = isElapsed
+      ? (to - from) / ELAPSED_UNITS[name]
+      : CALENDAR_UNITS[name](new Date(from), new Date(to));
+    // `|| 0` turns -0 into 0.
+    return Math.trunc(diff) || 0;
   },
 
   // -- validation-oriented (used by validators) -----------------------------------
@@ -154,10 +166,70 @@ function toNumber(value: unknown): number | null {
   return null;
 }
 
-function parseDate(value: Primitive | Primitive[]): Date | null {
-  if (value == null) return null;
-  const date = new Date(value as string | number | Date);
-  return Number.isNaN(date.getTime()) ? null : date;
+/** A date, by itself or with a time but no zone. */
+const LOCAL_DATE = /^(\d{4}-\d{2}-\d{2})(?:[T ](\d{2}:\d{2}(?::\d{2}(?:\.\d+)?)?))?$/;
+
+/** A date with a time and a zone, as `now()` gives it. */
+const ZONED_DATE = /^\d{4}-\d{2}-\d{2}T\d{2}:\d{2}(?::\d{2}(?:\.\d+)?)?(?:Z|[+-]\d{2}:\d{2})$/;
+
+/**
+ * The clock time of a local date as if it were UTC, so its day stays as written even where a
+ * clock change skips it. A date without a time is its midnight. Null for anything else.
+ */
+function localWallClock(value: ExprValue): number | null {
+  const match = typeof value === 'string' && LOCAL_DATE.exec(value.trim());
+  return match ? validTime(Date.parse(`${match[1]}T${match[2] ?? '00:00'}Z`)) : null;
+}
+
+/** The clock time of a date in `timeZone` as if it were UTC, for calendar units. */
+function parseWallClock(value: ExprValue, timeZone?: string): number | null {
+  const local = localWallClock(value);
+  if (local !== null) return local;
+  const time = parseTime(value, timeZone);
+  return time === null ? null : validTime(Date.parse(`${wallClock(time, timeZone)}Z`));
+}
+
+/**
+ * The point in time of a date, a local one taken in `timeZone`, for elapsed units. Other text
+ * than ISO dates is null: `Date` would read it in the zone of this process.
+ */
+function parseTime(value: ExprValue, timeZone?: string): number | null {
+  if (typeof value === 'number') return validTime(new Date(value).getTime());
+  const local = localWallClock(value);
+  if (local !== null) return validTime(timeOfWallClock(local, timeZone));
+  const zoned = typeof value === 'string' && ZONED_DATE.exec(value.trim());
+  return zoned ? validTime(Date.parse(zoned[0])) : null;
+}
+
+function validTime(time: number): number | null {
+  return Number.isNaN(time) ? null : time;
+}
+
+/** The units of `dateDiff` that are elapsed time, in milliseconds. */
+const ELAPSED_UNITS: Record<string, number> = { hours: 3_600_000, minutes: 60_000 };
+
+/**
+ * The units of `dateDiff` that compare local calendar days, whatever the time of day, with
+ * fractions where a unit is not complete. They take clock times as if they were UTC.
+ */
+const CALENDAR_UNITS: Record<string, (from: Date, to: Date) => number> = {
+  years: (from, to) => monthsBetween(from, to) / 12,
+  months: monthsBetween,
+  weeks: (from, to) => daysBetween(from, to) / 7,
+  days: daysBetween,
+};
+
+/** Completed months: one is complete once its day of the month is reached again. */
+function monthsBetween(from: Date, to: Date): number {
+  if (to < from) return -monthsBetween(to, from);
+  const months =
+    (to.getUTCFullYear() - from.getUTCFullYear()) * 12 + (to.getUTCMonth() - from.getUTCMonth());
+  return to.getUTCDate() < from.getUTCDate() ? months - 1 : months;
+}
+
+function daysBetween(from: Date, to: Date): number {
+  const day = (date: Date) => Math.floor(date.getTime() / 86_400_000);
+  return day(to) - day(from);
 }
 
 /** Maps a FieldValue (which may hold objects) onto engine-safe primitives/arrays. */
@@ -200,7 +272,8 @@ const EPS = 1e-10;
 class ExpressionEvaluator {
   constructor(
     private readonly context: EvalContext,
-    private readonly functions: FunctionLibrary = DEFAULT_FUNCTIONS,
+    private readonly scope: FunctionScope,
+    private readonly functions: FunctionLibrary,
   ) {}
 
   evaluate(expr: Expr): ExprValue {
@@ -234,7 +307,7 @@ class ExpressionEvaluator {
     const fn = Object.hasOwn(this.functions, name) ? this.functions[name] : undefined;
     if (!fn) throw new Error(`Unknown function '${name}'`);
     const args = expr.args.map((a) => this.evaluate(a));
-    return fn(...args) as ExprValue;
+    return fn.apply(this.scope, args) as ExprValue;
   }
 
   private evaluateBinary(expr: Extract<Expr, { type: 'binary' }>): ExprValue {
@@ -354,13 +427,15 @@ function parseCached(src: string): Expr {
 /**
  * Parse + evaluate an expression against a values context.
  * Throws on syntax errors; resolves unknown identifiers to null.
+ * Local dates are those of the IANA `timeZone`, by default the zone of this process.
  */
 export function evalExpression(
   src: string,
   context: EvalContext,
+  timeZone?: string,
   functions: FunctionLibrary = DEFAULT_FUNCTIONS,
 ): ExprValue {
-  return new ExpressionEvaluator(context, functions).evaluate(parseCached(src));
+  return new ExpressionEvaluator(context, { timeZone }, functions).evaluate(parseCached(src));
 }
 
 /** List the field ids referenced by an expression string. */
