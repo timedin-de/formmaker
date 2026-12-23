@@ -107,6 +107,8 @@ const de: typeof en = {
   'results.pdf': 'PDF',
   'results.clear': 'Leeren',
   'results.noSubmissions': 'Noch keine Einreichungen für dieses Formular.',
+  'results.loadFailed': 'Die Einreichungen konnten nicht geladen werden',
+  'results.deleteFailed': 'Das Löschen ist fehlgeschlagen',
   'results.fillItOut': 'Ausfüllen',
   'results.submissionDeleted': 'Einreichung gelöscht',
   'results.allCleared': 'Alle Einreichungen gelöscht',

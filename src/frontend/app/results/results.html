@@ -13,7 +13,11 @@
   </div>
   <span class="spacer"></span>
   @for (ch of channels; track ch.id) {
-    <button mat-button (click)="runChannel(ch)" [disabled]="submissions().length === 0">
+    <button
+      mat-button
+      (click)="runChannel(ch)"
+      [disabled]="submissions().length === 0 || isPending()"
+    >
       <mat-icon [svgIcon]="ch.icon"></mat-icon>
       <span class="btn-label">{{ i18n.t(ch.labelKey) }}</span>
     </button>
@@ -22,7 +26,7 @@
     mat-button
     color="warn"
     (click)="confirming.set({ kind: 'all' })"
-    [disabled]="submissions().length === 0"
+    [disabled]="submissions().length === 0 || isPending()"
   >
     <mat-icon svgIcon="delete_sweep"></mat-icon>
     <span class="btn-label">{{ i18n.t('results.clear') }}</span>
@@ -71,6 +75,7 @@
               [matTooltip]="i18n.t('results.deleteOne')"
               [attr.aria-label]="i18n.t('results.deleteOne')"
               (click)="confirming.set({ kind: 'one', submission: sub })"
+              [disabled]="isPending()"
             >
               <mat-icon svgIcon="delete_outline"></mat-icon>
             </button>
