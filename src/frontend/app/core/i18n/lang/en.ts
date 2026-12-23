@@ -102,6 +102,8 @@ const en = {
   'results.pdf': 'PDF',
   'results.clear': 'Clear',
   'results.noSubmissions': 'No submissions yet for this form.',
+  'results.loadFailed': 'The submissions could not be loaded',
+  'results.deleteFailed': 'The deletion failed',
   'results.fillItOut': 'Fill it out',
   'results.submissionDeleted': 'Submission deleted',
   'results.allCleared': 'All submissions cleared',
