@@ -12,6 +12,7 @@ import {
   loginApi,
   makeForm,
   seedField,
+  shortenFirstPage,
   storedValues,
   uniqueName,
   uuid,
@@ -423,6 +424,23 @@ test.describe('accessibility', () => {
       await login(page);
       await page.goto(`/results/${formId}`);
       await expect(page.locator('.submission-card')).toHaveCount(2);
+      await expectNoViolations(page);
+    });
+
+    test('with more submissions to load', async ({ page }) => {
+      for (const name of ['Jane Doe', 'John Roe'])
+        await addSubmission(session, formId, storedValues(exampleValues(name), ids));
+      await shortenFirstPage(page, formId);
+      await login(page);
+      await page.goto(`/results/${formId}`);
+      const more = page.getByRole('button', { name: 'Load more' });
+      await expect(more).toBeEnabled();
+      await expectNoViolations(page);
+
+      // While the next page loads.
+      await page.route('**/submissions?cursor=*', () => undefined);
+      await more.click();
+      await expect(more).toBeDisabled();
       await expectNoViolations(page);
     });
 

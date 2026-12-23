@@ -159,6 +159,19 @@ export async function countSubmissions(session: ApiSession, formId: string): Pro
   return (await submissionsPage(session, formId)).total;
 }
 
+/**
+ * Makes the results page get only the newest submission at first, so it offers to load more
+ * without a form with a full page of them.
+ */
+export async function shortenFirstPage(page: Page, formId: string): Promise<void> {
+  const url = `/api/forms/${formId}/submissions`;
+  await page.route(`**${url}`, (route) =>
+    route.request().method() === 'GET'
+      ? route.continue({ url: `${route.request().url()}?limit=1` })
+      : route.continue(),
+  );
+}
+
 /** An element of a stored form; type-specific props stay `unknown` unless typed below. */
 export interface StoredElement {
   id: string;
