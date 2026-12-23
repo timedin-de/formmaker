@@ -9,6 +9,7 @@ import {
   Param,
   Patch,
   Post,
+  Query,
   Res,
   StreamableFile,
   UnprocessableEntityException,
@@ -22,6 +23,8 @@ import {
   newFormSchema,
   stripFormOwnership,
   submissionCreateSchema,
+  type SubmissionsQuery,
+  submissionsQuerySchema,
   type UpdateFormRequest,
   updateFormSchema,
 } from '@shared/schemas';
@@ -117,11 +120,16 @@ export class FormsController {
     await this.repository.deleteForm(item.form.id);
   }
 
+  /** One page of the form's submissions, newest first. */
   @Get(':id/submissions')
   @UseGuards(AuthGuard)
-  async getSubmissions(@CurrentUser() user: User, @Param('id') id: string) {
+  async getSubmissions(
+    @CurrentUser() user: User,
+    @Param('id') id: string,
+    @Query(new ZodValidationPipe(submissionsQuerySchema)) query: SubmissionsQuery,
+  ) {
     const item = await managedForm(this.repository, id, user);
-    return this.repository.submissions(item.form.id);
+    return this.repository.submissions(item.form.id, query);
   }
 
   /** The content of an uploaded file, always as a download: respondents choose what it holds. */

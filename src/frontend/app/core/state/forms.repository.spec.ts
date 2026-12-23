@@ -1,9 +1,15 @@
 import { TestBed } from '@angular/core/testing';
 import { FORM_SCHEMA_VERSION } from '@shared/model';
 import type { FormDefinition, FormWithOwner } from '@shared/model/form.model';
+import type { Submission } from '@shared/model/submission.model';
 import { formDefinitionSchema } from '@shared/schemas/form';
 import { beforeEach, describe, expect, it, vi } from 'vitest';
-import { FORM_CACHE_PREFIX, FORMS_CACHE_KEY, writeCache } from './api-cache';
+import {
+  FORM_CACHE_PREFIX,
+  FORMS_CACHE_KEY,
+  SUBMISSIONS_CACHE_PREFIX,
+  writeCache,
+} from './api-cache';
 import { ApiClient } from './api-client';
 import { ApiError } from './api-error';
 import { FormsRepository } from './forms.repository';
@@ -137,6 +143,61 @@ describe('FormsRepository getForm', () => {
 
     expect(request).toHaveBeenCalledTimes(1);
     expect(localStorage.getItem(key)).toContain('Current');
+  });
+});
+
+describe('FormsRepository submissions', () => {
+  const request = vi.fn();
+  const url = '/api/forms/f1/submissions';
+  let repo: FormsRepository;
+
+  beforeEach(() => {
+    localStorage.clear();
+    request.mockReset();
+    TestBed.configureTestingModule({ providers: [{ provide: ApiClient, useValue: { request } }] });
+    repo = TestBed.inject(FormsRepository);
+  });
+
+  const submission = (id: string): Submission => ({
+    id,
+    formId: 'f1',
+    submittedAt: '2026-01-01T00:00:00.000Z',
+    durationMs: 1,
+    values: {},
+  });
+  const urls = () => request.mock.calls.map((call) => call[1] as string);
+
+  it('caches the first page only', async () => {
+    const first = { items: [submission('s2')], next: 'time,s2', total: 2 };
+    const second = { items: [submission('s1')], total: 2 };
+    request.mockResolvedValueOnce(first).mockResolvedValueOnce(second);
+
+    await repo.submissionsPage('f1');
+    await expect(repo.submissionsPage('f1', first.next)).resolves.toEqual(second);
+    await expect(repo.submissionsPage('f1')).resolves.toEqual(first);
+
+    expect(urls()).toEqual([url, `${url}?cursor=time%2Cs2`]);
+  });
+
+  it('loads all submissions page by page without caching them', async () => {
+    request
+      .mockResolvedValueOnce({ items: [submission('s2')], next: 'time,s2', total: 2 })
+      .mockResolvedValueOnce({ items: [submission('s1')], total: 2 });
+
+    const all = await repo.allSubmissions('f1');
+
+    expect(all.map((s) => s.id)).toEqual(['s2', 's1']);
+    expect(urls()).toEqual([`${url}?limit=500`, `${url}?limit=500&cursor=time%2Cs2`]);
+    expect(localStorage.length).toBe(0);
+  });
+
+  it('counts the submissions on the server despite a cached page', async () => {
+    writeCache(SUBMISSIONS_CACHE_PREFIX + 'f1', { items: [], total: 0 });
+    request.mockResolvedValue({ items: [submission('s1')], next: 'time,s1', total: 7 });
+
+    await expect(repo.submissionCount('f1')).resolves.toBe(7);
+
+    expect(urls()).toEqual([`${url}?limit=1`]);
   });
 });
 

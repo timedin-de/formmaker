@@ -69,7 +69,7 @@ export class Results extends PendingActions {
   private async load(id: string): Promise<void> {
     const [form, submissions] = await Promise.all([
       this.repo.getForm(id),
-      this.repo.submissionsFor(id),
+      this.repo.allSubmissions(id),
     ]);
     this.form.set(form);
     this.submissions.set(submissions);
@@ -145,7 +145,7 @@ export class Results extends PendingActions {
     if (!formId) return;
     await this.whilePending(async () => {
       await this.repo.deleteSubmission(formId, id);
-      this.submissions.set(await this.repo.submissionsFor(formId));
+      this.submissions.set(await this.repo.allSubmissions(formId));
       this.notifier.ok('results.submissionDeleted');
     }, 'results.deleteFailed');
   }
@@ -155,7 +155,7 @@ export class Results extends PendingActions {
     if (!formId) return;
     await this.whilePending(async () => {
       await this.repo.clearSubmissions(formId);
-      this.submissions.set(await this.repo.submissionsFor(formId));
+      this.submissions.set(await this.repo.allSubmissions(formId));
       this.notifier.ok('results.allCleared');
     }, 'results.deleteFailed');
   }

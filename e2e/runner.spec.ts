@@ -54,11 +54,7 @@ test('fills a multi-page form from its public share link and stores the submissi
   await expect(page.getByRole('heading', { name: 'Thank you!' })).toBeVisible();
 
   // The submission landed on the server.
-  const res = await session.request.get(`/api/forms/${formId}/submissions`, {
-    headers: { Authorization: `Bearer ${session.token}` },
-  });
-  expect(res.ok()).toBeTruthy();
-  const subs = (await res.json()) as { values: Record<string, unknown> }[];
+  const subs = await getSubmissions(session, formId);
   expect(subs).toHaveLength(1);
   expect(subs[0].values).toMatchObject(
     storedValues({ [nameId]: 'Grace Hopper', [ageId]: 42 }, ids),
@@ -141,13 +137,7 @@ test('submits when a required field is hidden by a condition', async ({ page, re
   await expect(page.getByRole('heading', { name: 'Thank you!' })).toBeVisible();
   await expect(page.getByLabel('Extra info')).toHaveCount(0);
 
-  const res = await session.request.get<{ values: Record<string, unknown> }[]>(
-    `/api/forms/${formId}/submissions`,
-    {
-      headers: { Authorization: `Bearer ${session.token}` },
-    },
-  );
-  const subs = await res.json();
+  const subs = await getSubmissions(session, formId);
   expect(subs).toHaveLength(1);
   expect(subs[0].values).toMatchObject({ [ids[nameId]]: 'Ada Lovelace' });
   expect(subs[0].values).not.toHaveProperty(ids[conditionalId]);
@@ -476,13 +466,7 @@ test('submits a form mixing display-only elements with every question type', asy
   await expect(page.getByRole('heading', { name: 'Thank you!' })).toBeVisible();
 
   // Only questions are stored; display-only elements never carry a value.
-  const res = await session.request.get<{ values: Record<string, unknown> }[]>(
-    `/api/forms/${formId}/submissions`,
-    {
-      headers: { Authorization: `Bearer ${session.token}` },
-    },
-  );
-  const subs = await res.json();
+  const subs = await getSubmissions(session, formId);
   expect(subs).toHaveLength(1);
   expect(subs[0].values).toMatchObject({ [ids[nameId]]: 'Ada Lovelace' });
   for (const id of displayIds) expect(subs[0].values).not.toHaveProperty(ids[id]);
@@ -560,10 +544,7 @@ test('picks a scale value from its radio group', async ({ page, request }) => {
 
   await page.getByRole('button', { name: 'Submit' }).click();
   await expect(page.getByRole('heading', { name: 'Thank you!' })).toBeVisible();
-  const res = await session.request.get(`/api/forms/${formId}/submissions`, {
-    headers: { Authorization: `Bearer ${session.token}` },
-  });
-  const subs = (await res.json()) as { values: Record<string, unknown> }[];
+  const subs = await getSubmissions(session, formId);
   expect(subs[0].values).toMatchObject({ [ids[scaleId]]: 8 });
 
   await deleteForm(session, formId);
