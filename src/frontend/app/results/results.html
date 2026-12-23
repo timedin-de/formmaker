@@ -9,15 +9,11 @@
   </button>
   <div class="info">
     <span class="name">{{ form()?.name ?? i18n.t('results.title') }}</span>
-    <span class="muted">{{ i18n.t('results.submissions', { n: submissions().length }) }}</span>
+    <span class="muted">{{ i18n.t('results.submissions', { n: total() }) }}</span>
   </div>
   <span class="spacer"></span>
   @for (ch of channels; track ch.id) {
-    <button
-      mat-button
-      (click)="runChannel(ch)"
-      [disabled]="submissions().length === 0 || isPending()"
-    >
+    <button mat-button (click)="runChannel(ch)" [disabled]="total() === 0 || isPending()">
       <mat-icon [svgIcon]="ch.icon"></mat-icon>
       <span class="btn-label">{{ i18n.t(ch.labelKey) }}</span>
     </button>
@@ -26,7 +22,7 @@
     mat-button
     color="warn"
     (click)="confirming.set({ kind: 'all' })"
-    [disabled]="submissions().length === 0 || isPending()"
+    [disabled]="total() === 0 || isPending()"
   >
     <mat-icon svgIcon="delete_sweep"></mat-icon>
     <span class="btn-label">{{ i18n.t('results.clear') }}</span>
@@ -36,7 +32,7 @@
   @case ('all') {
     <fm-confirm-dialog
       [title]="i18n.t('results.clearTitle')"
-      [message]="i18n.t('results.clearText', { n: submissions().length })"
+      [message]="i18n.t('results.clearText', { n: total() })"
       [confirmLabel]="i18n.t('results.clearConfirm')"
       [confirmWord]="i18n.t('confirm.word')"
       (closed)="answerConfirm($event)"
@@ -54,7 +50,7 @@
 <div class="body">
   <h1>{{ i18n.t('results.title') }}</h1>
 
-  @if (submissions().length === 0) {
+  @if (total() === 0) {
     <div class="empty">
       <mat-icon svgIcon="quiz"></mat-icon>
       <p>{{ i18n.t('results.noSubmissions') }}</p>
@@ -114,5 +110,20 @@
         </mat-card>
       }
     </div>
+    @if (next() !== undefined) {
+      <div class="more">
+        <span class="muted">{{
+          i18n.t('results.loaded', { n: submissions().length, total: total() })
+        }}</span>
+        <button
+          mat-stroked-button
+          (click)="loadMore()"
+          [disabled]="isPending()"
+          disabledInteractive
+        >
+          {{ i18n.t('results.loadMore') }}
+        </button>
+      </div>
+    }
   }
 </div>

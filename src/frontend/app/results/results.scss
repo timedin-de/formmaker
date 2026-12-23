@@ -68,6 +68,13 @@
   flex-direction: column;
   gap: 12px;
 }
+.more {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 12px;
+  padding-top: 24px;
+}
 .submission-card {
   border: 1px solid var(--mat-sys-outline-variant);
   border-radius: 16px;
