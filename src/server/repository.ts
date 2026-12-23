@@ -9,11 +9,7 @@ import {
 import type { Submission } from '../shared/model/submission.model.js';
 import type { UserRole } from '../shared/model/user.model.js';
 import { publicUser } from './auth/auth-helper.js';
-import {
-  formDefinitionSchema,
-  stripFormOwnership,
-  submissionSchema,
-} from '../shared/schemas/index.js';
+import { formDefinitionSchema, stripFormOwnership } from '../shared/schemas/index.js';
 import { FormEntity, SubmissionEntity, type FormEntityModel } from './entities/form.js';
 import { SessionEntity, UserEntity, type UserEntityModel } from './entities/user.js';
 import {
@@ -221,13 +217,17 @@ export class Repository {
     });
   }
 
+  /**
+   * The submissions of a form, newest first. The documents were validated when they were
+   * stored, so they are not validated again.
+   */
   async submissions(formId: string): Promise<Submission[]> {
     const rows = await this.source.getRepository(SubmissionEntity).find({
       where: { formId },
       order: { submittedAt: 'DESC' },
     });
 
-    return rows.map((row) => submissionSchema.parse(JSON.parse(row.document)));
+    return rows.map((row) => JSON.parse(row.document) as Submission);
   }
 
   /** Stores a submission together with the content of its `files`. */
