@@ -1,5 +1,6 @@
 import { ConflictException } from '@nestjs/common';
 import { createPage, FORM_SCHEMA_VERSION, type FormDefinition } from '@shared/model';
+import { submissionsQuerySchema } from '@shared/schemas';
 import { DataSource } from 'typeorm';
 import { afterEach, beforeEach, describe, expect, it } from 'vitest';
 import { FormEntity, SubmissionEntity } from './entities/form.js';
@@ -111,6 +112,63 @@ describe('Repository form loading', () => {
 
     expect((await repository.form('f1'))?.form.status).toBe('draft');
     expect((await repository.ownedForm('f1'))?.status).toBe('draft');
+  });
+});
+
+describe('Repository.submissions', () => {
+  let ds: DataSource;
+  let repository: Repository;
+
+  const add = (id: string, submittedAt: string, formId = 'f1') =>
+    repository.addSubmission({ id, formId, submittedAt, durationMs: 0, values: {} });
+
+  /** The ids on the page of two after `next`, and the cursor of the one after that. */
+  const page = async (next?: string) => {
+    const query = submissionsQuerySchema.parse({ limit: '2', cursor: next });
+    const result = await repository.submissions('f1', query);
+    return { ids: result.items.map((s) => s.id), next: result.next, total: result.total };
+  };
+
+  beforeEach(async () => {
+    ds = await openDb();
+    repository = new Repository(ds);
+    await repository.saveForm('u1', form);
+    await repository.saveForm('u1', { ...form, id: 'f2' });
+    await add('other', '2026-01-02T00:00:00.000Z', 'f2');
+  });
+
+  afterEach(async () => {
+    await ds.destroy();
+  });
+
+  it('pages newest first, also through submissions of the same time', async () => {
+    await add('old', '2026-01-01T00:00:00.000Z');
+    for (const id of ['b', 'c', 'a']) await add(id, '2026-01-02T00:00:00.000Z');
+    await add('new', '2026-01-03T00:00:00.000Z');
+
+    const first = await page();
+    const second = await page(first.next);
+    const third = await page(second.next);
+
+    expect([first.ids, second.ids, third.ids]).toEqual([['new', 'c'], ['b', 'a'], ['old']]);
+    expect(third.next).toBeUndefined();
+    expect(first.total).toBe(5);
+  });
+
+  it('continues in place after submissions were added and the last listed one deleted', async () => {
+    for (const day of [1, 2, 3]) await add(`s${day}`, `2026-01-0${day}T00:00:00.000Z`);
+    const first = await page();
+    await add('s4', '2026-01-04T00:00:00.000Z');
+    await repository.deleteSubmission('f1', 's2');
+
+    expect(first.ids).toEqual(['s3', 's2']);
+    expect(await page(first.next)).toEqual({ ids: ['s1'], next: undefined, total: 3 });
+  });
+
+  it('gives no next page when the last one is full', async () => {
+    for (const day of [1, 2]) await add(`s${day}`, `2026-01-0${day}T00:00:00.000Z`);
+
+    expect(await page()).toEqual({ ids: ['s2', 's1'], next: undefined, total: 2 });
   });
 });
 

@@ -91,7 +91,7 @@ describe('LandingComponent actions', () => {
   const open = vi.fn();
   const listForms = vi.fn();
   const deleteForm = vi.fn();
-  const submissionsFor = vi.fn();
+  const submissionCount = vi.fn();
   const onImport = vi.fn();
   const importJson = vi.fn();
   const newForm = vi.fn();
@@ -101,7 +101,7 @@ describe('LandingComponent actions', () => {
   beforeEach(async () => {
     open.mockReset();
     deleteForm.mockReset();
-    submissionsFor.mockReset();
+    submissionCount.mockReset();
     onImport.mockReset();
     importJson.mockReset();
     newForm.mockReset();
@@ -117,7 +117,7 @@ describe('LandingComponent actions', () => {
             init: () => Promise.resolve(),
             listForms,
             deleteForm,
-            submissionsFor,
+            submissionCount,
             newForm,
           },
         },
@@ -313,9 +313,9 @@ describe('LandingComponent actions', () => {
   });
 
   it('remove asks first, naming the submissions that go with the form', async () => {
-    submissionsFor.mockResolvedValue([{}, {}, {}]);
+    submissionCount.mockResolvedValue(3);
     await component.remove(makeForm());
-    expect(submissionsFor).toHaveBeenCalledWith('1', { fresh: true });
+    expect(submissionCount).toHaveBeenCalledWith('1');
     expect(deleteForm).not.toHaveBeenCalled();
     expect(component['pendingDelete']()).toMatchObject({
       message: i18n.t('landing.deleteText', { name: 'Demo', n: 3 }),
@@ -324,13 +324,13 @@ describe('LandingComponent actions', () => {
   });
 
   it('remove needs no typed word for a form without submissions', async () => {
-    submissionsFor.mockResolvedValue([]);
+    submissionCount.mockResolvedValue(0);
     await component.remove(makeForm());
     expect(component['pendingDelete']()?.word).toBeUndefined();
   });
 
   it('remove still asks, with the typed word, when the submissions cannot be counted', async () => {
-    submissionsFor.mockRejectedValue(new Error('offline'));
+    submissionCount.mockRejectedValue(new Error('offline'));
     await component.remove(makeForm());
     expect(component['pendingDelete']()).toMatchObject({
       message: i18n.t('landing.deleteTextUnknown', { name: 'Demo' }),
@@ -339,20 +339,20 @@ describe('LandingComponent actions', () => {
   });
 
   it('remove ignores further delete clicks while it is still counting', async () => {
-    let resolveCount: (list: unknown[]) => void = () => undefined;
-    submissionsFor.mockReturnValueOnce(new Promise((resolve) => (resolveCount = resolve)));
+    let resolveCount: (count: number) => void = () => undefined;
+    submissionCount.mockReturnValueOnce(new Promise((resolve) => (resolveCount = resolve)));
     const first = component.remove(makeForm());
     expect(component['countingForDelete']()).toBe(true);
     await component.remove({ ...makeForm(), id: '2' });
-    expect(submissionsFor).toHaveBeenCalledTimes(1);
-    resolveCount([]);
+    expect(submissionCount).toHaveBeenCalledTimes(1);
+    resolveCount(0);
     await first;
     expect(component['countingForDelete']()).toBe(false);
     expect(component['pendingDelete']()?.form.id).toBe('1');
   });
 
   it('a canceled delete keeps the form', async () => {
-    submissionsFor.mockResolvedValue([]);
+    submissionCount.mockResolvedValue(0);
     await component.remove(makeForm());
     await component.confirmRemove(false);
     expect(component['pendingDelete']()).toBeNull();
@@ -361,7 +361,7 @@ describe('LandingComponent actions', () => {
   });
 
   it('a confirmed delete deletes then refreshes', async () => {
-    submissionsFor.mockResolvedValue([]);
+    submissionCount.mockResolvedValue(0);
     await component.remove(makeForm());
     await component.confirmRemove(true);
     expect(component['pendingDelete']()).toBeNull();

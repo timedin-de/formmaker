@@ -27,3 +27,12 @@ export interface Submission {
   durationMs: number;
   values: Record<ElementId, StoredFieldValue>;
 }
+
+/** Some of a form's submissions, newest first. */
+export interface SubmissionsPage {
+  items: Submission[];
+  /** The `cursor` of the following page; absent on the last one. */
+  next?: string;
+  /** How many submissions the form has on all pages. */
+  total: number;
+}
