@@ -16,6 +16,9 @@ import type en from './lang/en';
 
 const STORAGE_KEY = 'formmaker.lang';
 
+/** `{name}` or `{name|one|other}` */
+const PLACEHOLDER = /\{(\w+)(?:\|([^|{}]*)\|([^|{}]*))?\}/g;
+
 export const SUPPORTED_LANGS: { code: Lang; label: string }[] = [
   { code: 'en', label: 'English' },
   { code: 'de', label: 'Deutsch' },
@@ -53,12 +56,18 @@ export class I18nService {
     return this.setLang(this.current(), false);
   }
 
-  /** Reactive translate: reads the dictionary signal so template calls re-render on switch. */
+  /**
+   * Reactive translate: reads the dictionary signal so template calls re-render on switch.
+   * `{n}` inserts a param, `{n|page|pages}` picks the singular or plural form for it.
+   */
   t(key: TranslationKey, params?: Record<string, string | number>): string {
     const text = this.dict()[key] ?? key;
     if (!params) return text;
-    return text.replace(/\{(\w+)\}/g, (match, name) => {
-      return name in (params as object) ? String(params[name as keyof typeof params]) : match;
+    return text.replace(PLACEHOLDER, (match, name: string, one?: string, other?: string) => {
+      if (!(name in params)) return match;
+      const value = params[name];
+      if (one === undefined || other === undefined) return String(value);
+      return new Intl.PluralRules(this.lang()).select(Number(value)) === 'one' ? one : other;
     });
   }
   error(error?: ValidationErrors | null) {

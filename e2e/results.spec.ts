@@ -91,7 +91,7 @@ test('clears all submissions only after typing the confirm word', async ({ page 
 
   await page.getByRole('button', { name: 'Clear' }).click();
   const dialog = page.getByRole('alertdialog', { name: 'Delete all submissions?' });
-  await expect(dialog).toContainText('All 2 submission(s)');
+  await expect(dialog).toContainText('2 submissions of this form');
   await expect(dialog.getByRole('button', { name: 'Cancel' })).toBeFocused();
 
   await page.keyboard.press('Escape');

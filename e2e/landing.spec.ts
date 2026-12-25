@@ -122,7 +122,7 @@ test('deletes a form without submissions only after confirming', async ({ page, 
   await clickDelete(card);
 
   const dialog = page.getByRole('alertdialog', { name: 'Delete form?' });
-  await expect(dialog).toContainText('its 0 submission(s)');
+  await expect(dialog).toContainText('its 0 submissions');
   await expect(dialog.getByRole('button', { name: 'Cancel' })).toBeFocused();
   await expect(dialog.getByRole('textbox')).toHaveCount(0);
 
@@ -158,7 +158,7 @@ test('deleting a form with submissions needs the confirm word', async ({ page, r
     await clickDelete(card);
 
     const dialog = page.getByRole('alertdialog', { name: 'Delete form?' });
-    await expect(dialog).toContainText('its 2 submission(s)');
+    await expect(dialog).toContainText('its 2 submissions');
     const confirm = dialog.getByRole('button', { name: 'Delete form' });
     await expect(confirm).toBeDisabled();
     await dialog.getByLabel('Type "DELETE" to confirm').fill('DELETE');

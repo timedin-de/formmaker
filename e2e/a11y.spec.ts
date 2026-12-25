@@ -407,7 +407,7 @@ test.describe('accessibility', () => {
     test('without submissions', async ({ page }) => {
       await login(page);
       await page.goto(`/results/${formId}`);
-      await expect(page.getByText('0 submission(s)')).toBeVisible();
+      await expect(page.getByText('0 submissions')).toBeVisible();
       await expectNoViolations(page);
     });
 
