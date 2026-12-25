@@ -1,6 +1,6 @@
 import type { ElementDefinition } from '@shared/model/form.model';
 import type { FieldValue } from '@shared/model/values.model';
-import { describe, expect, it } from 'vitest';
+import { afterEach, describe, expect, it, vi } from 'vitest';
 import {
   choiceValueFromLabels,
   interpolateTemplate,
@@ -15,6 +15,8 @@ const values: Record<string, FieldValue> = {
   amount: 49.99,
   discount: 0.1,
 };
+
+afterEach(() => vi.unstubAllEnvs());
 
 describe('interpolateTemplate', () => {
   it('returns plain text unchanged', () => {
@@ -44,6 +46,16 @@ describe('interpolateTemplate', () => {
     const v: Record<string, FieldValue> = { q_ok: true };
     expect(interpolateTemplate('{{q_ok | title}}', v)).toBe('Yes');
   });
+
+  it.each(['America/Los_Angeles', 'UTC', 'Asia/Tokyo'])(
+    'shows the answered day with the date filter in %s',
+    (timeZone) => {
+      vi.stubEnv('TZ', timeZone);
+      for (const day of ['2026-12-20', '2026-12-20T00:30', '2026-12-20T23:30']) {
+        expect(interpolateTemplate('{{day | date}}', { day })).toBe('Dec 20, 2026');
+      }
+    },
+  );
 });
 
 describe('templateValues', () => {
