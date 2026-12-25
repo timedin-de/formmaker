@@ -10,13 +10,13 @@ export interface SubmissionCreate {
 }
 
 /**
- * Facts the client reports about the respondent, as given, unverified. For now only how
- * readonly answers were shown, which the server computes again; not stored yet.
+ * Facts the client reports about the respondent, as given, unverified. For now only what the
+ * server needs to compute readonly answers and check rules as the runner did; not stored yet.
  */
 export interface ClientData {
   /** UI language, of copies into text questions. */
   lang?: Lang;
-  /** IANA time zone, such as `Europe/Berlin`, of date-time defaults like `now()`. */
+  /** IANA time zone, such as `Europe/Berlin`, of defaults like `now()` and of `dateDiff`. */
   timeZone?: string;
 }
 

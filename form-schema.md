@@ -198,8 +198,13 @@ Which rules a question type offers: `ValidationsByQuestionType` in
 Operators: `+ - * / % ^` , comparisons `== != ~= < <= > >=`, logic `&& || !`.
 Functions: `sum avg min max count round floor ceil abs concat length lower upper trim
 replace toText contains startsWith endsWith matches isEmpty isNotEmpty if coalesce now
-dateDiff yearsBetween msg required`, written exactly like this (case-sensitive). A default
+dateDiff msg required`, written exactly like this (case-sensitive). A default
 whose expression cannot be evaluated (syntax error, unknown function) stays empty.
+`dateDiff(from, to, unit)` counts completed `"years"`, `"months"`, `"weeks"`, `"days"` (default),
+`"hours"` or `"minutes"` and is negative when `to` is before `from`. Days and longer units ignore
+the time of day, so an age is `dateDiff(birthday, now(), "years")`. The singular (`"year"`) works
+too, any other unit is an error. Dates are ISO text such as `"2026-12-20"`, `"2026-12-20T10:00"`
+or `now()`; with any other text the result is empty.
 Identifiers = field ids (null when empty); they start with a letter or `_` and consist of
 letters, digits and `_`, so `a-b` is a subtraction (`.` is reserved). `true`, `false`,
 `null` and, in any case, `and`, `or`, `not` are keywords, not identifiers.

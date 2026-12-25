@@ -523,8 +523,15 @@ export class FormService {
           }
         }
 
-        // As in the runner: rules read only the answers of shown questions.
-        const validation = validateElementValue(e, value, shownValues);
+        // As in the runner: rules read only the answers of shown questions, and dates in the
+        // respondent's time zone.
+        const validation = validateElementValue(
+          e,
+          value,
+          shownValues,
+          undefined,
+          clientData?.timeZone,
+        );
         if (!validation.valid) {
           throw new BadRequestException({
             error: `value for field ${e.id} is invalid: ${validation.failures.map((x) => x.message ?? x.type).join(', ')}`,

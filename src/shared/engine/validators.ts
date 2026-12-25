@@ -42,12 +42,15 @@ interface ValidationResult {
  * `allValues` carries the current form answers so custom expressions and
  * piped messages can reference other questions. With a `locale`, date
  * limits in messages are shown in that locale's format instead of ISO.
+ * Custom expressions take local dates in the respondent's IANA `timeZone`,
+ * by default the zone of this process.
  */
 export function validateElementValue(
   element: QuestionDefinition,
   value: FieldValue,
   allValues: Readonly<Record<string, FieldValue>>,
   locale?: string,
+  timeZone?: string,
 ): ValidationResult {
   const failures: ValidationFailure[] = [];
   const rules: ValidationRule[] = element.validations ?? [];
@@ -86,7 +89,7 @@ export function validateElementValue(
   }
 
   for (const rule of rules) {
-    const failure = checkRule(rule, value, allValues, locale);
+    const failure = checkRule(rule, value, allValues, locale, timeZone);
     if (failure === null) continue;
     const { detail, message } = failure;
     failures.push({ ruleId: rule.id, type: rule.rule, params: { detail }, message });
@@ -100,6 +103,7 @@ function checkRule(
   value: FieldValue,
   allValues: Readonly<Record<string, FieldValue>>,
   locale: string | undefined,
+  timeZone: string | undefined,
 ): RuleFailure {
   // An empty answer only fails `required`, which the question's flag checks.
   if (isEmpty(value)) return null;
@@ -199,7 +203,9 @@ function checkRule(
     case 'custom': {
       if (!rule.expression) return null;
       const { expression } = rule;
-      const { data: result, error } = catchFn(() => evalExpression(expression, allValues as never));
+      const { data: result, error } = catchFn(() =>
+        evalExpression(expression, allValues, timeZone),
+      );
       // Such as an unknown function or too long a text: the answer is not known to be valid.
       if (error) return fail(rule);
       // A string from `msg()` is the author's message.

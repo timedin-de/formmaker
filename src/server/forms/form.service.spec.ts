@@ -1316,6 +1316,29 @@ describe('FormService.addSubmission', () => {
       }
     });
 
+    it('counts calendar days in the time zone of the respondent', async () => {
+      const days = 'dateDiff("2026-12-20T23:30:00Z", "2026-12-21T00:30:00Z")';
+      form = formOf([
+        page('p1', [
+          text('days', {
+            readonly: true,
+            defaultValue: { kind: 'expression', expression: `toText(${days})` },
+          }),
+          text('q1', {
+            validations: [
+              { id: 'r1', rule: 'custom', expression: `${days} == 0`, message: 'Error' },
+            ],
+          }),
+        ]),
+      ]);
+      const saved = await submit({ q1: 'x' }, { timeZone: 'Asia/Tokyo' });
+      expect(saved.values).toEqual({ q1: 'x', days: '0' });
+      expect((await submit({}, { timeZone: 'UTC' })).values).toEqual({ days: '1' });
+      await expect(submit({ q1: 'x' }, { timeZone: 'UTC' })).rejects.toBeInstanceOf(
+        BadRequestException,
+      );
+    });
+
     it('does not store text that readonly defaults multiply without bound', async () => {
       const twice = (id: string, source: string) =>
         text(id, {

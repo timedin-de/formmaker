@@ -6,6 +6,7 @@ import {
 } from '@shared/model';
 import { answerSchemaFor, anyIsoTime, localIsoDateTime, zonedIsoDateTime } from '@shared/schemas';
 import { numericValue, stepSeconds } from './validators';
+import { wallClock } from './wall-clock';
 
 /**
  * A default (static, expression or "from field") as the question takes it as an answer, or
@@ -60,24 +61,6 @@ function localDateTime(value: string, timeZone?: string): string | undefined {
   }
   // Up to the seconds: a fraction is dropped.
   return localIsoDateTime.safeParse(value).success ? value.slice(0, 19) : undefined;
-}
-
-/** `yyyy-MM-ddTHH:mm:ss` of `time` on a clock in the IANA `timeZone`, by default that of this process. */
-function wallClock(time: number, timeZone?: string): string {
-  const parts = new Intl.DateTimeFormat('en-US', {
-    timeZone,
-    hourCycle: 'h23',
-    year: 'numeric',
-    month: '2-digit',
-    day: '2-digit',
-    hour: '2-digit',
-    minute: '2-digit',
-    second: '2-digit',
-  }).formatToParts(time);
-  const part = (type: Intl.DateTimeFormatPartTypes) =>
-    parts.find((p) => p.type === type)?.value ?? '';
-  const year = part('year').padStart(4, '0');
-  return `${year}-${part('month')}-${part('day')}T${part('hour')}:${part('minute')}:${part('second')}`;
 }
 
 /**

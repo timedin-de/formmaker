@@ -1,6 +1,6 @@
 import { dict } from '@shared/helper';
 import { elementId } from '@shared/model';
-import { describe, expect, it } from 'vitest';
+import { describe, expect, it, vi } from 'vitest';
 import { DEFAULT_FUNCTIONS, evalExpression, type EvalContext } from './expression/evaluator';
 import { ExpressionSyntaxError, renameReferences } from './expression/lexer';
 import { parse } from './expression/parser';
@@ -198,7 +198,6 @@ describe('ExpressionEvaluator', () => {
       coalesce: ['null, 2', 2],
       now: ['', expect.stringMatching(/^\d{4}-\d{2}-\d{2}T/)],
       dateDiff: ['"2026-01-01", "2026-01-31"', 30],
-      yearsBetween: ['"2000-06-15", "2026-06-15"', 26],
       msg: ['"a", "b"', 'a b'],
       required: ['"a"', true],
     };
@@ -207,6 +206,127 @@ describe('ExpressionEvaluator', () => {
       const [args, expected] = calls[name];
       expect(evalExpression(`${name}(${args})`, {})).toEqual(expected);
     });
+  });
+
+  it.each([
+    ['2020-01-20', '2021-01-01', 0],
+    ['2020-01-20', '2021-01-19', 0],
+    ['2020-01-20', '2021-01-20', 1],
+    ['2020-12-31', '2021-01-01', 0],
+    ['2020-02-29', '2021-02-28', 0],
+    ['2020-02-29', '2021-03-01', 1],
+    ['2021-01-01', '2020-01-20', 0],
+    ['2021-01-20', '2020-01-20', -1],
+    ['2020-01-20', '2021-01-20T00:00', 1],
+    ['2020-01-20', '2021-01-19T23:59', 0],
+  ])('counts completed years from %s to %s', (from, to, years) => {
+    expect(evalExpression('dateDiff(a, b, "years")', { a: from, b: to })).toBe(years);
+  });
+
+  it.each([
+    ['months', '2026-01-15', '2026-03-14', 1],
+    ['months', '2026-01-15', '2026-03-15', 2],
+    ['months', '2025-11-15', '2026-02-15', 3],
+    ['months', '2026-01-31', '2026-02-28', 0],
+    ['months', '2026-01-31', '2026-03-01', 1],
+    ['months', '2026-03-15', '2026-01-15', -2],
+    ['weeks', '2026-12-01', '2026-12-14', 1],
+    ['weeks', '2026-12-01', '2026-12-15', 2],
+    ['weeks', '2026-12-15', '2026-12-02', -1],
+    ['days', '2026-12-01', '2026-12-15', 14],
+    ['hours', '2026-12-22T08:30', '2026-12-22T10:29', 1],
+    ['hours', '2026-12-22', '2026-12-22T10:00', 10],
+    ['hours', '2026-12-22T10:00', '2026-12-22T08:30', -1],
+    ['minutes', '2026-12-22T23:30', '2026-12-23T00:15', 45],
+    ['minutes', '2026-12-22T10:00:00', '2026-12-22T10:01:59', 1],
+  ])('counts completed %s from %s to %s', (unit, from, to, expected) => {
+    expect(evalExpression('dateDiff(a, b, unit)', { a: from, b: to, unit })).toBe(expected);
+  });
+
+  it.each([
+    ['year', 2],
+    ['month', 24],
+    ['week', 104],
+    ['day', 730],
+    ['hour', 17520],
+    ['minute', 1051200],
+  ])('takes the singular %s as a date unit', (unit, expected) => {
+    // In winter on both ends, so no clock change adds or removes an hour.
+    const ctx = { a: '2025-01-01', b: '2027-01-01', unit };
+    expect(evalExpression('dateDiff(a, b, unit)', ctx)).toBe(expected);
+  });
+
+  it.each(['"yeers"', '"yearss"', '""', '"toString"', 'null'])(
+    'rejects %s as a date unit',
+    (unit) => {
+      expect(() => evalExpression(`dateDiff("2026-01-01", null, ${unit})`, {})).toThrow(
+        'Unknown date unit',
+      );
+    },
+  );
+
+  it.each([
+    ['2026-12-22', '2026-12-22T00:00', 0],
+    ['2026-12-22', '2026-12-22T23:59', 0],
+    ['2026-12-22T23:59', '2026-12-23T00:00', 1],
+    ['2026-12-23', '2026-12-22T23:59', -1],
+    ['2026-02-28', '2026-03-01', 1],
+    // Across the clock changes in Europe and the US.
+    ['2026-03-01T00:00', '2026-04-01T00:00', 31],
+    ['2026-10-01T00:00', '2026-12-01T00:00', 61],
+  ])('counts calendar days from %s to %s', (from, to, days) => {
+    expect(evalExpression('dateDiff(a, b)', { a: from, b: to })).toBe(days);
+  });
+
+  it.each([
+    // 23:30 and 00:30 in UTC, the same day in Tokyo.
+    ['days', '2026-12-20T23:30:00Z', '2026-12-21T00:30:00Z', 'UTC', 1],
+    ['days', '2026-12-20T23:30:00Z', '2026-12-21T00:30:00Z', 'Asia/Tokyo', 0],
+    ['days', '2026-12-21', '2026-12-20T23:30:00Z', 'Asia/Tokyo', 0],
+    ['years', '2008-12-21', '2026-12-20T23:30:00Z', 'UTC', 17],
+    ['years', '2008-12-21', '2026-12-20T23:30:00Z', 'Asia/Tokyo', 18],
+    // Samoa skipped 2011-12-30: it stays the day before the 31st.
+    ['days', '2011-12-30', '2011-12-31', 'Pacific/Apia', 1],
+    ['months', '2011-11-30', '2011-12-30', 'Pacific/Apia', 1],
+    ['hours', '2011-12-29', '2011-12-31', 'Pacific/Apia', 24],
+    // Local times are elapsed time in the zone.
+    ['hours', '2026-12-21T08:00', '2026-12-21T00:00:00Z', 'Asia/Tokyo', 1],
+    ['hours', '2026-03-29', '2026-03-30', 'Europe/Berlin', 23],
+    ['hours', '2026-10-25', '2026-10-26', 'Europe/Berlin', 25],
+    // A skipped 02:30 is 03:30, a repeated one the first.
+    ['minutes', '2026-03-29T02:30', '2026-03-29T01:30:00Z', 'Europe/Berlin', 0],
+    ['minutes', '2026-10-25T02:30', '2026-10-25T00:30:00Z', 'Europe/Berlin', 0],
+  ])('counts %s from %s to %s in %s', (unit, from, to, timeZone, expected) => {
+    const ctx = { a: from, b: to, unit };
+    expect(evalExpression('dateDiff(a, b, unit)', ctx, timeZone)).toBe(expected);
+    vi.stubEnv('TZ', timeZone);
+    try {
+      expect(evalExpression('dateDiff(a, b, unit)', ctx)).toBe(expected);
+    } finally {
+      vi.unstubAllEnvs();
+    }
+  });
+
+  it.each(['12/20/2026', '12/20/2026 23:30', '2026-1-5', '2026', 'soon'])(
+    'does not guess the date %s, which would depend on the zone of the process',
+    (text) => {
+      for (const unit of ['days', 'hours']) {
+        const ctx = { a: text, unit };
+        expect(evalExpression('dateDiff(a, "2026-12-20", unit)', ctx, 'Asia/Tokyo')).toBeNull();
+      }
+    },
+  );
+
+  it.each(['2026-12-20T23:30:00.000Z', '2026-12-20T23:30Z', '2026-12-21T01:30:00+02:00'])(
+    'takes the zoned date-time %s',
+    (text) => {
+      const expression = 'dateDiff(a, "2026-12-20T23:31:00Z", "minutes")';
+      expect(evalExpression(expression, { a: text })).toBe(1);
+    },
+  );
+
+  it('has no difference between a date and an empty value', () => {
+    expect(evalExpression('dateDiff(a, "2021-01-20")', { a: null })).toBeNull();
   });
 
   it('evaluates coalesce', () => {
