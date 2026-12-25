@@ -46,7 +46,14 @@ const FILTERS: Record<string, TemplateFilter> = {
     if (!v) return '';
     const d = new Date(typeof v === 'number' ? v : String(v));
     if (Number.isNaN(d.getTime())) return String(v);
-    return d.toLocaleDateString('en-US', { year: 'numeric', month: 'short', day: 'numeric' });
+    // `Date` reads a date without a time as UTC: shown in local time, it could be the day before.
+    const timeZone = /^\d{4}-\d{2}-\d{2}$/.test(String(v)) ? 'UTC' : undefined;
+    return d.toLocaleDateString('en-US', {
+      year: 'numeric',
+      month: 'short',
+      day: 'numeric',
+      timeZone,
+    });
   },
 };
 
