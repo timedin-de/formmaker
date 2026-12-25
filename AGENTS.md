@@ -86,7 +86,8 @@ scripts/            copy-icons.mjs (icon bundling), build-server.mjs (ncc bundle
 - **No hardcoded UI strings.** Use `i18n.t('key', params?)` and add the key to both
   `core/i18n/lang/en.ts` and `core/i18n/lang/de.ts`. Each language is a lazy chunk; like all
   hashed build output it is served as immutable and cached by the browser (`static-cache.ts`).
-  Model-level default labels use keys too.
+  Model-level default labels use keys too. Plurals go inline as `{n|one|other}`:
+  `'{n} {n|page|pages}'`, never `page(s)` or a second key.
 - **Icons are bundled SVGs.** A new `mat-icon svgIcon="..."` must be added to
   `scripts/copy-icons.mjs` and regenerated with `npm run icons:copy` (manifest:
   `core/icon-names.ts`). This runs automatically on `prestart` and `prebuild`.
