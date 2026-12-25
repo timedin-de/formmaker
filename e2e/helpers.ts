@@ -134,19 +134,42 @@ export async function addSubmission(
   expect(res.ok(), await res.text()).toBeTruthy();
 }
 
-export async function getSubmissions(
-  session: ApiSession,
-  formId: string,
-): Promise<{ values: Record<string, unknown> }[]> {
+interface SubmissionsPage {
+  items: { values: Record<string, unknown> }[];
+  total: number;
+}
+
+async function submissionsPage(session: ApiSession, formId: string): Promise<SubmissionsPage> {
   const res = await session.request.get(`/api/forms/${formId}/submissions`, {
     headers: editorHeaders(session),
   });
   expect(res.ok()).toBeTruthy();
-  return (await res.json()) as { values: Record<string, unknown> }[];
+  return (await res.json()) as SubmissionsPage;
+}
+
+/** The newest submissions of a form, as many as one page of the listing holds. */
+export async function getSubmissions(
+  session: ApiSession,
+  formId: string,
+): Promise<SubmissionsPage['items']> {
+  return (await submissionsPage(session, formId)).items;
 }
 
 export async function countSubmissions(session: ApiSession, formId: string): Promise<number> {
-  return (await getSubmissions(session, formId)).length;
+  return (await submissionsPage(session, formId)).total;
+}
+
+/**
+ * Makes the results page get only the newest submission at first, so it offers to load more
+ * without a form with a full page of them.
+ */
+export async function shortenFirstPage(page: Page, formId: string): Promise<void> {
+  const url = `/api/forms/${formId}/submissions`;
+  await page.route(`**${url}`, (route) =>
+    route.request().method() === 'GET'
+      ? route.continue({ url: `${route.request().url()}?limit=1` })
+      : route.continue(),
+  );
 }
 
 /** An element of a stored form; type-specific props stay `unknown` unless typed below. */

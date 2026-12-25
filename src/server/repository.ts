@@ -6,13 +6,14 @@ import {
   type FormDefinition,
   type FormWithOwner,
 } from '../shared/model/form.model.js';
-import type { Submission } from '../shared/model/submission.model.js';
+import type { Submission, SubmissionsPage } from '../shared/model/submission.model.js';
 import type { UserRole } from '../shared/model/user.model.js';
 import { publicUser } from './auth/auth-helper.js';
 import {
+  formatSubmissionCursor,
   formDefinitionSchema,
   stripFormOwnership,
-  submissionSchema,
+  type SubmissionsQuery,
 } from '../shared/schemas/index.js';
 import { FormEntity, SubmissionEntity, type FormEntityModel } from './entities/form.js';
 import { SessionEntity, UserEntity, type UserEntityModel } from './entities/user.js';
@@ -221,13 +222,33 @@ export class Repository {
     });
   }
 
-  async submissions(formId: string): Promise<Submission[]> {
-    const rows = await this.source.getRepository(SubmissionEntity).find({
-      where: { formId },
-      order: { submittedAt: 'DESC' },
-    });
+  /**
+   * Up to `limit` submissions of a form, newest first, starting after `cursor`. The documents
+   * were validated when they were stored, so they are not validated again.
+   */
+  async submissions(formId: string, { limit, cursor }: SubmissionsQuery): Promise<SubmissionsPage> {
+    const submissions = this.source.getRepository(SubmissionEntity);
+    const query = submissions
+      .createQueryBuilder('submission')
+      .where('submission.formId = :formId', { formId })
+      .orderBy('submission.submittedAt', 'DESC')
+      .addOrderBy('submission.id', 'DESC')
+      // One more than asked for tells whether another page follows.
+      .limit(limit + 1);
+    if (cursor) {
+      // The first condition alone bounds the index range; the second skips what was listed.
+      query
+        .andWhere('submission.submittedAt <= :submittedAt', cursor)
+        .andWhere('(submission.submittedAt < :submittedAt OR submission.id < :id)', cursor);
+    }
+    const [rows, total] = await Promise.all([query.getMany(), submissions.countBy({ formId })]);
 
-    return rows.map((row) => submissionSchema.parse(JSON.parse(row.document)));
+    const listed = rows.slice(0, limit);
+    return {
+      items: listed.map((row) => JSON.parse(row.document) as Submission),
+      next: rows.length > limit ? formatSubmissionCursor(listed[limit - 1]) : undefined,
+      total,
+    };
   }
 
   /** Stores a submission together with the content of its `files`. */

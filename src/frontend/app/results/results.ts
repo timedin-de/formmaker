@@ -19,7 +19,7 @@ import {
 import { ConfirmDialog } from '../core/components';
 import { formName, I18nService } from '../core/i18n';
 import { Notifier } from '../core/notifier';
-import { ApiError } from '../core/state/api-error';
+import { PendingActions } from '../core/pending-actions';
 import { FormsRepository } from '../core/state/forms.repository';
 
 @Component({
@@ -36,7 +36,7 @@ import { FormsRepository } from '../core/state/forms.repository';
   templateUrl: './results.html',
   styleUrl: './results.scss',
 })
-export class Results {
+export class Results extends PendingActions {
   private readonly route = inject(ActivatedRoute);
   private readonly router = inject(Router);
   private readonly repo = inject(FormsRepository);
@@ -45,7 +45,12 @@ export class Results {
 
   private readonly formId = signal<string | null>(null);
   protected readonly form = signal<FormDefinition | undefined>(undefined);
+  /** The submissions loaded so far, newest first. */
   protected readonly submissions = signal<Submission[]>([]);
+  /** How many submissions the form has, loaded or not. */
+  protected readonly total = signal(0);
+  /** The cursor of the page to load next; undefined once all are loaded. */
+  protected readonly next = signal<string | undefined>(undefined);
   protected readonly columns = computed(() =>
     this.form() ? buildColumns(this.form()!, this.i18n) : [],
   );
@@ -60,18 +65,31 @@ export class Results {
   });
 
   constructor() {
+    super();
     const id = this.route.snapshot.paramMap.get('id');
     this.formId.set(id);
-    if (id) void this.load(id);
+    if (id) void this.whilePending(() => this.load(id), 'results.loadFailed');
   }
 
   private async load(id: string): Promise<void> {
-    const [form, submissions] = await Promise.all([
-      this.repo.getForm(id),
-      this.repo.submissionsFor(id),
-    ]);
+    const [form, page] = await Promise.all([this.repo.getForm(id), this.repo.submissionsPage(id)]);
     this.form.set(form);
-    this.submissions.set(submissions);
+    this.submissions.set(page.items);
+    this.total.set(page.total);
+    this.next.set(page.next);
+  }
+
+  /** Appends the next page of submissions. */
+  protected async loadMore(): Promise<void> {
+    const formId = this.formId();
+    const cursor = this.next();
+    if (!formId || cursor === undefined) return;
+    await this.whilePending(async () => {
+      const page = await this.repo.submissionsPage(formId, cursor);
+      this.submissions.update((loaded) => [...loaded, ...page.items]);
+      this.total.set(page.total);
+      this.next.set(page.next);
+    }, 'results.loadFailed');
   }
 
   back(): void {
@@ -100,8 +118,7 @@ export class Results {
     try {
       downloadBlob(await this.repo.submissionFile(sub.formId, sub.id, file.id), file.name);
     } catch (error) {
-      if (!(error instanceof ApiError && error.handled))
-        this.notifier.error('results.downloadFailed');
+      this.notifier.apiError(error, 'results.downloadFailed');
     }
   }
 
@@ -143,25 +160,38 @@ export class Results {
   async deleteOne(id: string): Promise<void> {
     const formId = this.formId();
     if (!formId) return;
-    await this.repo.deleteSubmission(formId, id);
-    this.submissions.set(await this.repo.submissionsFor(formId));
-    this.notifier.ok('results.submissionDeleted');
+    await this.whilePending(async () => {
+      await this.repo.deleteSubmission(formId, id);
+      // Only taken out here, so the pages loaded so far stay.
+      this.submissions.update((loaded) => loaded.filter((sub) => sub.id !== id));
+      this.total.update((total) => total - 1);
+      this.notifier.ok('results.submissionDeleted');
+    }, 'results.deleteFailed');
+    // Submissions that arrived since the page was loaded would otherwise stay hidden.
+    if (this.submissions().length === 0 && this.next() === undefined) {
+      await this.whilePending(() => this.load(formId), 'results.loadFailed');
+    }
   }
 
   async clearAll(): Promise<void> {
     const formId = this.formId();
     if (!formId) return;
-    await this.repo.clearSubmissions(formId);
-    this.submissions.set(await this.repo.submissionsFor(formId));
-    this.notifier.ok('results.allCleared');
+    await this.whilePending(async () => {
+      await this.repo.clearSubmissions(formId);
+      this.submissions.set([]);
+      this.total.set(0);
+      this.next.set(undefined);
+      this.notifier.ok('results.allCleared');
+    }, 'results.deleteFailed');
   }
 
+  /** Exports all submissions the server has now, also those that arrived since the page was loaded. */
   async runChannel(ch: ExportChannel): Promise<void> {
     const form = this.form();
-    const subs = this.submissions();
-    if (!form || subs.length === 0) return;
+    if (!form || this.total() === 0) return;
     const name = formName(form, this.i18n);
-    try {
+    await this.whilePending(async () => {
+      const subs = await this.repo.allSubmissions(form.id);
       const artifact = await ch.build({ ...form, name }, subs, this.i18n);
       if (artifact.kind === 'download') {
         downloadBlob(artifact.blob, artifact.filename);
@@ -169,8 +199,6 @@ export class Results {
         window.location.assign(artifact.url);
       }
       this.notifier.ok(ch.doneKey ?? 'export.exported');
-    } catch {
-      this.notifier.error('export.failed');
-    }
+    }, 'export.failed');
   }
 }

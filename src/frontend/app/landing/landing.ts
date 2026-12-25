@@ -154,8 +154,7 @@ export class LandingComponent {
     const name = formName(form, this.i18n);
     const word = this.i18n.t('confirm.word');
     try {
-      // Fresh, so submissions sent since the list was cached still demand the typed word.
-      const n = (await this.repo.submissionsFor(form.id, { fresh: true })).length;
+      const n = await this.repo.submissionCount(form.id);
       const message = this.i18n.t('landing.deleteText', { name, n });
       this.pendingDelete.set({ form, message, word: n > 0 ? word : undefined });
     } catch {

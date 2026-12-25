@@ -1,5 +1,5 @@
 import type { NestExpressApplication } from '@nestjs/platform-express';
-import type { FormDefinition, StoredFileValue, Submission } from '@shared/model';
+import type { FormDefinition, StoredFileValue, Submission, SubmissionsPage } from '@shared/model';
 import 'reflect-metadata';
 import { DataSource } from 'typeorm';
 import { afterAll, beforeAll, beforeEach, describe, expect, it, vi } from 'vitest';
@@ -105,11 +105,35 @@ describe('files of submissions', () => {
     ]);
     const listed = await (await api(`/forms/${formId}/submissions`)).text();
     expect(listed).not.toContain('dataUrl');
-    expect((JSON.parse(listed) as Submission[])[0]).toMatchObject({
+    expect((JSON.parse(listed) as SubmissionsPage).items[0]).toMatchObject({
       id: submission.id,
       values: { [question]: files },
     });
   });
+
+  it('lists submissions page by page', async () => {
+    const sent = [await submit(), await submit(), await submit()].map((s) => s.submission.id);
+    const list = async (query: string) => {
+      const res = await api(`/forms/${formId}/submissions?${query}`);
+      expect(res.status, await res.clone().text()).toBe(200);
+      return (await res.json()) as SubmissionsPage;
+    };
+
+    const first = await list('limit=2');
+    expect(first).toMatchObject({ total: 3, next: expect.any(String) });
+    const second = await list(`limit=2&cursor=${encodeURIComponent(first.next!)}`);
+    expect(second).toMatchObject({ total: 3 });
+    expect(second).not.toHaveProperty('next');
+    const listed = [...first.items, ...second.items].map((s) => s.id);
+    expect(listed.sort()).toEqual(sent.sort());
+  });
+
+  it.each(['limit=0', 'limit=501', 'limit=1.5', 'limit=x', 'cursor=x'])(
+    'rejects a listing with %s',
+    async (query) => {
+      expect((await api(`/forms/${formId}/submissions?${query}`)).status).toBe(422);
+    },
+  );
 
   it('rejects a file without valid content', async () => {
     for (const dataUrl of [undefined, 'data:text/plain,hello', 'https://example.com/a.txt']) {
@@ -187,8 +211,8 @@ describe('files of submissions', () => {
       Array.from({ length: 10 }, (_, i) => submit(upload(`${i}.txt`, `content ${i}`))),
     );
 
-    const list = (await (await api(`/forms/${formId}/submissions`)).json()) as Submission[];
-    expect(list).toHaveLength(10);
+    const page = (await (await api(`/forms/${formId}/submissions`)).json()) as SubmissionsPage;
+    expect(page.items).toHaveLength(10);
     for (const [i, { submission, files }] of sent.entries()) {
       const res = await api(fileUrl(submission.id, files[0].id));
       expect(await res.text()).toBe(`content ${i}`);

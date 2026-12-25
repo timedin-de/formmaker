@@ -11,6 +11,7 @@ import {
   loginApi,
   makeForm,
   seedField,
+  shortenFirstPage,
   storedValues,
   uniqueName,
   type ApiSession,
@@ -81,6 +82,77 @@ test('deletes a submission only after confirming', async ({ page }) => {
   await dialog.getByRole('button', { name: 'Delete submission' }).click();
   await expect(cards).toHaveCount(1);
   expect(await countSubmissions(session, formId)).toBe(1);
+});
+
+test('loads more submissions on demand, and all of them for an export', async ({ page }) => {
+  const question = seedField('text', elementId(), 'Name');
+  const { id, ids } = await importForm(
+    session,
+    makeForm(uniqueName('more'), [{ title: 'Page', children: [question.id] }], [question]),
+  );
+  try {
+    const names = ['Ada', 'Grace', 'Joan'];
+    for (const name of names)
+      await addSubmission(session, id, storedValues({ [question.id]: name }, ids));
+    await shortenFirstPage(page, id);
+    await login(page);
+    await page.goto(`/results/${id}`);
+    const cards = page.locator('.submission-card');
+    await expect(cards).toHaveCount(1);
+    await expect(page.getByText('3 submission(s)')).toBeVisible();
+    await expect(page.getByText('1 of 3 shown')).toBeVisible();
+
+    const downloading = page.waitForEvent('download');
+    await page.getByRole('button', { name: 'CSV' }).click();
+    const csv = readFileSync(await (await downloading).path(), 'utf8');
+    for (const name of names) expect(csv).toContain(name);
+    await expect(cards).toHaveCount(1);
+
+    // The next page continues in place after the last loaded submission is deleted.
+    await cards.first().getByRole('button', { name: 'Delete submission' }).click();
+    const dialog = page.getByRole('alertdialog', { name: 'Delete submission?' });
+    await dialog.getByRole('button', { name: 'Delete submission' }).click();
+    await expect(cards).toHaveCount(0);
+
+    const more = page.getByRole('button', { name: 'Load more' });
+    await more.click();
+    await expect(cards).toHaveCount(2);
+    await expect(more).toBeHidden();
+  } finally {
+    await deleteForm(session, id);
+  }
+});
+
+test('exports and shows submissions that arrived after the page was loaded', async ({ page }) => {
+  const question = seedField('text', elementId(), 'Name');
+  const { id, ids } = await importForm(
+    session,
+    makeForm(uniqueName('late'), [{ title: 'Page', children: [question.id] }], [question]),
+  );
+  const submit = (name: string) =>
+    addSubmission(session, id, storedValues({ [question.id]: name }, ids));
+  try {
+    await submit('Ada');
+    await login(page);
+    await page.goto(`/results/${id}`);
+    const cards = page.locator('.submission-card');
+    await expect(cards).toHaveCount(1);
+    await submit('Grace');
+
+    const downloading = page.waitForEvent('download');
+    await page.getByRole('button', { name: 'CSV' }).click();
+    const csv = readFileSync(await (await downloading).path(), 'utf8');
+    for (const name of ['Ada', 'Grace']) expect(csv).toContain(name);
+
+    // Deleting the only listed submission brings up the one that is left.
+    await cards.first().getByRole('button', { name: 'Delete submission' }).click();
+    const dialog = page.getByRole('alertdialog', { name: 'Delete submission?' });
+    await dialog.getByRole('button', { name: 'Delete submission' }).click();
+    await expect(cards).toHaveCount(1);
+    await expect(cards).toContainText('Grace');
+  } finally {
+    await deleteForm(session, id);
+  }
 });
 
 test('clears all submissions only after typing the confirm word', async ({ page }) => {

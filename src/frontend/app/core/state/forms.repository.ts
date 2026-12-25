@@ -6,7 +6,7 @@ import {
   type FormWithOwner,
   type PageDefinition,
 } from '@shared/model/form.model';
-import type { Submission, SubmissionCreate } from '@shared/model/submission.model';
+import type { Submission, SubmissionCreate, SubmissionsPage } from '@shared/model/submission.model';
 import type { ValidationRule } from '@shared/model/validation.model';
 import {
   choiceOptionSchema,
@@ -16,9 +16,10 @@ import {
   formDefinitionSchema,
   formsWithOwnerSchema,
   formWithOwnerSchema,
+  MAX_SUBMISSIONS_LIMIT,
   pageDefinitionSchema,
   submissionSchema,
-  submissionsSchema,
+  submissionsPageSchema,
   validationRuleSchema,
   type CloneElementResponse,
   type ClonePageResponse,
@@ -414,20 +415,44 @@ export class FormsRepository {
   }
 
   /**
-   * The submissions of `formId`, from the short-lived cache unless `fresh` asks for the
-   * server's current list. A cache hit doesn't rewrite the entry, so it can't outlive its TTL.
+   * The newest submissions of `formId`, or those after `cursor` (the `next` of the page
+   * before). Only the first page is cached, for a short time. A cache hit doesn't rewrite
+   * the entry, so it can't outlive its TTL.
    */
-  async submissionsFor(formId: string, { fresh = false } = {}): Promise<Submission[]> {
+  async submissionsPage(formId: string, cursor?: string): Promise<SubmissionsPage> {
+    if (cursor !== undefined) return this.requestSubmissions(formId, { cursor });
     const key = SUBMISSIONS_CACHE_PREFIX + formId;
-    let list = fresh ? undefined : readCache(submissionsSchema, key, SUBMISSIONS_CACHE_TTL_MS);
-    if (!list) {
-      list = await this.api.request(
-        submissionsSchema,
-        `/api/forms/${encodeURIComponent(formId)}/submissions`,
-      );
-      writeCache(key, list);
+    const cached = readCache(submissionsPageSchema, key, SUBMISSIONS_CACHE_TTL_MS);
+    if (cached) return cached;
+    const page = await this.requestSubmissions(formId);
+    writeCache(key, page);
+    return page;
+  }
+
+  /** Every submission of `formId`, newest first, loaded page by page from the server. */
+  async allSubmissions(formId: string): Promise<Submission[]> {
+    const limit = String(MAX_SUBMISSIONS_LIMIT);
+    let page = await this.requestSubmissions(formId, { limit });
+    const all = page.items;
+    while (page.next !== undefined) {
+      page = await this.requestSubmissions(formId, { limit, cursor: page.next });
+      all.push(...page.items);
     }
-    return list;
+    return all;
+  }
+
+  /** How many submissions `formId` has on the server now. */
+  async submissionCount(formId: string): Promise<number> {
+    return (await this.requestSubmissions(formId, { limit: '1' })).total;
+  }
+
+  private requestSubmissions(
+    formId: string,
+    query: { limit?: string; cursor?: string } = {},
+  ): Promise<SubmissionsPage> {
+    const params = new URLSearchParams(query).toString();
+    const url = `/api/forms/${encodeURIComponent(formId)}/submissions`;
+    return this.api.request(submissionsPageSchema, params ? `${url}?${params}` : url);
   }
 
   /** The content of an uploaded file, which submissions hold only the id of. */
