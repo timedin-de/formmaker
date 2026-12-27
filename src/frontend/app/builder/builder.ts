@@ -22,6 +22,7 @@ import { MatToolbarModule } from '@angular/material/toolbar';
 import { MatTooltipModule } from '@angular/material/tooltip';
 import { ActivatedRoute, NavigationCancel, NavigationError, Router } from '@angular/router';
 import { FORM_STATUSES, type FormDefinition } from '@shared/model/form.model';
+import { SHORT_TEXT_MAX } from '@shared/model/limits';
 import { pairwise, startWith } from 'rxjs';
 import { downloadFormJson } from '../core/export/file';
 import { formName, I18nService } from '../core/i18n';
@@ -33,6 +34,7 @@ import { BuilderCanvas } from './canvas';
 import { BuilderPalette } from './palette';
 import { PropertiesModal } from './properties-modal';
 import { PropertyPanel } from './property-panel';
+import { TextLimit, TooLongError } from './text-limit';
 
 @Component({
   imports: [
@@ -49,6 +51,8 @@ import { PropertyPanel } from './property-panel';
     BuilderPalette,
     PropertyPanel,
     MatMenuModule,
+    TextLimit,
+    TooLongError,
   ],
   providers: [DesignerStore, PropertiesModal],
   selector: 'fm-builder',
@@ -81,6 +85,7 @@ export class BuilderComponent {
    */
   protected readonly loading = signal(false);
 
+  protected readonly SHORT_TEXT_MAX = SHORT_TEXT_MAX;
   readonly formName = formName;
   readonly FORM_STATUSES = FORM_STATUSES;
   readonly STATUS_ICONS = FORM_STATUS_ICONS;

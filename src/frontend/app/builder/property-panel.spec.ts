@@ -82,7 +82,7 @@ describe('PropertyPanel readonly questions', () => {
       imports: [MatIconTestingModule],
       providers: [
         { provide: DesignerStore, useValue: store },
-        { provide: I18nService, useValue: { t: (key: string) => key } },
+        { provide: I18nService, useValue: { t: (key: string) => key, lang: () => 'en' } },
         { provide: Notifier, useValue: notifier },
       ],
     });
@@ -138,6 +138,8 @@ describe('PropertyPanel readonly questions', () => {
     fixture.detectChanges();
     dialogButtons()[1].click();
     fixture.detectChanges();
+    // `ngModel` disables its input a microtask later.
+    await fixture.whenStable();
 
     expect(requiredInput().disabled).toBe(true);
     const editor = fixture.nativeElement.querySelector('fm-validation-editor') as HTMLElement;
@@ -236,6 +238,35 @@ describe('PropertyPanel readonly questions', () => {
     expect(updateElement).not.toHaveBeenCalled();
     expect(readonlyInput().checked).toBe(false);
   });
+
+  it.each([
+    { type: 'longText', field: 'rows', saved: 4, bad: '0', good: '7', error: 'panel.rowsRange' },
+    { type: 'number', field: 'step', saved: 1, bad: '0', good: '0.5', error: 'panel.stepPositive' },
+  ])(
+    'saves only valid $field and restores the saved one on blur',
+    async ({ type, field, saved, bad, good, error }) => {
+      show(question({ type, [field]: saved } as unknown as Partial<TextElement>));
+      await fixture.whenStable();
+      const input = fixture.nativeElement.querySelector('input[type="number"]') as HTMLInputElement;
+      const enter = (value: string) => {
+        input.value = value;
+        input.dispatchEvent(new Event('input'));
+        fixture.detectChanges();
+      };
+
+      enter(bad);
+      expect(updateElement).not.toHaveBeenCalled();
+      expect(text()).toContain(error);
+
+      input.dispatchEvent(new Event('blur'));
+      fixture.detectChanges();
+      expect(input.value).toBe(String(saved));
+      expect(text()).not.toContain(error);
+
+      enter(good);
+      expect(updateElement).toHaveBeenCalledExactlyOnceWith('q1', { [field]: Number(good) });
+    },
+  );
 
   it('ignores a readonly failure for a question of another form loaded meanwhile', async () => {
     let fail!: (error: Error) => void;

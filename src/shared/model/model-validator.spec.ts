@@ -8,8 +8,8 @@ const formJson = (element: Record<string, unknown>): string =>
   JSON.stringify({
     id: 'f1',
     name: 'Form',
-    createdAt: '2026-01-02',
-    updatedAt: '2026-01-02',
+    createdAt: '2026-01-02T00:00:00.000Z',
+    updatedAt: '2026-01-02T00:00:00.000Z',
     schemaVersion: 2,
     elements: { [element['id'] as string]: element },
     pages: [{ id: 'p1', title: 'Page', children: [element['id']] }],

@@ -60,8 +60,8 @@ describe('files of submissions', () => {
       {
         id: 'f',
         schemaVersion: 2,
-        createdAt: '',
-        updatedAt: '',
+        createdAt: '2026-01-01T00:00:00.000Z',
+        updatedAt: '2026-01-01T00:00:00.000Z',
         pages: [{ id: 'p', title: 'Page', children: ['upload'] }],
         elements: { upload: { id: 'upload', type: 'file', label: 'Upload', validations: [] } },
       },

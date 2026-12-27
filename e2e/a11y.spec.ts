@@ -388,6 +388,24 @@ test.describe('accessibility', () => {
       await expectNoViolations(page);
     });
 
+    test('texts that are too long', async ({ page }) => {
+      await login(page);
+      await page.goto(`/builder?id=${formId}`);
+      await selectRow(page, 'Phone');
+      let patches = 0;
+      page.on('request', (request) => {
+        if (request.method() === 'PATCH') patches++;
+      });
+      await page.getByLabel('Form name').fill('x'.repeat(1001));
+      await page.getByLabel('Page title').fill('x'.repeat(1001));
+      await page.getByLabel('Subtitle').fill('x'.repeat(10_001));
+      await page.locator('fm-property-panel').getByLabel('Description').fill('x'.repeat(10_001));
+      await expect(page.getByText('At most 1,000 characters. Not saved.')).toHaveCount(2);
+      await expect(page.getByText('At most 10,000 characters. Not saved.')).toHaveCount(2);
+      await expectNoViolations(page);
+      expect(patches).toBe(0);
+    });
+
     test('changes that could not be saved', async ({ page }) => {
       await login(page);
       await page.goto(`/builder?id=${formId}`);

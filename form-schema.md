@@ -18,6 +18,16 @@ along: `children`, conditions, `defaultValue.fromField`, field names in expressi
 an expression (e.g. `1` or `true`) is still accepted, but expressions cannot refer to it. An
 expression that cannot be parsed rejects the import (422).
 
+Import holds every attribute to the limits of the builder's own endpoints and answers 422 with
+the path of each one that breaks them:
+
+- At most 10,000 characters for `subtitle`, `description`, rule `pattern` and expressions (in
+  rules and defaults), 1,000 for every other text (names, titles, labels, `placeholder`, `unit`,
+  `minLabel`, `maxLabel`, rule `message` and `accept`).
+- `rows` is a whole number from 1 to 100, `step` is greater than 0.
+- `createdAt` and `updatedAt` are full ISO date-times in UTC (`2026-01-01T00:00:00.000Z`).
+- Option ids and validation rule ids are unique within their element.
+
 ## Top level
 
 ```jsonc

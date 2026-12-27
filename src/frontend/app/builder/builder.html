@@ -8,10 +8,12 @@
           <input
             matInput
             [ngModel]="formName(form, i18n)"
-            (ngModelChange)="store.rename($event)"
+            [fmTextLimit]="SHORT_TEXT_MAX"
+            (textChange)="store.rename($event)"
             [placeholder]="i18n.t('builder.formName')"
             [attr.aria-label]="i18n.t('builder.formName')"
           />
+          <mat-error [fmTooLong]="SHORT_TEXT_MAX" />
         </mat-form-field>
         <span class="muted">{{ i18n.t('builder.pages', { n: form.pages.length }) }}</span>
       </div>

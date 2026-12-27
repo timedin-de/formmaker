@@ -30,6 +30,7 @@ import {
   timeUnitKey,
 } from '@shared/model/form.model';
 import { emptyConditionGroup } from '@shared/model/conditions.model';
+import { LONG_TEXT_MAX, MAX_TEXT_ROWS, SHORT_TEXT_MAX } from '@shared/model/limits';
 import { VALIDATION_RULE_TYPES } from '@shared/model/validation.model';
 import type { FieldValue } from '@shared/model/values.model';
 import { ConfirmDialog } from '../core/components';
@@ -40,6 +41,7 @@ import { type DesignerStore } from '../core/state/designer.store';
 import { ConditionEditor } from './condition-editor';
 import { QuestionInputField } from './question-input-field';
 import { QuestionSelector } from './question-selector';
+import { TextLimit, TooLongError } from './text-limit';
 import { ValidationEditor } from './validation-editor';
 import { valueKindOf } from './value-kind';
 
@@ -55,6 +57,16 @@ type ScaleBounds = Pick<ScaleElement, 'min' | 'max' | 'step'>;
 function isValidScale(s: ScaleBounds): boolean {
   const count = scaleStepCount(s);
   return count >= 1 && count <= MAX_SCALE_STEPS;
+}
+
+/** Unset, or a row count the server accepts. */
+function isValidRows(rows: number | undefined): boolean {
+  return rows === undefined || (Number.isInteger(rows) && rows >= 1 && rows <= MAX_TEXT_ROWS);
+}
+
+/** Unset, or a number step the server accepts. */
+function isValidStep(step: number | undefined): boolean {
+  return step === undefined || step > 0;
 }
 
 @Component({
@@ -74,6 +86,8 @@ function isValidScale(s: ScaleBounds): boolean {
     ConditionEditor,
     QuestionInputField,
     QuestionSelector,
+    TextLimit,
+    TooLongError,
     ValidationEditor,
   ],
   selector: 'fm-property-panel',
@@ -85,6 +99,8 @@ export class PropertyPanel {
   protected readonly i18n = inject(I18nService);
   private readonly notifier = inject(Notifier);
 
+  protected readonly SHORT_TEXT_MAX = SHORT_TEXT_MAX;
+  protected readonly LONG_TEXT_MAX = LONG_TEXT_MAX;
   protected readonly WIDTHS = WIDTHS;
   protected readonly INPUT_TYPES = INPUT_TYPES;
   protected readonly VALIDATION_RULE_TYPES = VALIDATION_RULE_TYPES;
@@ -183,6 +199,26 @@ export class PropertyPanel {
     if (s === '') return undefined;
     const n = Number(s);
     return Number.isNaN(n) ? undefined : n;
+  }
+
+  protected readonly MAX_TEXT_ROWS = MAX_TEXT_ROWS;
+  protected readonly rowsErrorMatcher: ErrorStateMatcher = {
+    isErrorState: (control) => !isValidRows(this.numOrUndef(control?.value)),
+  };
+  protected readonly stepErrorMatcher: ErrorStateMatcher = {
+    isErrorState: (control) => !isValidStep(this.numOrUndef(control?.value)),
+  };
+
+  /** Saves the rows of a long text only while the server would accept them. */
+  patchRows(raw: string): void {
+    const rows = this.numOrUndef(raw);
+    if (isValidRows(rows)) this.patch({ rows });
+  }
+
+  /** Saves the step of a number only while it is valid, so not the "0" of a typed "0.5". */
+  patchStep(raw: string): void {
+    const step = this.numOrUndef(raw);
+    if (isValidStep(step)) this.patch({ step });
   }
 
   num(raw: string): number {

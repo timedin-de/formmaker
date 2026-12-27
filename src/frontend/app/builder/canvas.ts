@@ -16,7 +16,7 @@ import { MatInputModule } from '@angular/material/input';
 import { MatToolbarModule } from '@angular/material/toolbar';
 import { MatTooltipModule } from '@angular/material/tooltip';
 import { ActivatedRoute, Router, RouterLink } from '@angular/router';
-import { descendants, emptyConditionGroup } from '@shared/model';
+import { descendants, emptyConditionGroup, LONG_TEXT_MAX, SHORT_TEXT_MAX } from '@shared/model';
 import type { Elements, ElementType, PageDefinition } from '@shared/model/form.model';
 import { first } from 'rxjs';
 import { I18nService } from '../core/i18n';
@@ -26,6 +26,7 @@ import { ConditionEditor } from './condition-editor';
 import { canSortAt, DropDragState } from './drop-sort';
 import { ElementRow } from './element-row';
 import { BuilderPalette } from './palette';
+import { TextLimit, TooLongError } from './text-limit';
 
 /** Drop list DOM ids: groups use `dropList_<groupId>`, the page root uses `dropList_main`. */
 const DROP_LIST_PREFIX = 'dropList_';
@@ -45,6 +46,8 @@ const MAIN_DROP_LIST = `${DROP_LIST_PREFIX}main`;
     BuilderPalette,
     CdkDropList,
     CdkDrag,
+    TextLimit,
+    TooLongError,
   ],
   selector: 'fm-builder-canvas',
   providers: [DropDragState],
@@ -60,6 +63,8 @@ export class BuilderCanvas {
 
   readonly store = input.required<DesignerStore>();
 
+  protected readonly SHORT_TEXT_MAX = SHORT_TEXT_MAX;
+  protected readonly LONG_TEXT_MAX = LONG_TEXT_MAX;
   protected readonly canSortAt = canSortAt;
   protected readonly mainDropList = MAIN_DROP_LIST;
 
