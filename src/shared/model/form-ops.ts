@@ -17,6 +17,7 @@ import type {
   PageDefinition,
 } from './form.model';
 import { type ElementId, elementId, type PageId, uuid } from './ids';
+import { SHORT_TEXT_MAX, TITLE_MAX } from './limits';
 
 /*
  * Immutable edits of a form document, shared by the designer and the server.
@@ -373,6 +374,11 @@ export interface PageClone {
   elements: ElementDefinition[];
 }
 
+/** `text` with `suffix` appended, cut so that the result has at most `max` characters. */
+function withSuffix(text: string, suffix: string, max: number): string {
+  return `${text.slice(0, max - suffix.length - 1)} ${suffix}`;
+}
+
 /**
  * Deep-clones the element `id` and everything below it with fresh ids.
  * References between the copied elements (defaults, conditions) are remapped
@@ -388,7 +394,7 @@ export function cloneElement(
   const { rootIds, elements } = cloneSubtrees(form, [id]);
   const element = elements.find((el) => el.id === rootIds[0]);
   if (!element) return null;
-  element.label = `${element.label} ${suffix}`;
+  element.label = withSuffix(element.label, suffix, SHORT_TEXT_MAX);
   return { element, subtree: elements.filter((el) => el.id !== element.id) };
 }
 
@@ -407,7 +413,7 @@ export function clonePage(form: FormDocument, pageId: PageId, suffix: string): P
   const { rootIds, elements, idMap, optionMaps } = cloneSubtrees(form, source.children);
   const page = structuredClone(source);
   page.id = elementId('page');
-  page.title = `${source.title} ${suffix}`;
+  page.title = withSuffix(source.title, suffix, TITLE_MAX);
   page.children = rootIds;
   if (page.enabledWhen) remapConditionGroup(page.enabledWhen, idMap, optionMaps);
   return { page, elements };

@@ -30,8 +30,16 @@ import {
   timeUnitKey,
 } from '@shared/model/form.model';
 import { emptyConditionGroup } from '@shared/model/conditions.model';
+import {
+  LONG_TEXT_MAX,
+  MAX_TEXT_ROWS,
+  SCALE_LABEL_MAX,
+  SHORT_TEXT_MAX,
+  UNIT_MAX,
+} from '@shared/model/limits';
 import { VALIDATION_RULE_TYPES } from '@shared/model/validation.model';
 import type { FieldValue } from '@shared/model/values.model';
+import { updateElementSchema } from '@shared/schemas';
 import { ConfirmDialog } from '../core/components';
 import { I18nService } from '../core/i18n';
 import { fieldMeta } from '../core/model/field-registry';
@@ -40,6 +48,7 @@ import { type DesignerStore } from '../core/state/designer.store';
 import { ConditionEditor } from './condition-editor';
 import { QuestionInputField } from './question-input-field';
 import { QuestionSelector } from './question-selector';
+import { TextLimit, TooLongError } from './text-limit';
 import { ValidationEditor } from './validation-editor';
 import { valueKindOf } from './value-kind';
 
@@ -55,6 +64,14 @@ type ScaleBounds = Pick<ScaleElement, 'min' | 'max' | 'step'>;
 function isValidScale(s: ScaleBounds): boolean {
   const count = scaleStepCount(s);
   return count >= 1 && count <= MAX_SCALE_STEPS;
+}
+
+/** Number attributes the PATCH endpoint restricts. */
+type LimitedNumber = 'rows' | 'step';
+
+/** Whether the PATCH endpoint accepts `value` (undefined unsets the attribute). */
+function isAccepted(field: LimitedNumber, value: number | undefined): boolean {
+  return updateElementSchema.shape[field].safeParse(value).success;
 }
 
 @Component({
@@ -74,6 +91,8 @@ function isValidScale(s: ScaleBounds): boolean {
     ConditionEditor,
     QuestionInputField,
     QuestionSelector,
+    TextLimit,
+    TooLongError,
     ValidationEditor,
   ],
   selector: 'fm-property-panel',
@@ -85,6 +104,10 @@ export class PropertyPanel {
   protected readonly i18n = inject(I18nService);
   private readonly notifier = inject(Notifier);
 
+  protected readonly UNIT_MAX = UNIT_MAX;
+  protected readonly SCALE_LABEL_MAX = SCALE_LABEL_MAX;
+  protected readonly SHORT_TEXT_MAX = SHORT_TEXT_MAX;
+  protected readonly LONG_TEXT_MAX = LONG_TEXT_MAX;
   protected readonly WIDTHS = WIDTHS;
   protected readonly INPUT_TYPES = INPUT_TYPES;
   protected readonly VALIDATION_RULE_TYPES = VALIDATION_RULE_TYPES;
@@ -183,6 +206,20 @@ export class PropertyPanel {
     if (s === '') return undefined;
     const n = Number(s);
     return Number.isNaN(n) ? undefined : n;
+  }
+
+  protected readonly MAX_TEXT_ROWS = MAX_TEXT_ROWS;
+  protected readonly rowsErrorMatcher = this.numberErrorMatcher('rows');
+  protected readonly stepErrorMatcher = this.numberErrorMatcher('step');
+
+  private numberErrorMatcher(field: LimitedNumber): ErrorStateMatcher {
+    return { isErrorState: (control) => !isAccepted(field, this.numOrUndef(control?.value)) };
+  }
+
+  /** Saves the number only while the server would accept it, so not the "0" of a typed "0.5". */
+  patchNumber(field: LimitedNumber, raw: string): void {
+    const value = this.numOrUndef(raw);
+    if (isAccepted(field, value)) this.patch({ [field]: value });
   }
 
   num(raw: string): number {

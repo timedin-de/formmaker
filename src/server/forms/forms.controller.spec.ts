@@ -80,6 +80,19 @@ describe('POST /api/forms/import', () => {
     });
   });
 
+  it('rejects a creation date that is none, naming its path', async () => {
+    const res = await importForm({
+      ...(handWrittenForm('first') as object),
+      createdAt: 'whatever',
+    });
+
+    expect(res.status).toBe(422);
+    expect(await res.json()).toEqual({
+      error: 'invalid request',
+      details: [expect.objectContaining({ path: ['createdAt'], message: 'Invalid ISO datetime' })],
+    });
+  });
+
   it('rejects a form with an expression it cannot read', async () => {
     const res = await importForm(handWrittenForm('upper(first'));
 

@@ -2,7 +2,7 @@ import { signal } from '@angular/core';
 import { type ComponentFixture, TestBed } from '@angular/core/testing';
 import { MatIconTestingModule } from '@angular/material/icon/testing';
 import { dict } from '@shared/helper';
-import type { FormDocument, TextElement } from '@shared/model';
+import { type FormDocument, LONG_TEXT_MAX, type TextElement } from '@shared/model';
 import { beforeEach, describe, expect, it, vi } from 'vitest';
 import { I18nService } from '../core/i18n';
 import { Notifier } from '../core/notifier';
@@ -82,7 +82,7 @@ describe('PropertyPanel readonly questions', () => {
       imports: [MatIconTestingModule],
       providers: [
         { provide: DesignerStore, useValue: store },
-        { provide: I18nService, useValue: { t: (key: string) => key } },
+        { provide: I18nService, useValue: { t: (key: string) => key, lang: () => 'en' } },
         { provide: Notifier, useValue: notifier },
       ],
     });
@@ -138,6 +138,8 @@ describe('PropertyPanel readonly questions', () => {
     fixture.detectChanges();
     dialogButtons()[1].click();
     fixture.detectChanges();
+    // `ngModel` disables its input a microtask later.
+    await fixture.whenStable();
 
     expect(requiredInput().disabled).toBe(true);
     const editor = fixture.nativeElement.querySelector('fm-validation-editor') as HTMLElement;
@@ -235,6 +237,75 @@ describe('PropertyPanel readonly questions', () => {
     expect(notifier.apiError).toHaveBeenCalledWith(expect.any(Error), 'panel.patchElementFailed');
     expect(updateElement).not.toHaveBeenCalled();
     expect(readonlyInput().checked).toBe(false);
+  });
+
+  it.each([
+    { type: 'longText', field: 'rows', saved: 4, bad: '0', good: '7', error: 'panel.rowsRange' },
+    { type: 'number', field: 'step', saved: 1, bad: '0', good: '0.5', error: 'panel.stepPositive' },
+  ])(
+    'saves only valid $field and restores the saved one on blur',
+    async ({ type, field, saved, bad, good, error }) => {
+      show(question({ type, [field]: saved } as unknown as Partial<TextElement>));
+      await fixture.whenStable();
+      const input = fixture.nativeElement.querySelector('input[type="number"]') as HTMLInputElement;
+      const enter = (value: string) => {
+        input.value = value;
+        input.dispatchEvent(new Event('input'));
+        fixture.detectChanges();
+      };
+
+      enter(bad);
+      expect(updateElement).not.toHaveBeenCalled();
+      expect(text()).toContain(error);
+
+      input.dispatchEvent(new Event('blur'));
+      fixture.detectChanges();
+      expect(input.value).toBe(String(saved));
+      expect(text()).not.toContain(error);
+
+      enter(good);
+      expect(updateElement).toHaveBeenCalledExactlyOnceWith('q1', { [field]: Number(good) });
+    },
+  );
+
+  // Rule ids stay the same in a duplicated question, and imported option ids may repeat.
+  it.each([
+    {
+      name: 'option label',
+      extra: { type: 'choice', options: [{ id: 'o1', label: 'A' }] },
+      field: '.opt-editor input',
+    },
+    { name: 'rule message', extra: { validations: [rule] }, field: '.rule input' },
+    {
+      name: 'rule pattern',
+      extra: { validations: [{ id: 'r1', rule: 'pattern', pattern: 'a' }] },
+      field: '.rule mat-form-field:nth-of-type(2) input',
+    },
+    {
+      name: 'allowed file types',
+      extra: { type: 'file', validations: [{ id: 'r1', rule: 'fileType', accept: 'a' }] },
+      field: '.rule mat-form-field:nth-of-type(2) input',
+    },
+    {
+      name: 'rule expression',
+      extra: { validations: [{ id: 'r1', rule: 'custom', expression: 'a' }] },
+      field: '.rule textarea',
+    },
+  ])('drops a too long $name when another question is selected', async ({ extra, field }) => {
+    const input = () => fixture.nativeElement.querySelector(field) as HTMLInputElement;
+    show(question(extra as unknown as Partial<TextElement>));
+    await fixture.whenStable();
+    const saved = input().value;
+
+    input().value = 'x'.repeat(LONG_TEXT_MAX + 1);
+    input().dispatchEvent(new Event('input'));
+    fixture.detectChanges();
+    expect(text()).toContain('panel.tooLong');
+
+    show(question({ ...(extra as unknown as Partial<TextElement>), id: 'q2' }));
+    await fixture.whenStable();
+    expect(input().value).toBe(saved);
+    expect(text()).not.toContain('panel.tooLong');
   });
 
   it('ignores a readonly failure for a question of another form loaded meanwhile', async () => {

@@ -18,6 +18,7 @@ import type {
   PageDefinition,
   TextElement,
 } from './form.model';
+import { SHORT_TEXT_MAX, TITLE_MAX } from './limits';
 
 const COPY_SUFFIX = '(copy)';
 
@@ -190,6 +191,21 @@ describe('cloneElement', () => {
 describe('clonePage', () => {
   it('returns null for an unknown page', () => {
     expect(clonePage(newForm('Demo'), 'missing', COPY_SUFFIX)).toBeNull();
+  });
+
+  it('cuts long labels and titles so that the copy keeps the length limit', () => {
+    const form = newForm('Demo');
+    const { page, group } = pageWithNestedDeps(form);
+    group.label = 'x'.repeat(SHORT_TEXT_MAX);
+    page.title = 'x'.repeat(TITLE_MAX);
+    form.pages = [page];
+
+    const label = cloneElement(form, group.id, COPY_SUFFIX)?.element.label;
+    expect(label).toHaveLength(SHORT_TEXT_MAX);
+    expect(label).toMatch(/x \(copy\)$/);
+    const title = clonePage(form, page.id, COPY_SUFFIX)?.page.title;
+    expect(title).toHaveLength(TITLE_MAX);
+    expect(title).toMatch(/x \(copy\)$/);
   });
 
   it('clones every element of the page and remaps same-page references', () => {

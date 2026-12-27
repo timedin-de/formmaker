@@ -21,17 +21,27 @@
         <div class="sec-title">{{ i18n.t('panel.basics') }}</div>
         <mat-form-field appearance="outline" subscriptSizing="dynamic">
           <mat-label>{{ i18n.t('panel.label') }}</mat-label>
-          <input matInput [ngModel]="el.label" (ngModelChange)="patch({ label: $event })" />
+          <input
+            matInput
+            [ngModel]="el.label"
+            [fmTextLimit]="SHORT_TEXT_MAX"
+            [fmTextOf]="el.id"
+            (textChange)="patch({ label: $event })"
+          />
           <mat-hint>{{ i18n.t('panel.markdownHint') }}</mat-hint>
+          <mat-error [fmTooLong]="SHORT_TEXT_MAX" />
         </mat-form-field>
         <mat-form-field appearance="outline" subscriptSizing="dynamic">
           <mat-label>{{ i18n.t('panel.description') }}</mat-label>
           <input
             matInput
             [ngModel]="el.description"
-            (ngModelChange)="patch({ description: $event })"
+            [fmTextLimit]="LONG_TEXT_MAX"
+            [fmTextOf]="el.id"
+            (textChange)="patch({ description: $event })"
           />
           <mat-hint>{{ i18n.t('panel.markdownHint') }}</mat-hint>
+          <mat-error [fmTooLong]="LONG_TEXT_MAX" />
         </mat-form-field>
         @if (has(el, 'placeholder')) {
           <mat-form-field appearance="outline" subscriptSizing="dynamic">
@@ -39,8 +49,11 @@
             <input
               matInput
               [ngModel]="el.placeholder"
-              (ngModelChange)="patch({ placeholder: $event })"
+              [fmTextLimit]="SHORT_TEXT_MAX"
+              [fmTextOf]="el.id"
+              (textChange)="patch({ placeholder: $event })"
             />
+            <mat-error [fmTooLong]="SHORT_TEXT_MAX" />
           </mat-form-field>
         }
 
@@ -93,9 +106,13 @@
             <input
               matInput
               type="number"
+              #rows="ngModel"
               [ngModel]="el.rows ?? ''"
-              (ngModelChange)="patch({ rows: numOrUndef($event) })"
+              [errorStateMatcher]="rowsErrorMatcher"
+              (ngModelChange)="patchNumber('rows', $event)"
+              (blur)="rows.control.setValue(el.rows ?? '', { emitViewToModelChange: false })"
             />
+            <mat-error>{{ i18n.t('panel.rowsRange', { max: MAX_TEXT_ROWS }) }}</mat-error>
           </mat-form-field>
         }
 
@@ -107,17 +124,24 @@
                 <input
                   matInput
                   type="number"
+                  #step="ngModel"
                   [ngModel]="el.step ?? ''"
-                  (ngModelChange)="patch({ step: numOrUndef($event) })"
+                  [errorStateMatcher]="stepErrorMatcher"
+                  (ngModelChange)="patchNumber('step', $event)"
+                  (blur)="step.control.setValue(el.step ?? '', { emitViewToModelChange: false })"
                 />
+                <mat-error>{{ i18n.t('panel.stepPositive') }}</mat-error>
               </mat-form-field>
               <mat-form-field appearance="outline" subscriptSizing="dynamic">
                 <mat-label>{{ i18n.t('panel.unit') }}</mat-label>
                 <input
                   matInput
                   [ngModel]="el.unit ?? ''"
-                  (ngModelChange)="patch({ unit: $event })"
+                  [fmTextLimit]="UNIT_MAX"
+                  [fmTextOf]="el.id"
+                  (textChange)="patch({ unit: $event })"
                 />
+                <mat-error [fmTooLong]="UNIT_MAX" />
               </mat-form-field>
             }
           </div>
@@ -166,11 +190,25 @@
           </div>
           <mat-form-field appearance="outline" subscriptSizing="dynamic">
             <mat-label>{{ i18n.t('panel.minScaleLabel') }}</mat-label>
-            <input matInput [ngModel]="el.minLabel" (ngModelChange)="patch({ minLabel: $event })" />
+            <input
+              matInput
+              [ngModel]="el.minLabel"
+              [fmTextLimit]="SCALE_LABEL_MAX"
+              [fmTextOf]="el.id"
+              (textChange)="patch({ minLabel: $event })"
+            />
+            <mat-error [fmTooLong]="SCALE_LABEL_MAX" />
           </mat-form-field>
           <mat-form-field appearance="outline" subscriptSizing="dynamic">
             <mat-label>{{ i18n.t('panel.maxScaleLabel') }}</mat-label>
-            <input matInput [ngModel]="el.maxLabel" (ngModelChange)="patch({ maxLabel: $event })" />
+            <input
+              matInput
+              [ngModel]="el.maxLabel"
+              [fmTextLimit]="SCALE_LABEL_MAX"
+              [fmTextOf]="el.id"
+              (textChange)="patch({ maxLabel: $event })"
+            />
+            <mat-error [fmTooLong]="SCALE_LABEL_MAX" />
           </mat-form-field>
         }
 
@@ -225,8 +263,11 @@
                     matInput
                     [placeholder]="i18n.t('panel.optionLabel')"
                     [ngModel]="opt.label"
-                    (ngModelChange)="patchOption(i, { label: $event })"
+                    [fmTextLimit]="SHORT_TEXT_MAX"
+                    [fmTextOf]="el.id"
+                    (textChange)="patchOption(i, { label: $event })"
                   />
+                  <mat-error [fmTooLong]="SHORT_TEXT_MAX" />
                 </mat-form-field>
                 @if (i > 0) {
                   <button
@@ -306,8 +347,11 @@
                   matInput
                   rows="2"
                   [ngModel]="exprText(el)"
-                  (ngModelChange)="setExpr($event)"
+                  [fmTextLimit]="LONG_TEXT_MAX"
+                  [fmTextOf]="el.id"
+                  (textChange)="setExpr($event)"
                 ></textarea>
+                <mat-error [fmTooLong]="LONG_TEXT_MAX" />
               </mat-form-field>
             }
             @case ('fromField') {

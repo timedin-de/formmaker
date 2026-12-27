@@ -275,6 +275,8 @@ const de: typeof en = {
   'panel.placeholder': 'Platzhalter',
   'panel.keyboardType': 'Tastaturtyp',
   'panel.rows': 'Zeilen',
+  'panel.tooLong': 'Höchstens {max} Zeichen. Nicht gespeichert.',
+  'panel.rowsRange': 'Muss eine ganze Zahl von 1 bis {max} sein. Nicht gespeichert.',
   'panel.min': 'Min',
   'panel.max': 'Max',
   'panel.timeInterval.value': 'Alle',
@@ -286,6 +288,7 @@ const de: typeof en = {
   'panel.timeInterval.unit.hours': 'Stunden',
   'panel.timeInterval.hint': 'Schrittweite des Auswahlfelds',
   'panel.step': 'Schritt',
+  'panel.stepPositive': 'Muss größer als 0 sein. Nicht gespeichert.',
   'panel.scaleSteps':
     'Min, Max und Schritt müssen 1 bis {max} Werte ergeben. Noch nicht gespeichert.',
   'panel.unit': 'Einheit',

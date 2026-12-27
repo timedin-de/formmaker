@@ -1,7 +1,8 @@
 import { Component, computed, inject, input } from '@angular/core';
+import { FormsModule } from '@angular/forms';
 import { MatButtonModule } from '@angular/material/button';
 import { MatOption } from '@angular/material/core';
-import { MatFormField, MatHint, MatLabel } from '@angular/material/form-field';
+import { MatError, MatFormField, MatHint, MatLabel } from '@angular/material/form-field';
 import { MatIcon } from '@angular/material/icon';
 import { MatInput } from '@angular/material/input';
 import { MatSelect, type MatSelectChange } from '@angular/material/select';
@@ -9,7 +10,9 @@ import { MatTooltip } from '@angular/material/tooltip';
 import { isQuestion } from '@shared/helper';
 import {
   type ElementDefinition,
+  LONG_TEXT_MAX,
   REPEATABLE_RULES,
+  SHORT_TEXT_MAX,
   type ValidationRule,
   type ValidationRuleType,
   ValidationsByQuestionType,
@@ -19,12 +22,17 @@ import { DesignerStore } from '../core';
 import { I18nService } from '../core/i18n';
 import { PendingActions } from '../core/pending-actions';
 import { QuestionInputField } from './question-input-field';
+import { TextLimit, TooLongError } from './text-limit';
 
 @Component({
   templateUrl: './validation-editor.html',
   styleUrl: './validation-editor.scss',
   selector: 'fm-validation-editor',
   imports: [
+    FormsModule,
+    TextLimit,
+    TooLongError,
+    MatError,
     MatFormField,
     MatOption,
     MatSelect,
@@ -40,6 +48,8 @@ import { QuestionInputField } from './question-input-field';
 export class ValidationEditor extends PendingActions {
   protected readonly i18n = inject(I18nService);
   private readonly store = inject(DesignerStore);
+  protected readonly SHORT_TEXT_MAX = SHORT_TEXT_MAX;
+  protected readonly LONG_TEXT_MAX = LONG_TEXT_MAX;
 
   readonly validations = input.required<ValidationRule[]>();
   readonly element = input.required<ElementDefinition>();
