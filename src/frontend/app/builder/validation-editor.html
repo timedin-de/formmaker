@@ -31,12 +31,15 @@
           <mat-label>{{ i18n.t('panel.message') }}</mat-label>
           <input
             matInput
-            [value]="rule.message ?? ''"
+            [ngModel]="rule.message ?? ''"
             [disabled]="controlsDisabled()"
             [placeholder]="builtInMessage(rule.rule)"
-            (change)="patchRule(rule.id, { message: $event.target.value })"
+            [fmTextLimit]="SHORT_TEXT_MAX"
+            [fmTextOf]="element().id"
+            (textCommit)="patchRule(rule.id, { message: $event })"
           />
           <mat-hint>{{ i18n.t('panel.messageHint') }}</mat-hint>
+          <mat-error [fmTooLong]="SHORT_TEXT_MAX" />
         </mat-form-field>
 
         @switch (ruleInputKind(rule.rule)) {
@@ -86,10 +89,13 @@
               <mat-label>{{ i18n.t('panel.regex') }}</mat-label>
               <input
                 matInput
-                [value]="rule.pattern ?? ''"
+                [ngModel]="rule.pattern ?? ''"
                 [disabled]="controlsDisabled()"
-                (change)="patchRule(rule.id, { pattern: $event.target.value })"
+                [fmTextLimit]="LONG_TEXT_MAX"
+                [fmTextOf]="element().id"
+                (textCommit)="patchRule(rule.id, { pattern: $event })"
               />
+              <mat-error [fmTooLong]="LONG_TEXT_MAX" />
             </mat-form-field>
           }
           @case ('date') {
@@ -107,10 +113,13 @@
               <mat-label>{{ i18n.t('panel.allowedTypes') }}</mat-label>
               <input
                 matInput
-                [value]="rule.accept ?? ''"
+                [ngModel]="rule.accept ?? ''"
                 [disabled]="controlsDisabled()"
-                (change)="patchRule(rule.id, { accept: $event.target.value })"
+                [fmTextLimit]="SHORT_TEXT_MAX"
+                [fmTextOf]="element().id"
+                (textCommit)="patchRule(rule.id, { accept: $event })"
               />
+              <mat-error [fmTooLong]="SHORT_TEXT_MAX" />
             </mat-form-field>
           }
           @case ('expression') {
@@ -119,10 +128,13 @@
               <textarea
                 matInput
                 rows="2"
-                [value]="rule.expression ?? ''"
+                [ngModel]="rule.expression ?? ''"
                 [disabled]="controlsDisabled()"
-                (change)="patchRule(rule.id, { expression: $any($event.currentTarget).value })"
+                [fmTextLimit]="LONG_TEXT_MAX"
+                [fmTextOf]="element().id"
+                (textCommit)="patchRule(rule.id, { expression: $event })"
               ></textarea>
+              <mat-error [fmTooLong]="LONG_TEXT_MAX" />
             </mat-form-field>
           }
         }

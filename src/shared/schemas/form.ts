@@ -17,7 +17,9 @@ import {
   type PagePatch,
 } from '../model';
 import { conditionGroupSchema } from './conditions';
-import { elementDefinitionSchema, formElementsSchema } from './elements';
+import { elementDefinitionSchema, formElementsSchema, updateElementSchema } from './elements';
+import { longTextSchema, shortTextSchema, titleSchema } from './texts';
+import { updateValidationRuleSchema } from './validations';
 
 /** Max length of a localized default text the client sends along with a create/clone request. */
 const DEFAULT_TEXT_MAX = 50;
@@ -86,28 +88,21 @@ export const formWithOwnerSchema = z
 export const formsWithOwnerSchema = z.array(formWithOwnerSchema);
 
 export const createPageSchema = z.strictObject({
-  title: z.string(),
+  title: titleSchema,
 });
 
-/** Max length of a form name sent to the form PATCH endpoint. */
-const FORM_NAME_MAX = 1000;
 /** Body of `PATCH /api/forms/:formId`. */
 export const updateFormSchema = z.strictObject({
-  name: z.optional(z.string().check(z.maxLength(FORM_NAME_MAX))),
+  name: z.optional(titleSchema),
   status: z.optional(z.enum(FORM_STATUSES)),
 }) satisfies z.ZodMiniType<FormPatch>;
 
 export type UpdateFormRequest = z.infer<typeof updateFormSchema>;
 
-/** Max length of a page title sent to the page PATCH endpoint. */
-const PAGE_TITLE_MAX = 1000;
-/** Max length of a page subtitle sent to the page PATCH endpoint. */
-const PAGE_SUBTITLE_MAX = 10_000;
-
 /** Body of `PATCH /api/forms/:formId/pages/:pageId`; null removes the condition. */
 export const updatePageSchema = z.strictObject({
-  title: z.optional(z.string().check(z.maxLength(PAGE_TITLE_MAX))),
-  subtitle: z.optional(z.string().check(z.maxLength(PAGE_SUBTITLE_MAX))),
+  title: z.optional(titleSchema),
+  subtitle: z.optional(longTextSchema),
   enabledWhen: z.optional(z.nullable(conditionGroupSchema)),
 }) satisfies z.ZodMiniType<PagePatch>;
 
@@ -128,7 +123,7 @@ const defaultTextSchema = z.string().check(z.maxLength(DEFAULT_TEXT_MAX));
 
 export const createElementSchema = z.strictObject({
   type: z.enum(ELEMENT_TYPES),
-  label: z.string(),
+  label: shortTextSchema,
   parentId: z.string().check(z.minLength(1)),
   afterId: z.optional(z.nullable(z.string())),
   /** Localized default texts for the new element (see `ElementDefaultTexts`). */
@@ -175,19 +170,14 @@ export const clonePageResponseSchema = z.strictObject({
 
 export type ClonePageResponse = z.infer<typeof clonePageResponseSchema>;
 
-/** Max length of an option label sent to the option endpoints. */
-const OPTION_LABEL_MAX = 1000;
-
-const optionLabelSchema = z.string().check(z.maxLength(OPTION_LABEL_MAX));
-
 export const createOptionSchema = z.strictObject({
-  label: optionLabelSchema,
+  label: shortTextSchema,
 });
 
 export type CreateOptionRequest = z.infer<typeof createOptionSchema>;
 
 export const updateOptionSchema = z.strictObject({
-  label: z.optional(optionLabelSchema),
+  label: z.optional(shortTextSchema),
 });
 
 export type UpdateOptionRequest = z.infer<typeof updateOptionSchema>;
@@ -227,13 +217,61 @@ function checkExpressions(form: FormDocument, ctx: z.core.$RefinementCtx): void 
   }
 }
 
+/** Rejects a list in which two items have the same id. */
+const uniqueIds = z.superRefine<{ id: string }[]>((items, ctx) => {
+  const seen = new Set<string>();
+  items.forEach(({ id }, index) => {
+    if (seen.has(id)) {
+      ctx.addIssue({
+        code: 'custom',
+        message: `id ${id} exists more than once`,
+        path: [index, 'id'],
+      });
+    }
+    seen.add(id);
+  });
+});
+
+/**
+ * What an imported form must meet beyond `formDefinitionObject`: the limits of the PATCH
+ * endpoints, taken from their schemas, and what only the server sets otherwise (dates, ids).
+ * Fields not listed are ignored, because `formDefinitionObject` checks them.
+ */
+const importLimitsSchema = z.object({
+  ...updateFormSchema.shape,
+  createdAt: z.iso.datetime(),
+  updatedAt: z.iso.datetime(),
+  pages: z.array(z.object(updatePageSchema.shape)),
+  elements: z.record(
+    z.string(),
+    z.object({
+      ...updateElementSchema.shape,
+      options: z.optional(
+        z.array(z.object({ ...updateOptionSchema.shape, id: z.string() })).check(uniqueIds),
+      ),
+      validations: z.optional(
+        z.array(z.object({ ...updateValidationRuleSchema.shape, id: z.string() })).check(uniqueIds),
+      ),
+    }),
+  ),
+});
+
+/** Reports every attribute of `form` that breaks `importLimitsSchema`, at its path. */
+function checkImportLimits(form: FormDocument, ctx: z.core.$RefinementCtx): void {
+  for (const { message, path } of importLimitsSchema.safeParse(form).error?.issues ?? []) {
+    ctx.addIssue({ code: 'custom', message, path });
+  }
+}
+
 /**
  * A form file to import. Its element ids may be anything, because import replaces them
  * (see `regenerateIds`). Its expressions must parse, because import renames the references
- * in them; stored forms are not held to that.
+ * in them, and its attributes must keep the limits of the PATCH endpoints; stored forms are
+ * not held to either, so older ones still load.
  */
 export const importFormSchema = formDefinitionObject.check(
   z.superRefine(checkDocument),
+  z.superRefine(checkImportLimits),
   z.superRefine(checkExpressions),
 ) satisfies z.ZodMiniType<FormDefinition>;
 

@@ -33,7 +33,25 @@ const WCAG_TAGS = [
   'TTv5',
   'experimental',
 ];
+
+/**
+ * Waits for running animations, except endless ones such as spinners. Text that is still
+ * fading in, like the error of a form field, has too little contrast for axe.
+ */
+async function animationsFinished(page: Page): Promise<void> {
+  await page.evaluate(async () => {
+    const running = document
+      .getAnimations()
+      .filter(
+        (a) => a.playState === 'running' && a.effect?.getComputedTiming().endTime !== Infinity,
+      );
+    // `finished` rejects when an animation is cancelled, e.g. because its element is removed.
+    await Promise.allSettled(running.map((a) => a.finished));
+  });
+}
+
 async function expectNoViolations(page: Page): Promise<void> {
+  await animationsFinished(page);
   const { violations } = await new AxeBuilder({ page })
     .withTags(WCAG_TAGS)
     .exclude('[id^="mat-snack-bar-container-live"]')
@@ -386,6 +404,24 @@ test.describe('accessibility', () => {
       await selectRow(page, 'Full name');
       await expect(page.locator('dialog fm-property-panel')).toBeVisible();
       await expectNoViolations(page);
+    });
+
+    test('texts that are too long', async ({ page }) => {
+      await login(page);
+      await page.goto(`/builder?id=${formId}`);
+      await selectRow(page, 'Phone');
+      let patches = 0;
+      page.on('request', (request) => {
+        if (request.method() === 'PATCH') patches++;
+      });
+      await page.getByLabel('Form name').fill('x'.repeat(201));
+      await page.getByLabel('Page title').fill('x'.repeat(201));
+      await page.getByLabel('Subtitle').fill('x'.repeat(10_001));
+      await page.locator('fm-property-panel').getByLabel('Description').fill('x'.repeat(10_001));
+      await expect(page.getByText('At most 200 characters. Not saved.')).toHaveCount(2);
+      await expect(page.getByText('At most 10,000 characters. Not saved.')).toHaveCount(2);
+      await expectNoViolations(page);
+      expect(patches).toBe(0);
     });
 
     test('changes that could not be saved', async ({ page }) => {

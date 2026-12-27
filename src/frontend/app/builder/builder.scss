@@ -12,7 +12,10 @@
   justify-content: space-between;
   background: var(--mat-sys-surface);
   border-bottom: 1px solid var(--mat-sys-outline-variant);
-  min-height: 56px;
+  // Grows with the error below the form name.
+  height: auto;
+  min-height: 64px;
+  padding-block: 4px;
 }
 .unsaved {
   display: flex;

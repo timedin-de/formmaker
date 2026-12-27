@@ -42,18 +42,24 @@
           <input
             matInput
             [ngModel]="page.title"
-            (ngModelChange)="store().updatePage(page.id, { title: $event })"
+            [fmTextLimit]="TITLE_MAX"
+            [fmTextOf]="page.id"
+            (textChange)="store().updatePage(page.id, { title: $event })"
           />
           <mat-hint>{{ i18n.t('canvas.markdownHint') }}</mat-hint>
+          <mat-error [fmTooLong]="TITLE_MAX" />
         </mat-form-field>
         <mat-form-field appearance="outline" subscriptSizing="dynamic">
           <mat-label>{{ i18n.t('canvas.subtitle') }}</mat-label>
           <textarea
             matInput
             [ngModel]="page.subtitle"
-            (ngModelChange)="store().updatePage(page.id, { subtitle: $event })"
+            [fmTextLimit]="LONG_TEXT_MAX"
+            [fmTextOf]="page.id"
+            (textChange)="store().updatePage(page.id, { subtitle: $event })"
           ></textarea>
           <mat-hint>{{ i18n.t('canvas.markdownHint') }}</mat-hint>
+          <mat-error [fmTooLong]="LONG_TEXT_MAX" />
         </mat-form-field>
         <button mat-stroked-button (click)="clonePage(page)">
           <mat-icon svgIcon="content_copy"></mat-icon>

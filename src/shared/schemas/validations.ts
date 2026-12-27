@@ -1,5 +1,6 @@
 import * as z from 'zod/mini';
 import { VALIDATION_RULE_TYPES, type ValidationRule, type ValidationRuleType } from '../model';
+import { longTextSchema, shortTextSchema } from './texts';
 
 const validationRuleTypeSchema = z.enum(
   VALIDATION_RULE_TYPES,
@@ -16,15 +17,10 @@ export const validationRuleSchema = z.strictObject({
   accept: z.optional(z.string()),
 }) satisfies z.ZodMiniType<ValidationRule>;
 
-/** Max length of a rule message sent to the validation rule endpoint. */
-const RULE_MESSAGE_MAX = 1000;
-
-const ruleMessageSchema = z.string().check(z.maxLength(RULE_MESSAGE_MAX));
-
 /** Body of `POST /forms/:formId/elements/:elementId/validations`; the server assigns the id. */
 export const createValidationRuleSchema = z.strictObject({
   rule: validationRuleTypeSchema,
-  message: z.optional(ruleMessageSchema),
+  message: z.optional(shortTextSchema),
 });
 
 export type CreateValidationRuleRequest = z.infer<typeof createValidationRuleSchema>;
@@ -34,12 +30,12 @@ export type CreateValidationRuleRequest = z.infer<typeof createValidationRuleSch
  * rule type are fixed; pick another rule by deleting this one and adding a new one.
  */
 export const updateValidationRuleSchema = z.strictObject({
-  message: z.optional(ruleMessageSchema),
+  message: z.optional(shortTextSchema),
   value: z.optional(z.unknown()),
   valueTo: z.optional(z.unknown()),
-  pattern: z.optional(z.string()),
-  expression: z.optional(z.string()),
-  accept: z.optional(z.string()),
+  pattern: z.optional(longTextSchema),
+  expression: z.optional(longTextSchema),
+  accept: z.optional(shortTextSchema),
 });
 
 export type UpdateValidationRuleRequest = z.infer<typeof updateValidationRuleSchema>;

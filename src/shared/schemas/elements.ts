@@ -12,8 +12,10 @@ import {
   type FileElement,
   type FormElements,
   type GroupElement,
+  LONG_TEXT_MAX,
   type LongTextElement,
   MAX_SCALE_STEPS,
+  MAX_TEXT_ROWS,
   type NumberElement,
   QUESTION_TYPES,
   type QuestionBase,
@@ -30,6 +32,7 @@ import {
 } from '../model';
 import { conditionGroupSchema } from './conditions';
 import { defaultValueableSchema, defaultValueDefSchema } from './defaultValue';
+import { longTextSchema, scaleLabelSchema, shortTextSchema, unitSchema } from './texts';
 import { validationRuleSchema } from './validations';
 
 const elementBaseSchema = z.strictObject({
@@ -186,11 +189,6 @@ export const elementDefinitionSchema = z.discriminatedUnion('type', [
   textDisplayElementSchema,
 ]) satisfies z.ZodMiniType<ElementDefinition>;
 
-/** Max length of an element label sent to the element PATCH endpoint. */
-const ELEMENT_LABEL_MAX = 1000;
-/** Max length of an element description sent to the element PATCH endpoint. */
-const ELEMENT_DESCRIPTION_MAX = 10_000;
-
 /** Optional field that null removes (see `ElementPatch`). */
 function removable<T extends z.ZodMiniType>(schema: T) {
   return z.optional(z.nullable(schema));
@@ -199,26 +197,36 @@ function removable<T extends z.ZodMiniType>(schema: T) {
 /**
  * Body of `PATCH /api/forms/:formId/elements/:elementId`. The union of the editable
  * fields of every element type; the server rejects a field the element's type lacks
- * by parsing the patched element with `elementDefinitionSchema`.
+ * by parsing the patched element with `elementDefinitionSchema`. Import holds elements to
+ * the limits set here too (see `importFormSchema`).
  */
 export const updateElementSchema = z.strictObject({
-  label: z.optional(z.string().check(z.maxLength(ELEMENT_LABEL_MAX))),
-  description: removable(z.string().check(z.maxLength(ELEMENT_DESCRIPTION_MAX))),
+  label: z.optional(shortTextSchema),
+  description: removable(longTextSchema),
   width: z.optional(z.number()),
   enabledWhen: removable(conditionGroupSchema),
   required: z.optional(z.boolean()),
   readonly: z.optional(z.boolean()),
-  defaultValue: z.optional(z.nullable(defaultValueDefSchema)),
-  placeholder: z.optional(z.string()),
-  step: removable(z.number()),
-  unit: removable(z.string()),
+  defaultValue: z.optional(
+    z.nullable(
+      defaultValueDefSchema.check(
+        z.refine((def) => def.kind !== 'expression' || def.expression.length <= LONG_TEXT_MAX, {
+          path: ['expression'],
+          message: `must have at most ${LONG_TEXT_MAX} characters`,
+        }),
+      ),
+    ),
+  ),
+  placeholder: z.optional(shortTextSchema),
+  step: removable(z.number().check(z.positive())),
+  unit: removable(unitSchema),
   min: z.optional(z.number()),
   max: z.optional(z.number()),
-  minLabel: z.optional(z.string()),
-  maxLabel: z.optional(z.string()),
+  minLabel: z.optional(scaleLabelSchema),
+  maxLabel: z.optional(scaleLabelSchema),
   timeInterval: z.optional(timeIntervalSchema),
   inputType: removable(inputTypeSchema),
-  rows: removable(z.number()),
+  rows: removable(z.number().check(z.int(), z.minimum(1), z.maximum(MAX_TEXT_ROWS))),
   collapsible: z.optional(z.boolean()),
 }) satisfies z.ZodMiniType<ElementPatch>;
 

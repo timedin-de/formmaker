@@ -12,8 +12,8 @@ const validForm: FormDefinition = {
   status: 'draft',
   schemaVersion: 2,
   pages: [],
-  updatedAt: '2026-01-01',
-  createdAt: '2026-01-01',
+  updatedAt: '2026-01-01T00:00:00.000Z',
+  createdAt: '2026-01-01T00:00:00.000Z',
   elements: {},
 } as const;
 
