@@ -53,16 +53,19 @@ scripts/            copy-icons.mjs (icon bundling), build-server.mjs (ncc bundle
 - **Frontend state** (`core/state`): signal stores. `DesignerStore` owns the `FormDefinition` being
   edited (pages, element insert/move/duplicate/remove, selection). `RunnerStore` builds per-page
   view refs, evaluates conditions, handles drafts (`runner-draft.ts`) and submit. `api-client.ts`
-  attaches the bearer token (sessionStorage); `api-cache.ts` keeps short-lived cached GET
-  responses in localStorage (`formmaker.cache.*`). There is no offline write mode.
+  sends the requests and ends the session on a 401; `api-cache.ts` keeps short-lived cached GET
+  responses in localStorage (`formmaker.cache.*`). There is no offline write mode. Scripts can't
+  read the session cookie: `AuthService.restore()` asks `/api/auth/session` who is signed in.
 - **Frontend conventions.** Standalone components, zoneless, signals, no NgModules. Routes in
   `app.routes.ts`: `/runner/:id` and `/login` are public; everything else uses `authGuard`.
 - **Server.** `createApp()` in `src/server/app.ts` builds an Express instance (CORS, 50 MB JSON body
   parsing, rate limit, SPA static fallback) and wraps it in Nest (`AppModule`, global prefix `api`).
   Nest's body parser is disabled. Anything registered on Express before `nest.init()` runs ahead of
   Nest routes. `index.ts` only listens.
-- **Auth.** Users with roles (`admin` / `editor`). Durable sessions with hashed bearer tokens
-  and a 24h TTL. Forms are scoped to their owner, and admins see everything. The first start
+- **Auth.** Users with roles (`admin` / `editor`). Durable sessions with hashed tokens and
+  a 24h TTL. The token is only in an HttpOnly, `SameSite=Strict` cookie (`session-cookie.ts`;
+  `COOKIE_SECURE=false` for plain http), and `cross-origin.ts` rejects state-changing requests of
+  other origins, so GET routes must not change anything. Forms are scoped to their owner, and admins see everything. The first start
   creates `admin@formmaker.local` (override with `FORMMAKER_ADMIN_EMAIL`) with the password from
   `FORMMAKER_PASSWORD`, or a random one printed to the log if unset or shorter than 8 characters.
   Self-registration is off (403) unless `ALLOW_REGISTRATION=true`. Protect Nest routes with `@UseGuards(AuthGuard)` + `@CurrentUser()`.

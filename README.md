@@ -35,7 +35,8 @@ Built with Angular 22 + Angular Material 22 on the frontend and a TypeScript Exp
 
 The Express API (`src/server/`) exposes:
 
-- `POST /api/auth/login`, `POST /api/auth/register` — email/password login and self-registration. Self-registration is disabled by default (403); set `ALLOW_REGISTRATION=true` to enable it. New registrations receive the `editor` role; sessions are durable, expire after 24 hours, and bearer tokens are stored as hashes. Both `email` and `password` are required.
+- `POST /api/auth/login`, `POST /api/auth/register` — email/password login and self-registration. Self-registration is disabled by default (403); set `ALLOW_REGISTRATION=true` to enable it. New registrations receive the `editor` role; sessions are durable, expire after 24 hours, and their tokens are stored as hashes. Both `email` and `password` are required. Login answers `{ user }` and sets the session token as an `HttpOnly`, `SameSite=Strict` cookie (`formmaker_session`), which API clients send back with each request; there are no bearer tokens.
+- `GET /api/auth/session`, `POST /api/auth/logout` — who is signed in (`{ user }`, `null` for nobody), and ending the session.
 - `GET/POST /api/users`, `PATCH /api/users/:id` — administrator-only user provisioning; the patch updates email, role and/or password (a new password ends that user's sessions). Forms are isolated by owner; admins retain access to all forms.
 - `GET /api/forms`, `GET/PATCH/DELETE /api/forms/:id` — form CRUD; the patch renames the form. `POST /api/forms` creates an empty form (`{ pageTitle? }`), `POST /api/forms/import` imports a full form definition as a new draft, with fresh ids for the form, its pages and its elements. Pages, elements, options and validation rules are changed through their own endpoints below `/api/forms/:id`.
 - `GET/POST/DELETE /api/forms/:id/submissions[ /:submissionId]` — submissions per form. They are listed newest first in pages of `?limit=` (default 50, at most 500): `{ items, next?, total }`, where `next` is the `?cursor=` of the following page. A posted submission holds only the answers of editable questions: the server computes readonly ones from their defaults and rejects values sent for them (400). An optional `clientData` (`{ lang?, timeZone? }`: UI language `en`/`de`, IANA time zone) makes copies into text, date-time defaults such as `now()` and `dateDiff` in defaults and custom rules come out as the respondent saw them; it is not stored. Files are posted as base64 `dataUrl`s; answers and listings hold only their `id`, `name`, `size` and `mimeType`.
@@ -112,6 +113,8 @@ FORMMAKER_PASSWORD=secret docker compose up -d --build
 ```
 
 The container serves both the built Angular SPA (with SPA fallback) and the API on port 3000; persist the SQLite database through a mounted volume, or configure MySQL via the environment variables above. Alternatively, serve the static `dist/` build with **nginx** and reverse-proxy `/api/` to the Node backend — see `deploy/nginx/form-maker.conf`.
+
+The session cookie is only sent over https (browsers other than Safari also accept it on `http://localhost`). To sign in over plain http, e.g. on a local network, set `COOKIE_SECURE=false`. State-changing API requests from pages of another origin are rejected (403), except for the origins in `CORS_ORIGIN` (comma-separated). A reverse proxy should pass on the original `Host` header including the port, since it is compared with `Origin`.
 
 API requests are rate limited per client IP over 15 minutes: `RATELIMIT` (default 300) for `/api`, and `RATELIMIT_AUTH` (default 20) for login and registration. Behind a reverse proxy, set `TRUST_PROXY` (e.g. `TRUST_PROXY=1` for one proxy hop) so the limits apply to the real client IP instead of the proxy's.
 

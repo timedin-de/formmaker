@@ -39,6 +39,8 @@ export default defineConfig({
         RATELIMIT_AUTH: '10000',
         FORMMAKER_PASSWORD: 'formmaker',
         ALLOW_REGISTRATION: 'true',
+        // WebKit takes no Secure cookies over http, not even from localhost.
+        COOKIE_SECURE: 'false',
         PORT: `${API_PORT}`,
       },
     },

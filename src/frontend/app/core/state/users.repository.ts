@@ -8,10 +8,6 @@ import { ApiClient } from './api-client';
 export class UsersRepository {
   private readonly api = inject(ApiClient);
 
-  me(): Promise<PublicUser> {
-    return this.api.request(publicUserSchema, '/api/users/me');
-  }
-
   updateEmail(email: string, currentPassword: string): Promise<PublicUser> {
     return this.api.request(publicUserSchema, '/api/auth/email', {
       method: 'PUT',

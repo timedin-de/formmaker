@@ -20,6 +20,8 @@ services:
     environment:
       - FORMMAKER_PASSWORD=${FORMMAKER_PASSWORD:-}
       - ALLOW_REGISTRATION=${ALLOW_REGISTRATION:-false}
+      # Set to false to sign in over plain http on another host than localhost.
+      - COOKIE_SECURE=${COOKIE_SECURE:-true}
     volumes:
       - formmaker-data:/app/server/data
     healthcheck:

@@ -12,15 +12,18 @@ import {
   Param,
   Patch,
   Post,
+  Res,
   UseGuards,
 } from '@nestjs/common';
 import { type PublicUser } from '@shared/model';
 import { accountDeleteSchema, userCreateSchema } from '@shared/schemas';
+import type { Response } from 'express';
 import * as z from 'zod/mini';
 import { hashPassword, publicUser, verifyPassword } from '../auth/auth-helper';
 import { AdminGuard, AuthGuard } from '../auth/auth.guard';
 import { AuthService } from '../auth/auth.service';
 import { CurrentUser } from '../auth/current-user.decorator';
+import { clearSessionCookie } from '../auth/session-cookie';
 import { ZodValidationPipe } from '../common/zod-validation.pipe';
 import { Repository, type User } from '../repository';
 
@@ -43,11 +46,13 @@ export class UserController {
   async deleteMe(
     @CurrentUser() user: User,
     @Body(new ZodValidationPipe(accountDeleteSchema)) body: z.infer<typeof accountDeleteSchema>,
+    @Res({ passthrough: true }) res: Response,
   ) {
     if (!(await verifyPassword(body.currentPassword, user.passwordHash))) {
       throw new ForbiddenException({ error: 'invalid password' });
     }
     await this.repository.deleteUserWithData(user.id);
+    clearSessionCookie(res);
   }
 
   // ---- Admin user management ------------------------------------------------

@@ -8,7 +8,8 @@ import {
 } from '@nestjs/common';
 import type { Request } from 'express';
 import { Repository } from '../repository.js';
-import { bearerToken, tokenHash } from './auth-helper.js';
+import { tokenHash } from './auth-helper.js';
+import { sessionToken } from './session-cookie.js';
 
 /** Requires a valid session token and exposes the user as `req.user`. */
 @Injectable()
@@ -55,7 +56,7 @@ async function requireUser(context: ExecutionContext, repository: Repository) {
 /** The user of the request's session token, also set as `req.user`; null without one. */
 async function sessionUser(context: ExecutionContext, repository: Repository) {
   const req = context.switchToHttp().getRequest<Request>();
-  const token = bearerToken(req.headers.authorization);
+  const token = sessionToken(req);
   const user = token ? await repository.userBySession(tokenHash(token)) : null;
   if (user) req.user = user;
   return user;

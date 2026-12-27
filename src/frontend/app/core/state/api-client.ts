@@ -1,11 +1,11 @@
 import { Injectable, Injector, inject } from '@angular/core';
+import type { PublicUser } from '@shared/model/user.model';
 import type * as z from 'zod/mini';
 import { AuthService } from '../auth/auth.service';
 import { I18nService } from '../i18n/translation.service';
 import { Notifier } from '../notifier';
 import { ApiError } from './api-error';
 
-const TOKEN_KEY = 'formmaker.token';
 const LOGOUT_PATH = '/api/auth/logout';
 /**
  * How long a request may take before it is aborted (unless `init.signal` says otherwise),
@@ -39,40 +39,33 @@ export class ApiClient {
     return (await this.send(path, init)).blob();
   }
 
-  /** Sends a request with the session's token; throws an `ApiError` unless it succeeds. */
+  /** Sends a request (with the session cookie); throws an `ApiError` unless it succeeds. */
   private async send(path: string, init?: RequestInit): Promise<Response> {
-    const sentToken = sessionStorage.getItem(TOKEN_KEY);
+    const sentBy = this.injector.get(AuthService).user();
     const res = await fetch(path, {
       ...init,
       signal: init?.signal ?? AbortSignal.timeout(REQUEST_TIMEOUT_MS),
-      headers: {
-        ...(init?.body ? { 'Content-Type': 'application/json' } : undefined),
-        ...(sentToken ? { Authorization: `Bearer ${sentToken}` } : undefined),
-      },
+      headers: init?.body ? { 'Content-Type': 'application/json' } : undefined,
     });
-    if (!res.ok) throw await this.handleError(res, path, sentToken);
+    if (!res.ok) throw await this.handleError(res, path, sentBy);
     return res;
   }
 
   private async handleError(
     res: Response,
     path: string,
-    sentToken: string | null,
+    sentBy: PublicUser | null,
   ): Promise<ApiError> {
     if (res.status === 429) {
       const message = this.i18n.t('error.rateLimited');
       this.notifier.errorText(message);
       return new ApiError(message, res.status, true);
     }
-    // A 401 means the session is no longer valid. Without a token it is not a session
-    // problem, and the logout call itself must not recurse into another logout.
-    if (
-      res.status === 401 &&
-      sentToken &&
-      sentToken === sessionStorage.getItem(TOKEN_KEY) &&
-      path !== LOGOUT_PATH
-    )
-      await this.injector.get(AuthService).expireSession();
+    // A 401 means the session is no longer valid, unless nobody was signed in or there was a
+    // new login since (each sets a new user object). The logout call handles its own 401.
+    const auth = this.injector.get(AuthService);
+    if (res.status === 401 && sentBy && sentBy === auth.user() && path !== LOGOUT_PATH)
+      await auth.expireSession();
     return await errorFrom(res);
   }
 }

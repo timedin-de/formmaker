@@ -2,26 +2,32 @@ import {
   Body,
   Controller,
   ForbiddenException,
+  Get,
+  Header,
   HttpCode,
   Inject,
   Post,
   Put,
+  Res,
   UseGuards,
 } from '@nestjs/common';
+import type { Response } from 'express';
 import type * as z from 'zod/mini';
 import {
   emailUpdateSchema,
   loginSchema,
   passwordChangeSchema,
   registrationSchema,
+  type Session,
 } from '../../shared/schemas/index.js';
 import { ZodValidationPipe } from '../common/zod-validation.pipe.js';
 import { type User } from '../repository.js';
 import { publicUser, registrationEnabled } from './auth-helper.js';
-import { AuthGuard } from './auth.guard.js';
-import { AuthService, type AuthResult } from './auth.service.js';
+import { AuthGuard, OptionalAuthGuard } from './auth.guard.js';
+import { AuthService } from './auth.service.js';
 import { CurrentTokenHash } from './current-token.decorator.js';
-import { CurrentUser } from './current-user.decorator.js';
+import { CurrentUser, OptionalUser } from './current-user.decorator.js';
+import { clearSessionCookie, setSessionCookie } from './session-cookie.js';
 
 @Controller('auth')
 export class AuthController {
@@ -29,10 +35,22 @@ export class AuthController {
 
   @Post('login')
   @HttpCode(200)
-  login(
+  async login(
     @Body(new ZodValidationPipe(loginSchema)) body: z.infer<typeof loginSchema>,
-  ): Promise<AuthResult> {
-    return this.auth.login(body.email, body.password);
+    @Res({ passthrough: true }) res: Response,
+  ): Promise<Session> {
+    const { token, user } = await this.auth.login(body.email, body.password);
+    // Only the cookie carries the token, so scripts never see it.
+    setSessionCookie(res, token);
+    return { user };
+  }
+
+  /** Who is signed in. Unlike `users/me` it answers 200 for anonymous requests too. */
+  @Get('session')
+  @Header('Cache-Control', 'no-store')
+  @UseGuards(OptionalAuthGuard)
+  session(@OptionalUser() user: User | undefined): Session {
+    return { user: user ? publicUser(user) : null };
   }
 
   @Post('register')
@@ -49,8 +67,12 @@ export class AuthController {
   @Post('logout')
   @HttpCode(204)
   @UseGuards(AuthGuard)
-  logout(@CurrentTokenHash() tokenHash: string): Promise<void> {
-    return this.auth.logout(tokenHash);
+  async logout(
+    @CurrentTokenHash() tokenHash: string,
+    @Res({ passthrough: true }) res: Response,
+  ): Promise<void> {
+    await this.auth.logout(tokenHash);
+    clearSessionCookie(res);
   }
 
   @Put('password')

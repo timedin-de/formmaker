@@ -36,24 +36,18 @@ export async function clickDelete(card: Locator): Promise<void> {
   await expect(card.page().getByRole('menu')).toBeHidden();
 }
 
+/** An API client that is signed in: `request` keeps the session cookie. */
 export interface ApiSession {
   request: APIRequestContext;
-  token: string;
 }
 
-/** Obtain an editor token over the API. */
+/** Signs `request` in as the editor. Pages don't share its cookies. */
 export async function loginApi(request: APIRequestContext): Promise<ApiSession> {
   const res = await request.post('/api/auth/login', {
     data: { email: USERNAME, password: PASSWORD },
   });
   expect(res.ok()).toBeTruthy();
-  const body = (await res.json()) as { token?: string };
-  expect(body.token).toBeTruthy();
-  return { request, token: body.token as string };
-}
-
-function editorHeaders(session: ApiSession): Record<string, string> {
-  return { Authorization: `Bearer ${session.token}` };
+  return { request };
 }
 
 /** A seeded form as stored: its id and the stored id of each seeded page and element id. */
@@ -73,7 +67,6 @@ export async function importForm(
   { publish = true } = {},
 ): Promise<ImportedForm> {
   const res = await session.request.post('/api/forms/import', {
-    headers: editorHeaders(session),
     data: form,
   });
   expect(res.ok(), await res.text()).toBeTruthy();
@@ -81,7 +74,6 @@ export async function importForm(
   const ids = storedIds(form as StoredForm, stored);
   if (publish) {
     const published = await session.request.patch(`/api/forms/${stored.id}`, {
-      headers: editorHeaders(session),
       data: { status: 'published' },
     });
     expect(published.ok(), await published.text()).toBeTruthy();
@@ -140,9 +132,7 @@ interface SubmissionsPage {
 }
 
 async function submissionsPage(session: ApiSession, formId: string): Promise<SubmissionsPage> {
-  const res = await session.request.get(`/api/forms/${formId}/submissions`, {
-    headers: editorHeaders(session),
-  });
+  const res = await session.request.get(`/api/forms/${formId}/submissions`);
   expect(res.ok()).toBeTruthy();
   return (await res.json()) as SubmissionsPage;
 }
@@ -190,18 +180,14 @@ export interface StoredForm {
 }
 
 export async function getForm(session: ApiSession, formId: string): Promise<StoredForm> {
-  const res = await session.request.get(`/api/forms/${formId}`, {
-    headers: editorHeaders(session),
-  });
+  const res = await session.request.get(`/api/forms/${formId}`);
   expect(res.ok()).toBeTruthy();
   return (await res.json()) as StoredForm;
 }
 
 export async function deleteForm(session: ApiSession, formId: string): Promise<void> {
-  await session.request.delete(`/api/forms/${formId}`, { headers: editorHeaders(session) });
-  await session.request.delete(`/api/forms/${formId}/submissions`, {
-    headers: editorHeaders(session),
-  });
+  await session.request.delete(`/api/forms/${formId}`);
+  await session.request.delete(`/api/forms/${formId}/submissions`);
 }
 
 const EMPTY_GROUP = { logic: 'all', conditions: [], groups: [] } as const;

@@ -1,5 +1,6 @@
 import type { NestExpressApplication } from '@nestjs/platform-express';
 import type { FormDefinition, StoredFileValue, Submission, SubmissionsPage } from '@shared/model';
+import { sessionCookie } from '@test/helper/session';
 import 'reflect-metadata';
 import { DataSource } from 'typeorm';
 import { afterAll, beforeAll, beforeEach, describe, expect, it, vi } from 'vitest';
@@ -25,18 +26,18 @@ describe('files of submissions', () => {
   let formId: string;
   let question: string;
 
-  const api = (path: string, method = 'GET', body?: unknown, token = admin) =>
+  const api = (path: string, method = 'GET', body?: unknown, cookie = admin) =>
     fetch(`${base}/api${path}`, {
       method,
       headers: {
         ...(body ? { 'content-type': 'application/json' } : undefined),
-        ...(token ? { authorization: `Bearer ${token}` } : undefined),
+        ...(cookie ? { cookie } : undefined),
       },
       body: body ? JSON.stringify(body) : undefined,
     });
 
   const login = async (user: typeof ADMIN): Promise<string> =>
-    ((await (await api('/auth/login', 'POST', user, '')).json()) as { token: string }).token;
+    sessionCookie(await api('/auth/login', 'POST', user, ''));
 
   /** Submits files as a respondent; gives the submission and its stored files. */
   const submit = async (...files: ReturnType<typeof upload>[]) => {
@@ -52,8 +53,8 @@ describe('files of submissions', () => {
 
   const storedFiles = () => app.get(DataSource).getRepository(SubmissionFileEntity).count();
 
-  /** A published form of `token`'s user with one file question. */
-  const newForm = async (token = admin): Promise<FormDefinition> => {
+  /** A published form of the user signed in with `cookie`, with one file question. */
+  const newForm = async (cookie = admin): Promise<FormDefinition> => {
     const res = await api(
       '/forms/import',
       'POST',
@@ -65,11 +66,11 @@ describe('files of submissions', () => {
         pages: [{ id: 'p', title: 'Page', children: ['upload'] }],
         elements: { upload: { id: 'upload', type: 'file', label: 'Upload', validations: [] } },
       },
-      token,
+      cookie,
     );
     expect(res.status, await res.clone().text()).toBe(201);
     const form = (await res.json()) as FormDefinition;
-    await api(`/forms/${form.id}`, 'PATCH', { status: 'published' }, token);
+    await api(`/forms/${form.id}`, 'PATCH', { status: 'published' }, cookie);
     return form;
   };
 

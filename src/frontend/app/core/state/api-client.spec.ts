@@ -1,5 +1,7 @@
+import { signal } from '@angular/core';
 import { TestBed } from '@angular/core/testing';
 import { MatSnackBar } from '@angular/material/snack-bar';
+import type { PublicUser } from '@shared/model/user.model';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { AuthService } from '../auth/auth.service';
 import { SNACK_TIME_ERROR } from '../consts';
@@ -15,14 +17,22 @@ function jsonResponse(body: unknown, status = 200, ok = true): Response {
   } as Response;
 }
 
+function makeUser(): PublicUser {
+  return { id: '1', email: 'a@b.c', role: 'editor', createdAt: '2026-01-01T00:00:00.000Z' };
+}
+
 describe('api-client request', () => {
   const fetchMock = vi.fn();
   const snack = { open: vi.fn() };
-  const auth = { expireSession: vi.fn(() => Promise.resolve()) };
+  const auth = {
+    user: signal<PublicUser | null>(null),
+    expireSession: vi.fn(() => Promise.resolve()),
+  };
   let request: ApiClient['request'];
 
   beforeEach(async () => {
     snack.open.mockReset();
+    auth.user.set(null);
     auth.expireSession.mockClear();
     TestBed.configureTestingModule({
       providers: [
@@ -33,7 +43,6 @@ describe('api-client request', () => {
     await TestBed.inject(I18nService).setLang('en', false);
     const client = TestBed.inject(ApiClient);
     request = client.request.bind(client) as ApiClient['request'];
-    sessionStorage.clear();
     vi.stubGlobal('fetch', fetchMock);
     fetchMock.mockReset();
     fetchMock.mockResolvedValue(jsonResponse({ ok: true }));
@@ -43,35 +52,17 @@ describe('api-client request', () => {
     vi.unstubAllGlobals();
   });
 
-  it('sends a GET without an Authorization header when no token is stored', async () => {
-    await request(undefined, '/api/users/me');
-
-    expect(fetchMock).toHaveBeenCalledWith(
-      '/api/users/me',
-      expect.objectContaining({
-        headers: expect.not.objectContaining({ Authorization: expect.any(String) }),
-      }),
-    );
-  });
-
-  it('attaches the bearer token when present in sessionStorage', async () => {
-    sessionStorage.setItem('formmaker.token', 'secret-token');
-    await request(undefined, '/api/users/me');
-
-    expect(fetchMock).toHaveBeenCalledWith(
-      '/api/users/me',
-      expect.objectContaining({ headers: { Authorization: 'Bearer secret-token' } }),
-    );
-  });
-
   it('sets a JSON content type only when a body is sent', async () => {
+    await request(undefined, '/api/users/me');
     await request(undefined, '/api/users/me', {
       method: 'PATCH',
       body: JSON.stringify({ email: 'a@b.c' }),
     });
 
-    const headers = fetchMock.mock.calls[0][1]?.headers;
-    expect(headers).toEqual({ 'Content-Type': 'application/json' });
+    expect(fetchMock.mock.calls.map(([, init]) => init.headers)).toEqual([
+      undefined,
+      { 'Content-Type': 'application/json' },
+    ]);
   });
 
   it('aborts a request without an answer after a while, unless the caller passes a signal', async () => {
@@ -91,13 +82,11 @@ describe('api-client request', () => {
     await expect(request(undefined, '/x')).resolves.toBeUndefined();
   });
 
-  it('downloads a file as it is, with the token and the same errors', async () => {
-    sessionStorage.setItem('formmaker.token', 'secret-token');
+  it('downloads a file as it is, with the same errors', async () => {
     const download = (path: string) => TestBed.inject(ApiClient).download(path);
     fetchMock.mockResolvedValue(new Response('content'));
 
     expect(await (await download('/file')).text()).toBe('content');
-    expect(fetchMock.mock.calls[0][1].headers).toEqual({ Authorization: 'Bearer secret-token' });
 
     fetchMock.mockResolvedValue(jsonResponse({ error: 'not found' }, 404, false));
     await expect(download('/file')).rejects.toMatchObject({ message: 'not found', status: 404 });
@@ -148,23 +137,35 @@ describe('api-client request', () => {
     await expect(request(undefined, '/x')).rejects.toMatchObject({ status: 500, handled: false });
   });
 
-  it('expires the session on 401 with a stored token', async () => {
-    sessionStorage.setItem('formmaker.token', 'stale');
+  it('expires the session on 401 while signed in', async () => {
+    auth.user.set(makeUser());
     fetchMock.mockResolvedValue(jsonResponse({ error: 'authentication required' }, 401, false));
 
     await expect(request(undefined, '/x')).rejects.toMatchObject({ status: 401 });
     expect(auth.expireSession).toHaveBeenCalledOnce();
   });
 
-  it('ignores a 401 without a stored token', async () => {
+  it('ignores a 401 while signed out', async () => {
     fetchMock.mockResolvedValue(jsonResponse({}, 401, false));
 
     await expect(request(undefined, '/x')).rejects.toMatchObject({ status: 401 });
     expect(auth.expireSession).not.toHaveBeenCalled();
   });
 
+  it('ignores a 401 of a request sent before a new login', async () => {
+    auth.user.set(makeUser());
+    let answer!: (res: Response) => void;
+    fetchMock.mockReturnValue(new Promise((resolve) => (answer = resolve)));
+    const sent = request(undefined, '/x');
+    auth.user.set(makeUser());
+    answer(jsonResponse({}, 401, false));
+
+    await expect(sent).rejects.toMatchObject({ status: 401 });
+    expect(auth.expireSession).not.toHaveBeenCalled();
+  });
+
   it('does not recurse when the logout request itself returns 401', async () => {
-    sessionStorage.setItem('formmaker.token', 'stale');
+    auth.user.set(makeUser());
     fetchMock.mockResolvedValue(jsonResponse({}, 401, false));
 
     await expect(request(undefined, '/api/auth/logout')).rejects.toMatchObject({ status: 401 });

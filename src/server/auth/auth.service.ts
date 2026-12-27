@@ -10,12 +10,12 @@ import crypto from 'node:crypto';
 import type { PublicUser, UserRole } from '../../shared/model/user.model.js';
 import { Repository, type User } from '../repository.js';
 import { hashPassword, publicUser, tokenHash, verifyPassword } from './auth-helper.js';
+import { SESSION_TTL_MS } from './session-cookie.js';
 
 export interface AuthResult {
   token: string;
   user: PublicUser;
 }
-const SESSION_TTL_MS = 24 * 60 * 60 * 1000;
 
 /** Thin wrapper over the session helpers in `../auth.ts` (shared with the legacy routers). */
 @Injectable()

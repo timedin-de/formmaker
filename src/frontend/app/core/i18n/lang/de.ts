@@ -4,6 +4,7 @@ const de: typeof en = {
   'app.forms': 'Formulare',
   'app.account': 'Konto',
   'app.logout': 'Abmelden',
+  'app.logoutFailed': 'Die Abmeldung ist fehlgeschlagen. Du bist noch angemeldet.',
   'app.menu': 'Sprache',
 
   // common

@@ -3,6 +3,7 @@ const en = {
   'app.forms': 'Forms',
   'app.account': 'Account',
   'app.logout': 'Log out',
+  'app.logoutFailed': 'Logging out failed. You are still signed in.',
   'app.menu': 'Language',
 
   // common

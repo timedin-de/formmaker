@@ -3,6 +3,7 @@ export default [
     context: ['/api'],
     target: process.env.API_URL ?? 'http://localhost:3000',
     secure: false,
-    changeOrigin: true,
+    // Keeps the browser's Host header, which the API compares with Origin (CSRF check).
+    changeOrigin: false,
   },
 ];

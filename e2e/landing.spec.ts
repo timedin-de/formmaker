@@ -13,9 +13,7 @@ import {
 } from './helpers';
 
 async function savedUpdatedAt(session: ApiSession, formId: string): Promise<string | undefined> {
-  const res = await session.request.get(`/api/forms/${formId}`, {
-    headers: { Authorization: `Bearer ${session.token}` },
-  });
+  const res = await session.request.get(`/api/forms/${formId}`);
   expect(res.ok()).toBeTruthy();
   const body = (await res.json()) as { updatedAt?: string };
   return body.updatedAt;
@@ -64,9 +62,8 @@ test('exposes owner data only to the authenticated catalogue and strips it from 
       createdAt: '2026-01-01T00:00:00.000Z',
     },
   });
-  const headers = { Authorization: `Bearer ${session.token}` };
 
-  const catalogueResponse = await session.request.get('/api/forms', { headers });
+  const catalogueResponse = await session.request.get('/api/forms');
   expect(catalogueResponse.ok()).toBeTruthy();
   const catalogue = (await catalogueResponse.json()) as {
     id: string;
@@ -78,7 +75,8 @@ test('exposes owner data only to the authenticated catalogue and strips it from 
   expect(item?.ownerId).not.toBe('forged-owner');
   expect(item?.owner).not.toHaveProperty('passwordHash');
 
-  const publicResponse = await request.get(`/api/forms/${formId}`);
+  // The page is not signed in yet, unlike `request`.
+  const publicResponse = await page.request.get(`/api/forms/${formId}`);
   expect(publicResponse.ok()).toBeTruthy();
   const publicForm = (await publicResponse.json()) as Record<string, unknown>;
   expect(publicForm).not.toHaveProperty('ownerId');

@@ -93,30 +93,12 @@ describe('Account', () => {
     expect(component.passwordForm.valid).toBeFalsy();
   });
 
-  it('loads the current user into the email field', async () => {
-    const users = TestBed.inject(UsersRepository) as { me: () => Promise<PublicUser> };
-    users.me = () => Promise.resolve(makeUser({ email: 'changed@formmaker.local' }));
-    TestBed.inject(AuthService).authenticated.set(true);
-
-    const authFixture = TestBed.createComponent(Account);
-    const authComponent = authFixture.componentInstance;
-    await authFixture.whenStable();
-
-    expect(authComponent.user()?.email).toBe('changed@formmaker.local');
-    expect(authComponent.emailForm.value.email).toBe('changed@formmaker.local');
-  });
-
-  it('uses the already loaded user without refetching it', async () => {
-    const users = TestBed.inject(UsersRepository) as { me: () => Promise<PublicUser> };
-    users.me = vi.fn(() => Promise.resolve(makeUser({ email: 'stale@formmaker.local' })));
-    const auth = TestBed.inject(AuthService);
-    auth.authenticated.set(true);
-    auth.user.set(makeUser());
+  it('fills the email field with that of the signed-in user', async () => {
+    TestBed.inject(AuthService).user.set(makeUser());
 
     const authFixture = TestBed.createComponent(Account);
     await authFixture.whenStable();
 
-    expect(users.me).not.toHaveBeenCalled();
     expect(authFixture.componentInstance.emailForm.value.email).toBe('demo@formmaker.local');
   });
 });
@@ -146,10 +128,7 @@ describe('Account actions', () => {
       imports: [Account],
       providers: [
         I18nService,
-        {
-          provide: UsersRepository,
-          useValue: { me: () => Promise.resolve(makeUser()), ...users },
-        },
+        { provide: UsersRepository, useValue: users },
         { provide: MatSnackBar, useValue: snack },
         { provide: Router, useValue: { navigate } as unknown as Router },
       ],
