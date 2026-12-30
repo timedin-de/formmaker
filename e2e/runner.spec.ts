@@ -16,6 +16,7 @@ import {
   uniqueName,
   uuid,
   type SeedElement,
+  type StoredForm,
 } from './helpers';
 
 test('fills a multi-page form from its public share link and stores the submission', async ({
@@ -61,6 +62,58 @@ test('fills a multi-page form from its public share link and stores the submissi
   );
 
   await deleteForm(session, formId);
+});
+
+test('long texts neither overflow a narrow screen nor hide the number input', async ({
+  page,
+  request,
+}) => {
+  const word = 'x'.repeat(200);
+  const [priceId, pickId, tagsId, scaleId] = [elementId(), elementId(), elementId(), elementId()];
+  const options = [{ id: 'a', label: word }];
+  const session = await loginApi(request);
+  const { id: formId, ids } = await importForm(
+    session,
+    makeForm(
+      uniqueName('long-texts'),
+      [{ title: word, subtitle: word, children: [priceId, pickId, tagsId, scaleId] }],
+      [
+        { ...seedField('number', priceId, 'Price'), description: word },
+        { ...seedField('choice', pickId, word), options },
+        { ...seedField('multiChoice', tagsId, 'Tags'), options },
+        {
+          ...seedField('scale', scaleId, 'Rating'),
+          min: 1,
+          max: 5,
+          step: 1,
+          minLabel: 'x'.repeat(100),
+          maxLabel: 'x'.repeat(100),
+        },
+      ],
+    ),
+  );
+  try {
+    // Import rejects such a unit, but forms stored before the limit may have one.
+    await page.route(`**/api/forms/${formId}*`, async (route) => {
+      const response = await route.fetch();
+      const form = (await response.json()) as StoredForm;
+      form.elements[ids[priceId]].unit = 'unit '.repeat(200);
+      await route.fulfill({ response, json: form });
+    });
+    await page.setViewportSize({ width: 360, height: 740 });
+    await page.goto(`/runner/${formId}`);
+
+    const input = page.getByLabel('Price');
+    await expect(input).toBeVisible();
+    await expect(page.getByText('unit unit')).toBeVisible();
+    expect((await input.boundingBox())?.width).toBeGreaterThan(80);
+    const overflow = await page
+      .locator('.scroll')
+      .evaluate((el) => el.scrollWidth - el.clientWidth);
+    expect(overflow).toBe(0);
+  } finally {
+    await deleteForm(session, formId);
+  }
 });
 
 test('a draft is only previewed, never run, even by its owner', async ({ page, request }) => {

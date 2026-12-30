@@ -37,7 +37,7 @@
       </mat-form-field>
     }
     @case ('number') {
-      <mat-form-field appearance="outline" class="field-host" subscriptSizing="dynamic">
+      <mat-form-field appearance="outline" class="field-host with-unit" subscriptSizing="dynamic">
         @if (label(); as label) {
           <mat-label>{{ label }}</mat-label>
         }
@@ -54,7 +54,7 @@
           [placeholder]="vr.placeholder ?? ''"
         />
         @if (vr.el.unit) {
-          <span matTextSuffix>{{ vr.el.unit }}</span>
+          <span matTextSuffix class="unit">{{ vr.el.unit }}</span>
         }
       </mat-form-field>
     }

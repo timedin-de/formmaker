@@ -104,6 +104,8 @@
   display: flex;
   flex-direction: column;
   gap: 8px;
+  // Inherited by every title, label and option: long words and URLs break instead of overflowing.
+  overflow-wrap: anywhere;
 
   @media (max-width: 600px) {
     padding: 20px 14px 32px;
