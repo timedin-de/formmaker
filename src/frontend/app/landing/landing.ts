@@ -16,6 +16,7 @@ import { formName, I18nService } from '../core/i18n';
 import { MarkdownPipe } from '../core/markdown';
 import { Notifier } from '../core/notifier';
 import { FormsRepository } from '../core/state/forms.repository';
+import { FormSketch } from './form-sketch/form-sketch';
 
 interface PendingDelete {
   form: FormDefinition;
@@ -33,6 +34,7 @@ interface PendingDelete {
     MarkdownPipe,
     MatTooltip,
     FormImportModal,
+    FormSketch,
     ConfirmDialog,
     MatMenuModule,
   ],
