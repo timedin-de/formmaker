@@ -46,7 +46,7 @@
             [fmTextOf]="page.id"
             (textChange)="store().updatePage(page.id, { title: $event })"
           />
-          <mat-hint>{{ i18n.t('canvas.markdownHint') }}</mat-hint>
+          <mat-hint>{{ i18n.t('canvas.markdownShort') }}</mat-hint>
           <mat-error [fmTooLong]="SHORT_TEXT_MAX" />
         </mat-form-field>
         <mat-form-field appearance="outline" subscriptSizing="dynamic">

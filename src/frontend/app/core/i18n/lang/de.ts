@@ -233,6 +233,7 @@ const de: typeof en = {
   'canvas.pageTitle': 'Seitentitel',
   'canvas.subtitle': 'Untertitel',
   'canvas.markdownHint': 'Markdown unterstützt — **fett**, *kursiv*, [Link](https://…), Listen.',
+  'canvas.markdownShort': 'Unterstützt Markdown',
   'canvas.duplicatePage': 'Seite duplizieren',
   'canvas.addPage': 'Seite hinzufügen',
   'canvas.removePage': 'Seite entfernen',

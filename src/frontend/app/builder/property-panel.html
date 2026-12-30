@@ -28,7 +28,7 @@
             [fmTextOf]="el.id"
             (textChange)="patch({ label: $event })"
           />
-          <mat-hint>{{ i18n.t('panel.markdownHint') }}</mat-hint>
+          <mat-hint>{{ i18n.t('canvas.markdownShort') }}</mat-hint>
           <mat-error [fmTooLong]="SHORT_TEXT_MAX" />
         </mat-form-field>
         <mat-form-field appearance="outline" subscriptSizing="dynamic">
