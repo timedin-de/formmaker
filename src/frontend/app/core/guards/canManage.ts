@@ -21,7 +21,7 @@ export const canManageGuard =
     const id = formId(route);
     if (!id) return router.createUrlTree(['/']);
 
-    if (!auth.user()) await auth.loadUser();
+    await auth.restore();
     const user = auth.user();
     if (!user) return router.createUrlTree(['/login']);
 

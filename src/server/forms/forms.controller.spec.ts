@@ -1,5 +1,6 @@
 import type { NestExpressApplication } from '@nestjs/platform-express';
 import type { FormDefinition, TextElement } from '@shared/model';
+import { sessionCookie } from '@test/helper/session';
 import 'reflect-metadata';
 import { afterAll, beforeAll, describe, expect, it, vi } from 'vitest';
 import { createApp } from '../app.js';
@@ -35,12 +36,12 @@ function handWrittenForm(lastDefault: string): unknown {
 describe('POST /api/forms/import', () => {
   let app: NestExpressApplication;
   let base: string;
-  let token: string;
+  let cookie: string;
 
   const importForm = (form: unknown) =>
     fetch(`${base}/api/forms/import`, {
       method: 'POST',
-      headers: { 'content-type': 'application/json', authorization: `Bearer ${token}` },
+      headers: { 'content-type': 'application/json', cookie },
       body: JSON.stringify(form),
     });
 
@@ -55,7 +56,7 @@ describe('POST /api/forms/import', () => {
       headers: { 'content-type': 'application/json' },
       body: JSON.stringify({ email: 'admin@formmaker.local', password: 'formmaker' }),
     });
-    token = ((await login.json()) as { token: string }).token;
+    cookie = sessionCookie(login);
   });
   afterAll(async () => {
     await app.close();

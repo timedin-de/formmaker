@@ -1,41 +1,43 @@
-import { Injectable, inject, signal } from '@angular/core';
+import { computed, Injectable, inject, signal } from '@angular/core';
 import { Router } from '@angular/router';
-import { catchFn } from '@shared/helper';
 import type { PublicUser } from '@shared/model/user.model';
+import { sessionSchema } from '@shared/schemas';
 import { clearApiCache } from '../state/api-cache';
 import { ApiClient } from '../state/api-client';
-import { UsersRepository } from '../state/users.repository';
+import { ApiError } from '../state/api-error';
 
-const TOKEN_KEY = 'formmaker.token';
-
+/**
+ * The signed-in user. The session itself is an HttpOnly cookie that scripts can't read, so
+ * after a page load only the server knows whether there is one: see `restore`.
+ */
 @Injectable({ providedIn: 'root' })
 export class AuthService {
-  readonly authenticated = signal<boolean>(!!readToken());
   readonly user = signal<PublicUser | null>(null);
-  private readonly users = inject(UsersRepository);
+  readonly authenticated = computed(() => this.user() !== null);
   private readonly api = inject(ApiClient);
   private readonly router = inject(Router);
+  private restoring?: Promise<void>;
 
-  token(): string | null {
-    return readToken();
+  /**
+   * Picks up the session of the cookie, if there is one. Asks the server each time while
+   * signed out, so a login in another tab counts; concurrent calls share one request.
+   */
+  restore(): Promise<void> {
+    if (this.authenticated()) return Promise.resolve();
+    return (this.restoring ??= this.loadSession().finally(() => (this.restoring = undefined)));
   }
 
   /** Validate editor credentials against the server. */
   async login(email: string, password: string): Promise<boolean> {
-    let token: string | null;
     try {
-      token = await requestLogin(email, password);
+      const user = await requestLogin(email, password);
+      if (!user) return false;
+      clearApiCache();
+      this.user.set(user);
+      return true;
     } catch {
       return false;
     }
-    if (token) {
-      clearApiCache();
-      writeToken(token);
-      this.authenticated.set(true);
-      await this.loadUser();
-      return true;
-    }
-    return false;
   }
 
   /** Create an editor account and immediately start its session. */
@@ -48,64 +50,50 @@ export class AuthService {
       });
       if (res.status === 403) return 'disabled';
       if (!res.ok) return 'failed';
-      const token = await requestLogin(email, password);
-      if (!token) return 'failed';
-      clearApiCache();
-      writeToken(token);
-      this.authenticated.set(true);
-      await this.loadUser();
-      return 'ok';
+      return (await this.login(email, password)) ? 'ok' : 'failed';
     } catch {
       return 'failed';
     }
   }
 
-  /** Refresh the current user profile from the server. */
-  async loadUser(): Promise<void> {
-    try {
-      this.user.set(await this.users.me());
-    } catch {
-      this.user.set(null);
-    }
-  }
-
+  /**
+   * Ends the session. Only the server can remove the cookie, so this throws and stays signed
+   * in when the request fails, unless the session had already ended (401).
+   */
   async logout(): Promise<void> {
     try {
       await this.api.request(undefined, '/api/auth/logout', { method: 'POST' });
-    } finally {
-      await this.expireSession();
+    } catch (error) {
+      if (!(error instanceof ApiError && error.status === 401)) throw error;
     }
+    await this.expireSession();
   }
 
+  /** Forgets the user of a session that has ended on the server. */
   async expireSession(): Promise<void> {
     if (!this.authenticated()) return;
     clearApiCache();
-    clearToken();
-    this.authenticated.set(false);
     this.user.set(null);
     if (!this.router.url.startsWith('/runner')) await this.router.navigate(['/login']);
   }
+
+  private async loadSession(): Promise<void> {
+    try {
+      const { user } = await this.api.request(sessionSchema, '/api/auth/session');
+      // A login that finished in the meantime is newer than this answer.
+      if (!this.authenticated()) this.user.set(user);
+    } catch {
+      // Stays signed out; the next guarded navigation asks again.
+    }
+  }
 }
 
-async function requestLogin(email: string, password: string): Promise<string | null> {
+async function requestLogin(email: string, password: string): Promise<PublicUser | null> {
   const res = await fetch('/api/auth/login', {
     method: 'POST',
     headers: { 'Content-Type': 'application/json' },
     body: JSON.stringify({ password, ...(email ? { email } : {}) }),
   });
   if (!res.ok) return null;
-  const body = (await res.json()) as { token?: string };
-  return body.token ?? null;
-}
-
-function readToken(): string | null {
-  return catchFn(() => sessionStorage.getItem(TOKEN_KEY)).data;
-}
-
-function writeToken(token: string): void {
-  catchFn(() => sessionStorage.setItem(TOKEN_KEY, token));
-}
-
-function clearToken(): void {
-  catchFn(() => sessionStorage.removeItem(TOKEN_KEY));
+  return sessionSchema.parse(await res.json()).user;
 }

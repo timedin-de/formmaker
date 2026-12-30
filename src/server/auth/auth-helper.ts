@@ -12,18 +12,6 @@ export function registrationEnabled(): boolean {
   return process.env.ALLOW_REGISTRATION?.trim().toLowerCase() === 'true';
 }
 
-export function bearerToken(header: string | undefined): string | undefined {
-  if (!header || typeof header !== 'string') {
-    return;
-  }
-  const parts = header.trim().split(' ');
-
-  if (parts.length === 2 && parts[0].toLowerCase() === 'bearer') {
-    const token = parts[1].trim();
-    return token;
-  }
-}
-
 export async function hashPassword(password: string): Promise<string> {
   const salt = crypto.randomBytes(16).toString('base64url');
   const derived = await scrypt(password, salt);

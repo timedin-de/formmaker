@@ -18,6 +18,10 @@ export const publicUserSchema = z.extend(z.pick(userCreateSchema, { email: true,
   createdAt: z.string(),
 }) satisfies z.ZodMiniType<PublicUser>;
 
+/** Who is signed in; `user` is null for anonymous requests. */
+export const sessionSchema = z.object({ user: z.nullable(publicUserSchema) });
+export type Session = z.infer<typeof sessionSchema>;
+
 export const registrationSchema = z.pick(userCreateSchema, { email: true, password: true });
 export const passwordUpdateSchema = z.object({
   password: z.string().check(z.minLength(8), z.maxLength(256)),

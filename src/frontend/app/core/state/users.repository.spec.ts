@@ -17,7 +17,6 @@ describe('UsersRepository', () => {
   const fetchMock = vi.fn();
 
   beforeEach(() => {
-    sessionStorage.clear();
     vi.stubGlobal('fetch', fetchMock);
     fetchMock.mockReset();
     fetchMock.mockResolvedValue({
@@ -29,20 +28,6 @@ describe('UsersRepository', () => {
 
   afterEach(() => {
     vi.unstubAllGlobals();
-  });
-
-  it('me() GETs the current user', async () => {
-    const repo = TestBed.inject(UsersRepository);
-    fetchMock.mockResolvedValue({
-      ok: true,
-      status: 200,
-      json: () => Promise.resolve(makeUser({ email: 'changed@formmaker.local' })),
-    });
-
-    const user = await repo.me();
-
-    expect(fetchMock).toHaveBeenCalledWith('/api/users/me', expect.any(Object));
-    expect(user.email).toBe('changed@formmaker.local');
   });
 
   it('updateEmail() PATCHes the new email with the current password', async () => {

@@ -33,7 +33,16 @@ describe('app', () => {
       body: JSON.stringify({ email: 'admin@formmaker.local', password: 'formmaker' }),
     });
     expect(login.status).toBe(200);
-    expect(await login.json()).toHaveProperty('token');
+    expect(await login.json()).toHaveProperty('user');
+  });
+
+  it('rejects state-changing requests of other origins', async () => {
+    const res = await fetch(`${base}/api/auth/logout`, {
+      method: 'POST',
+      headers: { origin: 'https://evil.example' },
+    });
+    expect(res.status).toBe(403);
+    expect(await res.json()).toEqual({ error: 'cross-origin request' });
   });
 
   it('returns 404 for unknown API paths', async () => {

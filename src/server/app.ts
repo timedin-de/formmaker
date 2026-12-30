@@ -10,6 +10,7 @@ import path from 'node:path';
 import { AppModule } from './app.module.js';
 import { AuthService } from './auth/auth.service';
 import { ApiExceptionFilter } from './common/api-exception.filter.js';
+import { rejectCrossOrigin } from './common/cross-origin.js';
 import { useRe2Regex } from './common/re2-regex.js';
 import { staticCacheControl } from './common/static-cache.js';
 
@@ -35,10 +36,11 @@ export async function createApp(): Promise<NestExpressApplication> {
 
   const app = express();
   app.disable('x-powered-by');
-  const corsOrigins = process.env.CORS_ORIGIN?.split(',')
+  const corsOrigins = (process.env.CORS_ORIGIN ?? '')
+    .split(',')
     .map((origin) => origin.trim())
     .filter(Boolean);
-  app.use(cors({ origin: corsOrigins?.length ? corsOrigins : false }));
+  app.use(cors({ origin: corsOrigins.length ? corsOrigins : false }));
   app.use((_req, res, next) => {
     res.setHeader('X-Request-Id', crypto.randomUUID());
     next();
@@ -67,6 +69,8 @@ export async function createApp(): Promise<NestExpressApplication> {
     legacyHeaders: false,
   });
   app.use(['/api/auth/login', '/api/auth/register'], authLimiter);
+
+  app.use('/api', rejectCrossOrigin(corsOrigins));
 
   // Body parsing stays here (Nest's parser is disabled) so the 50mb limit covers all API routes.
   // Scoped to /api: static assets and the SPA fallback never read a body. Registered after the

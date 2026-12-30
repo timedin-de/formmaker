@@ -2,21 +2,17 @@ import { type APIRequestContext, type Page } from '@playwright/test';
 import { expect, test } from './fixtures';
 import { uuid } from './helpers';
 
-/** Register a fresh editor through the API and return its session credentials. */
-async function registerAccount(request: APIRequestContext): Promise<{
-  email: string;
-  password: string;
-  token: string;
-}> {
+/** Register a fresh editor through the API and sign `request` in as it. */
+async function registerAccount(
+  request: APIRequestContext,
+): Promise<{ email: string; password: string }> {
   const email = `user-${uuid()}@formmaker.local`;
   const password = 'formmaker1';
   const res = await request.post('/api/auth/register', { data: { email, password } });
   expect(res.ok()).toBeTruthy();
   const res2 = await request.post('/api/auth/login', { data: { email, password } });
   expect(res2.ok()).toBeTruthy();
-  const body = await res2.json();
-  expect(body.token).toBeTruthy();
-  return { email, password, token: body.token };
+  return { email, password };
 }
 
 /**
@@ -29,19 +25,14 @@ async function waitForLoginPage(page: Page): Promise<void> {
   await expect(page.getByRole('heading', { name: 'My account', exact: true })).toBeHidden();
 }
 
-function auth(token: string): Record<string, string> {
-  return { Authorization: `Bearer ${token}` };
-}
-
 test('manages email, password and deletion over the account API', async ({ request }) => {
-  const { email, password, token } = await registerAccount(request);
+  const { email, password } = await registerAccount(request);
 
-  const me = await (await request.get('/api/users/me', { headers: auth(token) })).json();
+  const me = await (await request.get('/api/users/me')).json();
   expect((me as { email: string }).email).toBe(email);
 
   const newEmail = `renamed-${uuid()}@formmaker.local`;
   const renamed = await request.put('/api/auth/email', {
-    headers: auth(token),
     data: { email: newEmail, currentPassword: password },
   });
   expect(renamed.status()).toBe(200);
@@ -49,7 +40,6 @@ test('manages email, password and deletion over the account API', async ({ reque
 
   const newPassword = 'newpassword9';
   const changed = await request.put('/api/auth/password', {
-    headers: auth(token),
     data: { currentPassword: password, newPassword: newPassword },
   });
   expect(changed.status()).toBe(204);
@@ -61,14 +51,12 @@ test('manages email, password and deletion over the account API', async ({ reque
     data: { email: newEmail, password: newPassword },
   });
   expect(newLogin.ok()).toBeTruthy();
-  const newSession = (await newLogin.json()) as { token: string };
 
   const removed = await request.delete('/api/users/me', {
-    headers: auth(newSession.token),
     data: { currentPassword: newPassword },
   });
   expect(removed.status()).toBe(204);
-  expect((await request.get('/api/users/me', { headers: auth(token) })).status()).toBe(401);
+  expect((await request.get('/api/users/me')).status()).toBe(401);
 });
 
 test('changes email, password and deletes the account from the account page', async ({ page }) => {
