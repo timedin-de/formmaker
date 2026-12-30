@@ -1,0 +1,38 @@
+<div class="paper">
+  @for (el of elements(); track el.id) {
+    <div class="element" [attr.data-type]="el.type" [style.width.%]="el.width">
+      <span class="label" [style.width.%]="el.label"></span>
+      @switch (el.type) {
+        @case ('section') {}
+        @case ('textdisplay') {
+          <span class="text"></span>
+        }
+        @case ('boolean') {}
+        @case ('choice') {
+          <span class="options">
+            @for (mark of el.marks; track mark) {
+              <span class="option round"></span>
+            }
+          </span>
+        }
+        @case ('multiChoice') {
+          <span class="options">
+            @for (mark of el.marks; track mark) {
+              <span class="option"></span>
+            }
+          </span>
+        }
+        @case ('scale') {
+          <span class="scale">
+            @for (mark of el.marks; track mark) {
+              <span class="step"></span>
+            }
+          </span>
+        }
+        @default {
+          <span class="box"></span>
+        }
+      }
+    </div>
+  }
+</div>

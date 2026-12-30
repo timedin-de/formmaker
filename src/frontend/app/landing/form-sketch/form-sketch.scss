@@ -1,0 +1,138 @@
+:host {
+  --rule: color-mix(in srgb, var(--mat-sys-on-surface) 24%, transparent);
+  --print: color-mix(in srgb, var(--mat-sys-on-surface) 40%, transparent);
+
+  display: block;
+  height: 136px;
+  padding: 16px 20px 0;
+  box-sizing: border-box;
+  overflow: hidden;
+  background: var(--fm-page);
+  border-top: 1px solid var(--mat-sys-outline-variant);
+}
+
+// A sheet that starts inside the frame and runs past its lower edge.
+.paper {
+  display: flex;
+  flex-wrap: wrap;
+  align-content: flex-start;
+  row-gap: 12px;
+  width: min(100%, 280px);
+  min-height: 160px;
+  margin: 0 auto;
+  padding: 16px 12px;
+  box-sizing: border-box;
+  background: var(--mat-sys-surface);
+  border: 1px solid var(--mat-sys-outline-variant);
+  border-radius: 4px 4px 0 0;
+}
+
+.element {
+  display: flex;
+  flex-direction: column;
+  gap: 4px;
+  padding-inline: 4px;
+  box-sizing: border-box;
+
+  &[data-type='section'] {
+    padding-bottom: 4px;
+    border-bottom: 1px solid var(--rule);
+
+    .label {
+      height: 4px;
+    }
+  }
+
+  // A single box to tick, with its label beside it.
+  &[data-type='boolean'] {
+    flex-direction: row;
+    align-items: center;
+
+    &::before {
+      content: '';
+      flex: none;
+      width: 8px;
+      height: 8px;
+      box-sizing: border-box;
+      border: 1px solid var(--print);
+    }
+  }
+
+  &[data-type='longText'] .box {
+    height: 32px;
+  }
+
+  &[data-type='file'] .box {
+    height: 20px;
+    border-style: dashed;
+  }
+
+  // Only the line to sign on.
+  &[data-type='signature'] .box {
+    height: 24px;
+    border-width: 0 0 1px;
+  }
+}
+
+.label {
+  height: 3px;
+  background: var(--print);
+}
+
+.text {
+  height: 2px;
+  background: var(--rule);
+}
+
+.box {
+  height: 12px;
+  box-sizing: border-box;
+  border: 1px solid var(--rule);
+  border-radius: 2px;
+}
+
+.options {
+  display: flex;
+  gap: 8px;
+  padding-top: 4px;
+
+  .option {
+    display: flex;
+    align-items: center;
+    gap: 4px;
+
+    &::before {
+      content: '';
+      width: 8px;
+      height: 8px;
+      box-sizing: border-box;
+      border: 1px solid var(--print);
+    }
+
+    &::after {
+      content: '';
+      width: 20px;
+      height: 2px;
+      background: var(--rule);
+    }
+
+    &.round::before {
+      border-radius: 50%;
+    }
+  }
+}
+
+.scale {
+  display: flex;
+  border: 1px solid var(--rule);
+  border-radius: 2px;
+
+  .step {
+    flex: 1;
+    height: 12px;
+
+    & + .step {
+      border-inline-start: 1px solid var(--rule);
+    }
+  }
+}
