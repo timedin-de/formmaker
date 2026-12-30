@@ -2,6 +2,18 @@
 .field-host {
   width: 100%;
 }
+.with-unit {
+  container-type: inline-size;
+
+  // A long unit must leave room for the number.
+  .unit {
+    display: block;
+    max-width: 50cqi;
+    overflow: hidden;
+    text-overflow: ellipsis;
+    white-space: nowrap;
+  }
+}
 .clear {
   align-self: flex-start;
 }
