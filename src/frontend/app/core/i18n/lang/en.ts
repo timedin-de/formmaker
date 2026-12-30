@@ -136,7 +136,7 @@ const en = {
   'runner.formNotFound': 'Form not found',
   'runner.submitted': 'Submitted',
   'runner.for': '{n} of {total}',
-  'runner.thanks.title': 'Thank you!',
+  'runner.thanks.title': 'Thank you',
   'runner.thanks.text': 'Your response has been recorded.',
   'runner.fillAgain': 'Fill in again',
   'runner.home': 'Home',

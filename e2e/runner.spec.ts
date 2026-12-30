@@ -51,7 +51,7 @@ test('fills a multi-page form from its public share link and stores the submissi
   await page.getByLabel('Age').fill('42');
   await page.getByRole('button', { name: 'Submit' }).click();
 
-  await expect(page.getByRole('heading', { name: 'Thank you!' })).toBeVisible();
+  await expect(page.getByRole('heading', { name: 'Thank you' })).toBeVisible();
 
   // The submission landed on the server.
   const subs = await getSubmissions(session, formId);
@@ -134,7 +134,7 @@ test('submits when a required field is hidden by a condition', async ({ page, re
 
   // The required conditional field stays hidden, so the empty form submits fine.
   await page.getByRole('button', { name: 'Submit' }).click();
-  await expect(page.getByRole('heading', { name: 'Thank you!' })).toBeVisible();
+  await expect(page.getByRole('heading', { name: 'Thank you' })).toBeVisible();
   await expect(page.getByLabel('Extra info')).toHaveCount(0);
 
   const subs = await getSubmissions(session, formId);
@@ -176,11 +176,11 @@ test('blocks submission while a revealed required field is still empty', async (
   // Empty required field is now visible → submission is blocked.
   await page.getByRole('button', { name: 'Submit' }).click();
   await expect(page.getByText('This field is required')).toBeVisible();
-  await expect(page.getByRole('heading', { name: 'Thank you!' })).toHaveCount(0);
+  await expect(page.getByRole('heading', { name: 'Thank you' })).toHaveCount(0);
 
   await page.getByLabel('Extra info').fill('Ada Lovelace');
   await page.getByRole('button', { name: 'Submit' }).click();
-  await expect(page.getByRole('heading', { name: 'Thank you!' })).toBeVisible();
+  await expect(page.getByRole('heading', { name: 'Thank you' })).toBeVisible();
 
   await deleteForm(session, formId);
 });
@@ -463,7 +463,7 @@ test('submits a form mixing display-only elements with every question type', asy
   await expect(page.getByRole('heading', { name: 'Closing' })).toBeVisible();
   await expect(page.getByText('Thanks for your time.')).toBeVisible();
   await page.getByRole('button', { name: 'Submit' }).click();
-  await expect(page.getByRole('heading', { name: 'Thank you!' })).toBeVisible();
+  await expect(page.getByRole('heading', { name: 'Thank you' })).toBeVisible();
 
   // Only questions are stored; display-only elements never carry a value.
   const subs = await getSubmissions(session, formId);
@@ -504,11 +504,11 @@ test('enforces required fields nested inside groups', async ({ page, request }) 
   await page.goto(`/runner/${formId}`);
   await page.getByRole('button', { name: 'Submit' }).click();
   await expect(page.getByText('This field is required')).toBeVisible();
-  await expect(page.getByRole('heading', { name: 'Thank you!' })).toHaveCount(0);
+  await expect(page.getByRole('heading', { name: 'Thank you' })).toHaveCount(0);
 
   await page.getByLabel('Member').fill('Ada Lovelace');
   await page.getByRole('button', { name: 'Submit' }).click();
-  await expect(page.getByRole('heading', { name: 'Thank you!' })).toBeVisible();
+  await expect(page.getByRole('heading', { name: 'Thank you' })).toBeVisible();
 
   await deleteForm(session, formId);
 });
@@ -543,7 +543,7 @@ test('picks a scale value from its radio group', async ({ page, request }) => {
   await expect(scale.getByRole('radio', { name: '8' })).toBeChecked();
 
   await page.getByRole('button', { name: 'Submit' }).click();
-  await expect(page.getByRole('heading', { name: 'Thank you!' })).toBeVisible();
+  await expect(page.getByRole('heading', { name: 'Thank you' })).toBeVisible();
   const subs = await getSubmissions(session, formId);
   expect(subs[0].values).toMatchObject({ [ids[scaleId]]: 8 });
 
@@ -585,7 +585,7 @@ test('stores readonly answers as the server computes them, never as sent', async
   await expect(page.getByLabel('People')).toHaveValue('2');
   await expect(page.getByLabel('Price')).toHaveValue('60');
   await page.getByRole('button', { name: 'Submit' }).click();
-  await expect(page.getByRole('heading', { name: 'Thank you!' })).toBeVisible();
+  await expect(page.getByRole('heading', { name: 'Thank you' })).toBeVisible();
 
   // A request that sends the price itself is rejected, even with the right value.
   for (const sent of [10, 60]) {

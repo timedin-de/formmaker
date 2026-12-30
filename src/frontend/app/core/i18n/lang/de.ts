@@ -141,7 +141,7 @@ const de: typeof en = {
   'runner.formNotFound': 'Formular nicht gefunden',
   'runner.submitted': 'Übermittelt',
   'runner.for': '{n} von {total}',
-  'runner.thanks.title': 'Vielen Dank!',
+  'runner.thanks.title': 'Vielen Dank',
   'runner.thanks.text': 'Deine Antwort wurde gespeichert.',
   'runner.fillAgain': 'Erneut ausfüllen',
   'runner.home': 'Start',

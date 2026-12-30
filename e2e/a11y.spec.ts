@@ -275,7 +275,7 @@ test.describe('accessibility', () => {
 
         await page.getByLabel('Age').fill('42');
         await page.getByRole('button', { name: 'Submit' }).click();
-        await expect(page.getByRole('heading', { name: 'Thank you!' })).toBeVisible();
+        await expect(page.getByRole('heading', { name: 'Thank you' })).toBeVisible();
         await expectNoViolations(page);
       } finally {
         await deleteForm(session, multiPageId);

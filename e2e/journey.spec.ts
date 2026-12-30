@@ -48,7 +48,7 @@ test('builds a form in the designer, fills it out in the runner and exports resu
   const formId = page.url().split('/').pop() ?? '';
   await page.getByLabel('Your name').fill('Preview only');
   await page.getByRole('button', { name: 'Submit' }).click();
-  await expect(page.getByRole('heading', { name: 'Thank you!' })).toBeVisible();
+  await expect(page.getByRole('heading', { name: 'Thank you' })).toBeVisible();
   await expect(page.getByRole('button', { name: 'Download PDF' })).toHaveCount(0);
   await page.locator('.thanks').getByRole('button', { name: 'Back' }).click();
   await page.waitForURL(/\/builder\?id=/);
@@ -60,7 +60,7 @@ test('builds a form in the designer, fills it out in the runner and exports resu
   await page.getByRole('button', { name: 'Submit' }).click();
 
   // Thank-you screen with a PDF receipt download.
-  await expect(page.getByRole('heading', { name: 'Thank you!' })).toBeVisible();
+  await expect(page.getByRole('heading', { name: 'Thank you' })).toBeVisible();
   const [receipt] = await Promise.all([
     page.waitForEvent('download'),
     page.getByRole('button', { name: 'Download PDF' }).click(),
