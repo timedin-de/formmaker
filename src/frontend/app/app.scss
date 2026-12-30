@@ -12,7 +12,8 @@
   z-index: 20;
   gap: 4px;
   height: 56px;
-  padding-inline: 20px;
+  padding-inline: 24px;
+  border-bottom: 1px solid var(--mat-sys-outline-variant);
   @media (max-width: 700px) {
     gap: 0;
     padding-inline: 8px;
@@ -20,45 +21,42 @@
 }
 
 .brand {
-  font-weight: 700;
-  letter-spacing: -0.01em;
+  font-weight: 600;
   font-size: 17px;
-  margin-right: 28px;
-  color: var(--mat-sys-primary);
-  cursor: pointer;
+  letter-spacing: 0;
+  margin-inline-end: 24px;
+  color: var(--mat-sys-on-surface);
+  text-decoration: none;
 
   .wordmark-accent {
+    font-weight: 400;
     color: var(--mat-sys-on-surface-variant);
   }
 }
 
 nav {
   display: flex;
-  gap: 2px;
+  gap: 4px;
   min-width: 0;
 
   a {
-    border-radius: 8px;
-    font-weight: 500;
-    font-size: 13px;
+    --mat-button-text-label-text-color: var(--mat-sys-on-surface-variant);
 
     @media (max-width: 550px) {
       min-width: 0;
       padding-inline: 8px;
     }
 
-    // Active page: an Ink rule on the header's bottom edge, like a tab.
+    // Active page: a rule on the header's bottom edge, like a tab.
     &.active {
       --mat-button-text-label-text-color: var(--mat-sys-on-surface);
 
       &::after {
         content: '';
         position: absolute;
-        left: 10px;
-        right: 10px;
-        bottom: -10px;
+        inset-inline: 12px;
+        bottom: -8px;
         height: 2px;
-        border-radius: 2px 2px 0 0;
         background: var(--mat-sys-primary);
       }
     }

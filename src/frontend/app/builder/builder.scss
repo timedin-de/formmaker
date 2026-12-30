@@ -15,7 +15,7 @@
   // Grows with the error below the form name.
   height: auto;
   min-height: 64px;
-  padding-block: 4px;
+  padding: 8px 24px;
 }
 .unsaved {
   display: flex;
@@ -63,20 +63,11 @@
     }
   }
 }
-.mode-toggle {
-  margin-right: 8px;
-}
-.divider {
-  width: 1px;
-  height: 22px;
-  background: var(--mat-sys-outline-variant);
-  margin: 0 8px;
-}
 .layout {
   display: grid;
-  grid-template-columns: 240px minmax(0, 1fr) 380px;
-  gap: 16px;
-  padding: 16px;
+  grid-template-columns: 264px minmax(0, 1fr) 384px;
+  gap: 24px;
+  padding: 16px 24px 24px;
   flex: 1;
   min-height: 0;
 }
@@ -84,7 +75,7 @@
   overflow: auto;
   background: var(--mat-sys-surface);
   border: 1px solid var(--mat-sys-outline-variant);
-  border-radius: 16px;
+  border-radius: 12px;
   min-height: 0;
 }
 
@@ -98,7 +89,7 @@
   flex-direction: column;
   background: var(--mat-sys-surface);
   border: 1px solid var(--mat-sys-outline-variant);
-  border-radius: 16px;
+  border-radius: 12px;
   min-height: 0;
 }
 .muted {
@@ -161,6 +152,6 @@
 .panel-modal {
   display: flex;
   flex-direction: column;
-  width: min(92vw, 440px);
+  width: min(100vw - 80px, 440px);
   max-height: 76vh;
 }

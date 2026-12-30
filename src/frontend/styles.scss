@@ -1,25 +1,39 @@
 @use 'sass:map';
 @use '@angular/material' as mat;
+@use '@fontsource-variable/ibm-plex-sans/wght.css' as font;
 @use './app/core/styles/mixins';
 @use './app/core/styles/controls';
+@use './app/core/styles/theme-colors' as palette;
+
+// The look comes from printed office forms: neutral paper surfaces with hairline rules, and one
+// ledger green for the primary action and the selection. Everything else stays grey.
+$primary: palette.$primary-palette;
+$tertiary: palette.$tertiary-palette;
+$neutral: map.get($primary, neutral);
+$font: "'IBM Plex Sans Variable', system-ui, -apple-system, 'Segoe UI', Roboto, sans-serif";
 
 html {
   @include mat.theme(
     (
       color: (
-        primary: mat.$violet-palette,
-        tertiary: mat.$chartreuse-palette,
+        primary: $primary,
+        tertiary: $tertiary,
       ),
-      typography: "system-ui, -apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, sans-serif",
+      typography: $font,
       density: 0,
       shape: (
         small: 8px,
-        medium: 14px,
-        large: 20px,
-        extra-large: 28px,
+        medium: 12px,
+        large: 16px,
+        extra-large: 16px,
       ),
     )
   );
+
+  // The page behind the sheets; cards, toolbars and panels sit on `--mat-sys-surface`.
+  --fm-page: light-dark(#{map.get($neutral, 96)}, #{map.get($neutral, 6)});
+  --fm-ease: cubic-bezier(0.22, 1, 0.36, 1);
+  --fm-fast: 150ms;
 
   // M3 uses tone 40 for primary/tertiary/error in light mode, which only reaches AA (~6.5:1 on
   // white). Tone 30 meets AAA (7:1) for text such as links, text buttons, badges and labels on
@@ -28,16 +42,12 @@ html {
   // under the focus/hover state layer.
   @include mat.theme-overrides(
     (
-      primary: light-dark(map.get(mat.$violet-palette, 30), map.get(mat.$violet-palette, 80)),
-      on-primary: light-dark(map.get(mat.$violet-palette, 100), map.get(mat.$violet-palette, 10)),
-      tertiary: light-dark(
-          map.get(mat.$chartreuse-palette, 30),
-          map.get(mat.$chartreuse-palette, 80)
-        ),
-      error: light-dark(
-          map.get(mat.$violet-palette, error, 30),
-          map.get(mat.$violet-palette, error, 80)
-        ),
+      primary: light-dark(map.get($primary, 30), map.get($primary, 80)),
+      on-primary: light-dark(map.get($primary, 100), map.get($primary, 10)),
+      tertiary: light-dark(map.get($tertiary, 30), map.get($tertiary, 80)),
+      error: light-dark(map.get($primary, error, 30), map.get($primary, error, 80)),
+      surface: light-dark(map.get($neutral, 100), map.get($neutral, 10)),
+      outline-variant: light-dark(map.get($neutral, 87), map.get($neutral, 24)),
     )
   );
 
@@ -59,29 +69,61 @@ html {
   @include mat.form-field-overrides(
     (
       filled-container-shape: $border_radius,
-
       outlined-container-shape: $border_radius,
+      container-height: 48px,
+      container-vertical-padding: 12px,
+      container-text-size: 14px,
+      container-text-tracking: 0,
+      outlined-label-text-size: 14px,
+      outlined-label-text-tracking: 0,
+      subscript-text-tracking: 0,
     )
   );
+  @include mat.select-overrides(
+    (
+      trigger-text-size: 14px,
+      trigger-text-tracking: 0,
+    )
+  );
+  @include mat.card-overrides(
+    (
+      elevated-container-color: var(--mat-sys-surface),
+      elevated-container-elevation: none,
+      elevated-container-shape: 12px,
+      title-text-size: 16px,
+      title-text-line-height: 24px,
+      title-text-weight: 600,
+      subtitle-text-size: 13px,
+      subtitle-text-line-height: 20px,
+      subtitle-text-weight: 400,
+      subtitle-text-tracking: 0,
+      subtitle-text-color: var(--mat-sys-on-surface-variant),
+    )
+  );
+
+  @include mat.expansion-overrides(
+    (
+      container-background-color: var(--mat-sys-surface),
+      container-elevation-shadow: none,
+      container-shape: 12px,
+      header-text-weight: 600,
+    )
+  );
+
+  // iOS zooms into inputs with text below 16px.
+  @media (pointer: coarse) {
+    @include mat.form-field-overrides(
+      (
+        container-text-size: 16px,
+      )
+    );
+  }
 }
 
 body {
-  background: linear-gradient(
-    135deg,
-    var(--mat-sys-surface-container-lowest) 0%,
-    var(--mat-sys-surface-container-low) 50%,
-    var(--mat-sys-surface) 100%
-  );
+  background: var(--fm-page);
   color: var(--mat-sys-on-surface);
-  font:
-    400 14px/1.5 system-ui,
-    -apple-system,
-    BlinkMacSystemFont,
-    'Segoe UI',
-    Roboto,
-    'Helvetica Neue',
-    Arial,
-    sans-serif;
+  font: 400 14px/1.5 #{$font};
   margin: 0;
   -webkit-font-smoothing: antialiased;
   -moz-osx-font-smoothing: grayscale;
@@ -91,6 +133,20 @@ body {
   html {
     color-scheme: dark;
   }
+}
+
+// 600, not 500: system fallback fonts without a medium cut would render 500 as regular.
+h1,
+h2,
+h3,
+h4 {
+  font-weight: 600;
+}
+
+// Material sets a line height of 1 here, which cuts off descenders ("dd.mm.yyyy").
+.mat-mdc-form-field .mat-mdc-input-element::-webkit-datetime-edit {
+  line-height: inherit;
+  margin-bottom: 0;
 }
 
 .mdc-button {

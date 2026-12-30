@@ -7,7 +7,6 @@ import { MatDividerModule } from '@angular/material/divider';
 import { MatFormFieldModule } from '@angular/material/form-field';
 import { MatIconModule } from '@angular/material/icon';
 import { MatInputModule } from '@angular/material/input';
-import { MatProgressBarModule } from '@angular/material/progress-bar';
 import { MatRadioModule } from '@angular/material/radio';
 import { MatSelectModule } from '@angular/material/select';
 import { MatToolbarModule } from '@angular/material/toolbar';
@@ -37,7 +36,6 @@ import { QuestionList } from './questionList/question-list';
     MatFormFieldModule,
     MatIconModule,
     MatInputModule,
-    MatProgressBarModule,
     MatRadioModule,
     MatSelectModule,
     MatToolbarModule,
@@ -59,7 +57,6 @@ export class Runner extends PendingActions {
   private readonly notifier = inject(Notifier);
   protected readonly i18n = inject(I18nService);
 
-  protected readonly Math = Math;
   protected readonly formLoaded = signal(false);
   protected lastSubmission = signal<Submission | null>(null);
   protected readonly submitted = signal(false);

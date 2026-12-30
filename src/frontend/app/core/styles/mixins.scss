@@ -63,8 +63,9 @@
     border: 1px solid var(--mat-sys-outline-variant);
     border-radius: 16px;
     background: var(--mat-sys-surface);
-    box-shadow: 0 12px 40px rgba(0, 0, 0, 0.2);
-    padding: 16px;
+    color: var(--mat-sys-on-surface);
+    box-shadow: 0 8px 24px rgba(0, 0, 0, 0.12);
+    padding: 20px;
     max-height: calc(100vh - var(--mat-toolbar-standad-height, 64px));
 
     .modal-head {

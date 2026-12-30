@@ -42,8 +42,9 @@ test('shows the full update time as a tooltip on the card date', async ({ page, 
   await expect(card).not.toContainText(expectedTime);
 
   await datestamp.hover();
-  const tooltip = page.locator('.mat-mdc-tooltip-surface');
-  await expect(tooltip).toHaveText(expectedTime);
+  // By its text: the pointer may have rested on another card, whose tooltip is still closing.
+  const tooltip = page.locator('.mat-mdc-tooltip-surface', { hasText: expectedTime });
+  await expect(tooltip).toBeVisible();
 
   await deleteForm(session, formId);
 });

@@ -2,14 +2,20 @@
 .field-host {
   width: 100%;
 }
+// These bring their own padding: pull them out, so box and text start on the label's edge.
 .clear {
   align-self: flex-start;
+  margin-inline-start: -12px;
+}
+:host > mat-checkbox {
+  margin-inline-start: -10px;
 }
 .choice-group {
   display: flex;
   flex-direction: column;
-  gap: 10px;
-  padding-top: 4px;
+  // The 40px touch targets of the options already space them.
+  gap: 0;
+  margin-inline-start: -10px;
 }
 // Only for containers too narrow for one row of values: list them like a choice question.
 @mixin stacked-scale {
@@ -47,8 +53,8 @@
     display: grid;
     grid-template-columns: repeat(var(--scale-count, 5), minmax(0, 1fr));
     border: 1px solid var(--mat-sys-outline-variant);
-    border-radius: 14px;
-    background: var(--mat-sys-surface-container-low);
+    border-radius: 8px;
+    background: var(--mat-sys-surface);
     overflow: hidden;
   }
 

@@ -1,54 +1,80 @@
 :host {
   display: block;
-  background: var(--mat-sys-surface-container-low);
-  border-radius: 12px;
   overflow: hidden;
+
+  // All three categories fit side by side, so the tab bar needs no scroll arrows.
+  ::ng-deep .mat-mdc-tab.mdc-tab {
+    min-width: 0;
+    padding-inline: 8px;
+  }
 }
+
 .block-title {
+  height: 48px;
+  padding-inline: 16px;
   background: transparent;
   font-size: 14px;
   font-weight: 600;
-  height: 52px;
 }
+
 .palette-items {
-  padding: 8px;
   display: flex;
   flex-direction: column;
-  gap: 2px;
+  gap: 4px;
+  padding: 8px;
 }
+
 .field-btn {
   display: flex;
   align-items: center;
-  gap: 10px;
+  gap: 12px;
   width: 100%;
+  padding: 8px;
   border: 0;
-  background: var(--mat-sys-surface);
-  border-radius: 10px;
-  padding: 10px 12px;
+  border-radius: 8px;
+  background: transparent;
+  color: inherit;
+  font: inherit;
+  text-align: start;
   cursor: pointer;
-  text-align: left;
-  box-shadow: 0 1px 2px rgba(0, 0, 0, 0.06);
-  transition:
-    transform 0.08s ease,
-    box-shadow 0.08s ease;
+  transition: background-color var(--fm-fast) var(--fm-ease);
+
+  mat-icon {
+    flex: none;
+    width: 20px;
+    height: 20px;
+    color: var(--mat-sys-on-surface-variant);
+  }
+
+  .add {
+    margin-inline-start: auto;
+    opacity: 0;
+    transition: opacity var(--fm-fast) var(--fm-ease);
+  }
+
+  &:hover,
+  &:focus-visible {
+    background: var(--mat-sys-surface-container);
+
+    .add {
+      opacity: 1;
+    }
+  }
 }
-.field-btn:hover {
-  transform: translateY(-1px);
-  box-shadow: 0 4px 10px rgba(0, 0, 0, 0.12);
-}
-.field-btn .add {
-  margin-left: auto;
-  opacity: 0;
-  transition: opacity 0.12s ease;
-}
-.field-btn:hover .add {
-  opacity: 0.7;
-}
+
 .field-label {
   display: flex;
   flex-direction: column;
-}
-.field-label small {
-  color: var(--mat-sys-on-surface-variant);
-  font-size: 11px;
+  min-width: 0;
+
+  b {
+    font-weight: 500;
+    line-height: 20px;
+  }
+
+  small {
+    color: var(--mat-sys-on-surface-variant);
+    font-size: 12px;
+    line-height: 16px;
+  }
 }

@@ -6,8 +6,10 @@
   flex: 1;
   min-height: 0;
 }
+
 .top {
   gap: 12px;
+  border-bottom: 1px solid var(--mat-sys-outline-variant);
 
   @media (max-width: 760px) {
     flex-wrap: wrap;
@@ -16,40 +18,60 @@
     row-gap: 4px;
     padding: 8px 12px;
   }
+
+  // `color="warn"` has no effect in Material 3.
+  button[color='warn']:not(:disabled) {
+    --mat-button-text-label-text-color: var(--mat-sys-error);
+    --mat-button-text-state-layer-color: var(--mat-sys-error);
+  }
 }
+
 .info {
   display: flex;
   flex-direction: column;
-  line-height: 1.3;
   min-width: 0;
 }
+
 .name {
   font-weight: 600;
   font-size: 14px;
+  line-height: 20px;
   overflow: hidden;
   text-overflow: ellipsis;
   white-space: nowrap;
 }
+
 .muted {
   color: var(--mat-sys-on-surface-variant);
   font-size: 12px;
+  line-height: 16px;
+  font-variant-numeric: tabular-nums;
 }
+
 .spacer {
   flex: 1;
 }
+
 .body {
   flex: 1;
   overflow: auto;
-  padding: 28px 20px 48px;
-  max-width: 1000px;
+  padding: 32px 24px 64px;
+  max-width: 1048px;
   width: 100%;
   box-sizing: border-box;
   margin: 0 auto;
 
+  h1 {
+    margin: 0 0 24px;
+    font-size: 28px;
+    line-height: 36px;
+  }
+
   @media (max-width: 760px) {
-    padding: 12px;
+    padding: 24px 16px 32px;
   }
 }
+
 .empty {
   display: flex;
   flex-direction: column;
@@ -57,17 +79,23 @@
   gap: 12px;
   padding: 64px 0;
   color: var(--mat-sys-on-surface-variant);
+
+  p {
+    margin: 0;
+  }
+
+  > mat-icon {
+    width: 40px;
+    height: 40px;
+  }
 }
-.empty mat-icon {
-  font-size: 52px;
-  width: 52px;
-  height: 52px;
-}
+
 .cards {
   display: flex;
   flex-direction: column;
   gap: 12px;
 }
+
 .more {
   display: flex;
   flex-direction: column;
@@ -75,10 +103,25 @@
   gap: 12px;
   padding-top: 24px;
 }
+
 .submission-card {
   border: 1px solid var(--mat-sys-outline-variant);
-  border-radius: 16px;
+
+  mat-card-header {
+    align-items: flex-start;
+    padding: 12px 12px 12px 20px;
+  }
+
+  mat-card-content {
+    padding: 0 20px 20px;
+  }
+
+  mat-card-title,
+  mat-card-subtitle {
+    font-variant-numeric: tabular-nums;
+  }
 }
+
 .row {
   display: grid;
   grid-template-columns: repeat(auto-fill, minmax(180px, 1fr));
@@ -88,31 +131,35 @@
     grid-template-columns: repeat(auto-fill, minmax(min(100%, 160px), 1fr));
   }
 }
+
 .cell {
   display: flex;
   flex-direction: column;
-  gap: 2px;
+  gap: 4px;
   min-width: 0;
 }
+
 .cell-label {
-  font-size: 11px;
+  font-size: 12px;
+  line-height: 16px;
   color: var(--mat-sys-on-surface-variant);
-  text-transform: uppercase;
-  letter-spacing: 0.03em;
   overflow: hidden;
   text-overflow: ellipsis;
   white-space: nowrap;
 }
+
 .cell-value {
   font-size: 14px;
+  line-height: 20px;
   overflow: hidden;
   text-overflow: ellipsis;
   white-space: nowrap;
 }
+
 .file {
   display: flex;
   align-items: center;
-  gap: 6px;
+  gap: 8px;
   min-width: 0;
   min-height: 24px;
 

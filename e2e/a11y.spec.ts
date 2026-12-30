@@ -103,6 +103,8 @@ async function openExampleForm(page: Page, url: string): Promise<void> {
 }
 
 test.describe('accessibility', () => {
+  // Axe reports too little contrast for text that is still fading in, like a field's error.
+  test.use({ contextOptions: { reducedMotion: 'reduce' } });
   test.skip(
     ({ browserName }) => browserName !== 'chromium',
     'A11y not browser dependent. Only checked for chromium',

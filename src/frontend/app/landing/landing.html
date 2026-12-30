@@ -54,10 +54,7 @@
   </div>
 } @else if (forms()?.length === 0) {
   <div class="empty">
-    <mat-icon
-      svgIcon="note_add"
-      style="font-size: 52px; width: 52px; height: 52px; opacity: 0.4"
-    ></mat-icon>
+    <mat-icon svgIcon="note_add"></mat-icon>
     <h2>{{ i18n.t('landing.empty.title') }}</h2>
     <p>{{ i18n.t('landing.empty.text') }}</p>
     <button mat-flat-button color="primary" [disabled]="creating()" (click)="createForm()">

@@ -1,7 +1,8 @@
 .pad-wrap {
   border: 1px solid var(--mat-sys-outline);
-  border-radius: 10px;
+  border-radius: 8px;
   overflow: hidden;
+  box-sizing: border-box;
   width: 100%;
   max-width: 460px;
 }

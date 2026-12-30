@@ -1,19 +1,19 @@
 .cond {
   display: flex;
   flex-direction: column;
-  gap: 8px;
+  gap: 12px;
 }
 
 .row {
   display: flex;
   align-items: center;
-  gap: 10px;
+  gap: 12px;
 }
 
 .legend {
-  font-size: 12px;
+  font-size: 13px;
+  line-height: 20px;
   color: var(--mat-sys-on-surface-variant);
-  font-weight: 500;
 }
 
 // The fields wrap on their own; the remove button keeps a fixed column at the right edge, so a
@@ -22,9 +22,10 @@
   display: flex;
   align-items: flex-start;
   gap: 8px;
-  padding: 8px;
+  padding: 12px;
   background: var(--mat-sys-surface-container-low);
-  border-radius: 10px;
+  border: 1px solid var(--mat-sys-outline-variant);
+  border-radius: 8px;
 
   .fields {
     flex: 1;
@@ -49,17 +50,16 @@
     }
   }
 
-  // Centered on the first line of 56px outlined fields.
+  // As tall as the 48px fields, so it centers on their first line.
   .remove {
     flex: none;
-    margin-top: 4px;
   }
 }
 
 .nested {
-  margin-left: 18px;
+  margin-left: 4px;
   padding-left: 16px;
-  border-left: 2px dashed var(--mat-sys-outline-variant);
+  border-left: 1px solid var(--mat-sys-outline-variant);
   display: flex;
   gap: 8px;
   align-items: flex-start;

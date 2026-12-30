@@ -22,12 +22,23 @@
   </div>
   <span class="spacer"></span>
   @if (store.activePages().length > 1) {
-    <mat-progress-bar
-      mode="determinate"
-      class="bar"
-      [ariaLabel]="i18n.t('runner.progress')"
-      [value]="(store.progress().index / Math.max(1, store.progress().total - 1)) * 100"
-    />
+    <!-- One ruled box per page, like the boxes of a printed form. -->
+    <div
+      class="progress"
+      role="progressbar"
+      aria-valuemin="0"
+      [attr.aria-label]="i18n.t('runner.progress')"
+      [attr.aria-valuenow]="store.progress().index + 1"
+      [attr.aria-valuemax]="store.progress().total"
+    >
+      @for (page of store.activePages(); track page.id) {
+        <span
+          class="box"
+          [class.done]="$index < store.progress().index"
+          [class.current]="$index === store.progress().index"
+        ></span>
+      }
+    </div>
   }
   @if (formLoaded() && !submitted() && pageSignal()) {
     <button

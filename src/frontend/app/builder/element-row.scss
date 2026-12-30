@@ -9,11 +9,9 @@
   background: var(--mat-sys-surface);
   border: 1px solid var(--mat-sys-outline-variant);
   border-radius: 12px;
-  padding: 12px 14px;
-  transition:
-    border-color 0.12s ease,
-    box-shadow 0.12s ease;
-  margin-bottom: 16px;
+  padding: 8px 16px;
+  transition: border-color var(--fm-fast) var(--fm-ease);
+  margin-bottom: 12px;
 }
 .row:hover,
 .row:focus-within {
@@ -21,19 +19,22 @@
 }
 .row.selected {
   border-color: var(--mat-sys-primary);
-  box-shadow: 0 0 0 2px color-mix(in srgb, var(--mat-sys-primary) 25%, transparent);
+  box-shadow: 0 0 0 1px var(--mat-sys-primary);
 }
 .row.muted {
-  background: color-mix(in srgb, var(--mat-sys-primary) 6%, var(--mat-sys-surface));
+  background: var(--mat-sys-surface-container);
 }
 .icon {
-  color: var(--mat-sys-primary);
+  color: var(--mat-sys-on-surface-variant);
   flex-shrink: 0;
+}
+.row.selected > .row-head .icon {
+  color: var(--mat-sys-primary);
 }
 .drag-handle {
   display: flex;
   flex-shrink: 0;
-  margin-left: -6px;
+  margin-inline-start: -8px;
   color: var(--mat-sys-on-surface-variant);
   cursor: grab;
   touch-action: none;
@@ -62,30 +63,25 @@
 }
 .sub {
   display: flex;
-  gap: 6px;
-  margin-top: 4px;
-}
-.type-badge,
-.required-badge,
-.logic-badge {
-  font-size: 11px;
-  padding: 1px 8px;
-  border-radius: 999px;
-  background: var(--mat-sys-surface-container-high);
+  gap: 4px;
+  font-size: 12px;
+  line-height: 16px;
   color: var(--mat-sys-on-surface-variant);
+
+  // Quiet meta text, separated by dots.
+  > * + *::before {
+    content: '·';
+    margin-inline-end: 4px;
+    color: var(--mat-sys-on-surface-variant);
+  }
 }
 .required-badge {
-  background: color-mix(in srgb, var(--mat-sys-error) 12%, transparent);
   color: var(--mat-sys-error);
-}
-.logic-badge {
-  background: color-mix(in srgb, var(--mat-sys-tertiary) 14%, transparent);
-  color: var(--mat-sys-tertiary);
 }
 .ops {
   display: flex;
   opacity: 0;
-  transition: opacity 0.12s ease;
+  transition: opacity var(--fm-fast) var(--fm-ease);
 }
 .row:hover .ops,
 .row:focus-within .ops {
@@ -99,9 +95,9 @@
 }
 .group-children {
   min-height: 40px;
-  margin: 8px 0 4px 18px;
-  border-left: 2px dashed var(--mat-sys-outline-variant);
-  padding-left: 14px;
+  margin: 8px 0 4px 20px;
+  border-left: 1px solid var(--mat-sys-outline-variant);
+  padding-left: 16px;
 }
 // While this zone receives a drag, CDK has moved the placeholder out of the list the
 // drag came from. Every row below that placeholder moves up by its height, so the zone
@@ -121,18 +117,19 @@
 .add-child {
   display: flex;
   align-items: center;
-  gap: 6px;
+  gap: 8px;
   border: 0;
   background: transparent;
   color: var(--mat-sys-primary);
   cursor: pointer;
+  font: inherit;
   font-weight: 500;
-  padding: 6px 4px;
+  padding: 8px 4px;
 }
 
 @media (max-width: 700px) {
   .palette-modal fm-builder-palette {
-    width: min(92vw, 440px);
+    width: min(100vw - 80px, 440px);
     max-height: 86vh;
   }
   .ops {
@@ -143,7 +140,7 @@
     row-gap: 4px;
   }
   .group-children {
-    margin-left: 6px;
-    padding-left: 10px;
+    margin-left: 4px;
+    padding-left: 8px;
   }
 }

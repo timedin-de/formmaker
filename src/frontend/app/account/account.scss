@@ -1,67 +1,68 @@
+.content {
+  max-width: 720px;
+  margin: 0 auto;
+  padding: 32px 24px 64px;
+  box-sizing: border-box;
+
+  h1 {
+    margin: 0 0 24px;
+    font-size: 28px;
+    line-height: 36px;
+  }
+
+  @media (max-width: 560px) {
+    padding: 24px 16px 40px;
+  }
+}
+
 .grid {
-  margin: 20px auto 48px;
-  max-width: 1400px;
+  display: flex;
+  flex-direction: column;
+  gap: 16px;
 }
 
 .card {
-  margin: 20px;
   border: 1px solid var(--mat-sys-outline-variant);
-  border-radius: 16px;
-}
 
-.card mat-card-header {
-  padding-top: 16px;
-}
+  mat-card-header {
+    padding: 20px 20px 0;
+  }
 
-.card mat-card-title {
-  font-size: 16px;
-  font-weight: 600;
-}
+  mat-card-content {
+    padding: 20px 20px 0;
+  }
 
-.card mat-card-subtitle {
-  margin-top: 4px;
-}
-
-.card mat-card-content {
-  padding: 8px 16px 0;
-}
-
-.card mat-card-actions {
-  padding: 12px 12px 14px;
-  gap: 4px;
+  mat-card-actions {
+    padding: 16px 20px 20px;
+    gap: 8px;
+  }
 }
 
 .title-icon {
-  vertical-align: -5px;
-  margin-right: 6px;
-  color: var(--mat-sys-primary);
-}
-
-.field {
-  width: 100%;
-  margin-top: 12px;
+  width: 20px;
+  height: 20px;
+  margin-inline-end: 8px;
+  vertical-align: -4px;
+  color: var(--mat-sys-on-surface-variant);
 }
 
 .hint {
-  font-size: 12px;
+  margin: 0;
+  font-size: 13px;
+  line-height: 20px;
   color: var(--mat-sys-on-surface-variant);
-  margin: 10px 0 0;
-  line-height: 1.5;
-}
-
-.error {
-  font-size: 12px;
-  color: var(--mat-sys-error);
-  margin: 2px 0 0;
-  line-height: 1.5;
 }
 
 .danger {
-  border-color: var(--mat-sys-outline-variant);
-}
+  .title-icon {
+    color: var(--mat-sys-error);
+  }
 
-.danger .title-icon {
-  color: var(--mat-sys-error);
+  // `color="warn"` has no effect in Material 3.
+  button[color='warn']:not(:disabled) {
+    --mat-button-filled-container-color: var(--mat-sys-error);
+    --mat-button-filled-label-text-color: var(--mat-sys-on-error);
+  }
 }
 
 .empty {
@@ -69,16 +70,14 @@
   flex-direction: column;
   align-items: center;
   gap: 12px;
-  margin: 32px;
   padding: 56px 32px;
   text-align: center;
-  border-radius: 20px;
+  border-radius: 12px;
   border: 1px dashed var(--mat-sys-outline-variant);
   color: var(--mat-sys-on-surface-variant);
 }
 
 .empty-icon {
-  font-size: 52px;
-  width: 52px;
-  height: 52px;
+  width: 40px;
+  height: 40px;
 }
